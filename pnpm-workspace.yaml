@@ -12,7 +12,7 @@ minimumReleaseAgeExclude:
   - vite-plugin-monkey@8.1.1
   - vite@8.3.0 || 8.4.0
   - '@types/node@26.6.4 || 26.6.10'
-  - eslint-config-narwhal@2.1.0 || 2.1.18
+  - eslint-config-narwhal@2.1.0 || 2.1.18 || 2.1.20
   - '@typescript-eslint/eslint-plugin@8.74.0'
   - '@typescript-eslint/parser@8.74.0'
   - '@typescript-eslint/project-service@8.74.0'

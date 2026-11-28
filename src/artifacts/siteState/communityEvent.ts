@@ -614,21 +614,21 @@ function preferCommunityEventMilestone(
   if (!previous) {
     return scraped;
   }
-  const scrapedIsNonArp =
+  const isScrapedIsNonArp =
     scraped.arpReward <= 0 && isNonArpRewardLabel(scraped.rewardLabel);
-  const arpReward =
-    scraped.arpReward > 0
-      ? scraped.arpReward
-      : scrapedIsNonArp
-        ? 0
-        : previous.arpReward;
+  let arpReward = previous.arpReward;
+  if (scraped.arpReward > 0) {
+    arpReward = scraped.arpReward;
+  } else if (isScrapedIsNonArp) {
+    arpReward = 0;
+  }
   const next: CommunityEventMilestone = {
     ...previous,
     ...scraped,
     arpReward,
     // Complete ARP cells are source of truth after a visit; stubs keep prior.
     isAwarded:
-      scraped.arpReward > 0 || scrapedIsNonArp
+      isScrapedIsNonArp || scraped.arpReward > 0
         ? scraped.isAwarded
         : previous.isAwarded,
     // Scraped lock/unlock wins — never OR sticky previous unlocks (that kept
@@ -636,9 +636,9 @@ function preferCommunityEventMilestone(
     isCommunityUnlocked: scraped.isCommunityUnlocked,
   };
   if (
+    !isScrapedIsNonArp &&
     scraped.arpReward <= 0 &&
-    previous.arpReward > 0 &&
-    !scrapedIsNonArp
+    previous.arpReward > 0
   ) {
     next.rewardLabel = previous.rewardLabel;
   }
@@ -1438,15 +1438,13 @@ function parseMilestoneCell(
   // an In-Game Bundle into a fake community-unlocked ARP gate.
   let arpReward = 0;
   let fragmentCount: number | undefined;
-  if (rawHeading && isNonArpRewardLabel(rawHeading)) {
-    arpReward = 0;
-  } else {
+  if (!isNonArpRewardLabel(rawHeading)) {
     arpReward =
-      parseLeadingCount(rawHeading ?? '', 'ARP') ??
+      parseLeadingCount(rawHeading, 'ARP') ??
       parseLeadingCount(text, 'ARP') ??
       0;
     fragmentCount =
-      parseLeadingCount(rawHeading ?? '', 'Fragment') ??
+      parseLeadingCount(rawHeading, 'Fragment') ??
       parseLeadingCount(text, 'Fragment');
   }
   const heading = firstNonEmpty(

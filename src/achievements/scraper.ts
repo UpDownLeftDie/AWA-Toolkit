@@ -467,12 +467,12 @@ export function inferImpliedGroupEarnings(
     }
   }
 
-  const anyBorderUseEarned = ACHIEVEMENTS.some(
+  const isAnyBorderUseEarned = ACHIEVEMENTS.some(
     (achievement) =>
       achievement.group === 'border-use' &&
       next[achievement.id]?.isEarned === true,
   );
-  if (anyBorderUseEarned) {
+  if (isAnyBorderUseEarned) {
     const firstBorder = ACHIEVEMENTS.find(
       (achievement) => achievement.group === 'border-first',
     );
@@ -1082,14 +1082,11 @@ export function requiresExtraBorderVariety(
   const firstBorder = ACHIEVEMENTS.find(
     (achievement) => achievement.group === 'border-first',
   );
-  if (
+  return Boolean(
+    maxEarnedUseRank === 0 &&
     firstBorder &&
-    snapshot.items[firstBorder.id]?.isEarned === false &&
-    maxEarnedUseRank === 0
-  ) {
-    return true;
-  }
-  return false;
+    snapshot.items[firstBorder.id]?.isEarned === false,
+  );
 }
 
 function canAttemptBorderRotation(
