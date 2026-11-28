@@ -39,6 +39,11 @@ export interface AsceCommunityFeed {
   samples: CommunityHoursSample[];
   unlockedHours: number[];
   gates?: CommunityEventMilestoneGate[];
+  /**
+  Latest raw ASCE scrape timestamp (ISO UTC). Not hour-slot aligned —
+  used for credit freshness, not ETA rate math.
+  */
+  updatedAt?: string;
 }
 
 interface AsceCache {
@@ -105,6 +110,17 @@ async function loadAsceCache(): Promise<AsceCache> {
   }
 }
 
+/**
+Latest raw ASCE scrape timestamp from GM cache (when ASCE scraped AWA).
+*/
+export async function peekAsceLastUpdatedAt(): Promise<string | undefined> {
+  const cache = await loadAsceCache();
+  if (cache.error || !cache.feed?.samples.length) {
+    return;
+  }
+  return cache.feed.updatedAt ?? cache.feed.samples.at(-1)?.at;
+}
+
 async function saveAsceCache(cache: AsceCache): Promise<void> {
   await GM.setValue(ASCE_CACHE_KEY, JSON.stringify(cache));
 }
@@ -141,14 +157,33 @@ export function isAsceFeedForEvent(
   return slug !== undefined && slug === feed.game;
 }
 
+const ASCE_TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
+
+/**
+Parse ASCE's `YYYY-MM-DD HH:MM:SS` stamp as UTC.
+*/
+function asceTimestampMs(timestamp: string): number | undefined {
+  const match = ASCE_TIMESTAMP_RE.exec(timestamp);
+  if (!match) {
+    return;
+  }
+  return Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6]),
+  );
+}
+
 /**
 Use the reported clock hour on that calendar day, not the fetch minute.
 ASCE timestamps are scrape times; some late :30+ rows were manual.
 */
 function asceSlotMs(timestamp: string, hour: number): number | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(
-    timestamp,
-  );
+  const match = ASCE_TIMESTAMP_RE.exec(timestamp);
   if (!match || hour < 0 || hour > 23) {
     return undefined;
   }
@@ -160,7 +195,7 @@ function asceSlotMs(timestamp: string, hour: number): number | undefined {
 
 function parseAsceHourPoint(
   value: unknown,
-): { slotMs: number; hours: number } | undefined {
+): { slotMs: number; hours: number; scrapedMs: number } | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -176,21 +211,31 @@ function parseAsceHourPoint(
   ) {
     return;
   }
+  const scrapedMs = asceTimestampMs(timestamp);
   const slotMs = asceSlotMs(timestamp, hour);
-  return slotMs === undefined ? undefined : { slotMs, hours };
+  return scrapedMs === undefined || slotMs === undefined
+    ? undefined
+    : { slotMs, hours, scrapedMs };
 }
 
-function parseAsceHours(raw: unknown): CommunityHoursSample[] {
+function parseAsceHours(raw: unknown): {
+  samples: CommunityHoursSample[];
+  updatedAt?: string;
+} {
   if (!Array.isArray(raw)) {
-    return [];
+    return { samples: [] };
   }
   const bySlot = new Map<number, number>();
+  let latestScrapedMs = Number.NEGATIVE_INFINITY;
   for (const row of raw) {
     const parsed = parseAsceHourPoint(row);
     if (!parsed) {
       continue;
     }
     bySlot.set(parsed.slotMs, parsed.hours);
+    if (parsed.scrapedMs >= latestScrapedMs) {
+      latestScrapedMs = parsed.scrapedMs;
+    }
   }
   const slots = bySlot
     .keys()
@@ -200,7 +245,17 @@ function parseAsceHours(raw: unknown): CommunityHoursSample[] {
     at: new Date(slotMs).toISOString(),
     hours: bySlot.get(slotMs) ?? 0,
   }));
-  return samples.length > ASCE_SAMPLE_MAX ? samples.slice(-ASCE_SAMPLE_MAX) : samples;
+  const trimmed =
+    samples.length > ASCE_SAMPLE_MAX
+      ? samples.slice(-ASCE_SAMPLE_MAX)
+      : samples;
+  return {
+    samples: trimmed,
+    ...(Number.isFinite(latestScrapedMs) &&
+      latestScrapedMs > Number.NEGATIVE_INFINITY && {
+        updatedAt: new Date(latestScrapedMs).toISOString(),
+      }),
+  };
 }
 
 function parseAsceArpReward(message: string): number {
@@ -279,7 +334,11 @@ function parseAsceConfig(raw: unknown): {
 }
 
 function requiresAsceGateRefresh(feed: AsceCommunityFeed | undefined): boolean {
-  return feed !== undefined && feed.gates === undefined;
+  // Also re-fetch caches built before `updatedAt` (raw scrape stamp) existed.
+  return (
+    feed !== undefined &&
+    (feed.gates === undefined || feed.updatedAt === undefined)
+  );
 }
 
 async function fetchAsceFeed(): Promise<AsceCommunityFeed | undefined> {
@@ -288,16 +347,19 @@ async function fetchAsceFeed(): Promise<AsceCommunityFeed | undefined> {
     gmGetJson(ASCE_CONFIG_URL),
   ]);
   const config = parseAsceConfig(configRaw);
-  const samples = parseAsceHours(hoursRaw);
-  if (!config.game || samples.length === 0) {
+  const parsedHours = parseAsceHours(hoursRaw);
+  if (!config.game || parsedHours.samples.length === 0) {
     return undefined;
   }
   return {
     game: config.game,
-    samples,
+    samples: parsedHours.samples,
     unlockedHours: config.unlockedHours,
     gates: config.gates,
     ...(config.goalHours !== undefined && { goalHours: config.goalHours }),
+    ...(parsedHours.updatedAt !== undefined && {
+      updatedAt: parsedHours.updatedAt,
+    }),
   };
 }
 

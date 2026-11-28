@@ -198,6 +198,14 @@ function bindModalEvents(
     options: { isHydrating?: boolean } = {},
   ): void => {
     cache = data;
+    const credits = tree().querySelector(".ao-credit");
+    if (credits) {
+      credits.outerHTML = renderCredits({
+        ...(cache.asceUpdatedAt !== undefined && {
+          asceUpdatedAt: cache.asceUpdatedAt,
+        }),
+      });
+    }
     const body = tree().querySelector("#ao-body");
     if (!body) {
       return;
@@ -676,7 +684,12 @@ function renderShowroomPanelBody(
   const summary = compactLoadoutSummary(data);
   return `
     <div class="ao-heading">Artifact Optimizer</div>
-    ${renderCredits({ compact: true })}
+    ${renderCredits({
+      compact: true,
+      ...(data.asceUpdatedAt !== undefined && {
+        asceUpdatedAt: data.asceUpdatedAt,
+      }),
+    })}
     ${hydrateBanner}
     <div class="ao-row"><strong>${summary.label}:</strong> ${wrapArtifactNames(comboLabel(summary.combo))}</div>
     ${renderBreakdown(summary.combo)}
@@ -729,7 +742,12 @@ function renderControlCenterPanelBody(
     : '<div class="ao-muted">Account actions are off — enable in Open Full Panel.</div>';
   return `
     <div class="ao-heading">Artifact Optimizer</div>
-    ${renderCredits({ compact: true })}
+    ${renderCredits({
+      compact: true,
+      ...(data.asceUpdatedAt !== undefined && {
+        asceUpdatedAt: data.asceUpdatedAt,
+      }),
+    })}
     ${hydrateBanner}
     ${renderActionPlan(summary.todos, { allowAccountActions: areActionsEnabled, trace: summary.trace })}
     ${renderSectionDivider()}

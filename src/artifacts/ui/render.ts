@@ -245,14 +245,44 @@ export function renderTextLink(
   return `<a class="ao-text-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${accessedSuffix}`;
 }
 
-export function renderCredits(options?: { compact?: boolean }): string {
+/**
+Compact local datetime for credit stamps (`2026-11-28 14:00`).
+*/
+function formatCreditDateTime(iso: string): string | undefined {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) {
+    return;
+  }
+  const date = new Date(ms);
+  const year = String(date.getFullYear());
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${minute}`;
+}
+
+export function renderCredits(options?: {
+  compact?: boolean;
+  /**
+  Latest ASCE sample time (ISO). Shown dynamically next to the ASCE credit.
+  */
+  asceUpdatedAt?: string;
+}): string {
   if (CREDIT_SOURCES.length === 0) {
     return '';
   }
 
-  const sourceLinks = CREDIT_SOURCES.map((source) =>
-    renderTextLink(source.label, source.url, source.dateAccessed),
-  ).join(', ');
+  const asceStamp =
+    options?.asceUpdatedAt === undefined
+      ? undefined
+      : formatCreditDateTime(options.asceUpdatedAt);
+
+  const sourceLinks = CREDIT_SOURCES.map((source) => {
+    const dateAccessed =
+      source.id === 'asce' ? asceStamp : source.dateAccessed;
+    return renderTextLink(source.label, source.url, dateAccessed);
+  }).join(', ');
 
   if (options?.compact) {
     return `<div class="ao-muted ao-credit">Sources: ${sourceLinks}</div>`;

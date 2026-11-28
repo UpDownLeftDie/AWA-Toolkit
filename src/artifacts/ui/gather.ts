@@ -20,6 +20,7 @@ import {
   applyAsceCommunityHours,
   didRefreshAsceCommunityHours,
   hasPendingAsceRefresh,
+  peekAsceLastUpdatedAt,
 } from '../asce';
 import { scheduleBrowserNotifications } from '../notifications';
 import { buildContext, optimize, type OptimizerResult } from '../optimizer';
@@ -190,6 +191,10 @@ export interface GatheredData {
   Clock used for this optimize + action-plan pass.
   */
   nowMs: number;
+  /**
+  Latest ASCE hourly sample timestamp from GM cache (live credit stamp).
+  */
+  asceUpdatedAt?: string;
   achievements: AchievementSnapshot | undefined;
   achievementSettings: AchievementSettings;
   achievementCooldowns: AutomationCooldowns;
@@ -271,6 +276,7 @@ export async function gatherData(options?: {
   if (isSiteStatePage()) {
     await saveSiteState(siteState);
   }
+  const asceUpdatedAt = await peekAsceLastUpdatedAt();
 
   const emptySnapshot: ArtifactSnapshot = {
     scrapedAt: new Date(0).toISOString(),
@@ -289,6 +295,7 @@ export async function gatherData(options?: {
     siteState,
     result,
     nowMs,
+    ...(asceUpdatedAt !== undefined && { asceUpdatedAt }),
     achievements,
     achievementSettings,
     achievementCooldowns,
@@ -404,6 +411,7 @@ async function hydrateAsceData(
     return;
   }
   await saveSiteState(data.siteState);
+  const asceUpdatedAt = await peekAsceLastUpdatedAt();
   const nowMs = Date.now();
   const asceResult = optimize(
     buildContext(
@@ -413,7 +421,12 @@ async function hydrateAsceData(
       nowMs,
     ),
   );
-  return rememberGathered({ ...data, result: asceResult, nowMs });
+  return rememberGathered({
+    ...data,
+    result: asceResult,
+    nowMs,
+    ...(asceUpdatedAt !== undefined && { asceUpdatedAt }),
+  });
 }
 
 export async function hydrateGatheredData(

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.6.2
+// @version      2.6.3
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -1545,16 +1545,18 @@
 	}
 	function preferCommunityEventMilestone(scraped, previous) {
 		if (!previous) return scraped;
-		const scrapedIsNonArp = scraped.arpReward <= 0 && isNonArpRewardLabel(scraped.rewardLabel);
-		const arpReward = scraped.arpReward > 0 ? scraped.arpReward : scrapedIsNonArp ? 0 : previous.arpReward;
+		const isScrapedIsNonArp = scraped.arpReward <= 0 && isNonArpRewardLabel(scraped.rewardLabel);
+		let arpReward = previous.arpReward;
+		if (scraped.arpReward > 0) arpReward = scraped.arpReward;
+		else if (isScrapedIsNonArp) arpReward = 0;
 		const next = {
 			...previous,
 			...scraped,
 			arpReward,
-			isAwarded: scraped.arpReward > 0 || scrapedIsNonArp ? scraped.isAwarded : previous.isAwarded,
+			isAwarded: isScrapedIsNonArp || scraped.arpReward > 0 ? scraped.isAwarded : previous.isAwarded,
 			isCommunityUnlocked: scraped.isCommunityUnlocked
 		};
-		if (scraped.arpReward <= 0 && previous.arpReward > 0 && !scrapedIsNonArp) next.rewardLabel = previous.rewardLabel;
+		if (!isScrapedIsNonArp && scraped.arpReward <= 0 && previous.arpReward > 0) next.rewardLabel = previous.rewardLabel;
 		if (scraped.communityHoursRequired === void 0 && previous.communityHoursRequired !== void 0) next.communityHoursRequired = previous.communityHoursRequired;
 		if (scraped.personalHoursRequired <= 0 && previous.personalHoursRequired > 0) next.personalHoursRequired = previous.personalHoursRequired;
 		return next;
@@ -1877,10 +1879,9 @@
 		const rawHeading = firstNonEmpty(cell.querySelector(":scope h3")?.textContent.trim(), cell.querySelector(":scope img[alt]")?.getAttribute("alt")?.trim());
 		let arpReward = 0;
 		let fragmentCount;
-		if (rawHeading && isNonArpRewardLabel(rawHeading)) arpReward = 0;
-		else {
-			arpReward = parseLeadingCount(rawHeading ?? "", "ARP") ?? parseLeadingCount(text, "ARP") ?? 0;
-			fragmentCount = parseLeadingCount(rawHeading ?? "", "Fragment") ?? parseLeadingCount(text, "Fragment");
+		if (!isNonArpRewardLabel(rawHeading)) {
+			arpReward = parseLeadingCount(rawHeading, "ARP") ?? parseLeadingCount(text, "ARP") ?? 0;
+			fragmentCount = parseLeadingCount(rawHeading, "Fragment") ?? parseLeadingCount(text, "Fragment");
 		}
 		const heading = firstNonEmpty(rawHeading, arpReward > 0 ? `${arpReward} ARP` : "Reward");
 		const milestone = {
@@ -2094,6 +2095,11 @@
 			return { at: "" };
 		}
 	}
+	async function peekAsceLastUpdatedAt() {
+		const cache = await loadAsceCache();
+		if (cache.error || !cache.feed?.samples.length) return;
+		return cache.feed.updatedAt ?? cache.feed.samples.at(-1)?.at;
+	}
 	async function saveAsceCache(cache) {
 		await _GM.setValue(ASCE_CACHE_KEY, JSON.stringify(cache));
 	}
@@ -2119,8 +2125,14 @@
 		const slug = communityEventSlug(eventUrl);
 		return slug !== void 0 && slug === feed.game;
 	}
+	var ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
+	function asceTimestampMs(timestamp) {
+		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
+		if (!match) return;
+		return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]));
+	}
 	function asceSlotMs(timestamp, hour) {
-		const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(timestamp);
+		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
 		if (!match || hour < 0 || hour > 23) return;
 		const year = Number(match[1]);
 		const month = Number(match[2]);
@@ -2133,25 +2145,32 @@
 		const hour = value.hour;
 		const timestamp = value.timestamp;
 		if (typeof hours !== "number" || typeof hour !== "number" || typeof timestamp !== "string" || !Number.isFinite(hours) || hours < 0) return;
+		const scrapedMs = asceTimestampMs(timestamp);
 		const slotMs = asceSlotMs(timestamp, hour);
-		return slotMs === void 0 ? void 0 : {
+		return scrapedMs === void 0 || slotMs === void 0 ? void 0 : {
 			slotMs,
-			hours
+			hours,
+			scrapedMs
 		};
 	}
 	function parseAsceHours(raw) {
-		if (!Array.isArray(raw)) return [];
+		if (!Array.isArray(raw)) return { samples: [] };
 		const bySlot = new Map();
+		let latestScrapedMs = Number.NEGATIVE_INFINITY;
 		for (const row of raw) {
 			const parsed = parseAsceHourPoint(row);
 			if (!parsed) continue;
 			bySlot.set(parsed.slotMs, parsed.hours);
+			if (parsed.scrapedMs >= latestScrapedMs) latestScrapedMs = parsed.scrapedMs;
 		}
 		const samples = bySlot.keys().toArray().toSorted((left, right) => left - right).map((slotMs) => ({
 			at: new Date(slotMs).toISOString(),
 			hours: bySlot.get(slotMs) ?? 0
 		}));
-		return samples.length > ASCE_SAMPLE_MAX ? samples.slice(-96) : samples;
+		return {
+			samples: samples.length > ASCE_SAMPLE_MAX ? samples.slice(-96) : samples,
+			...Number.isFinite(latestScrapedMs) && latestScrapedMs > Number.NEGATIVE_INFINITY && { updatedAt: new Date(latestScrapedMs).toISOString() }
+		};
 	}
 	function parseAsceArpReward(message) {
 		const arpAt = message.toUpperCase().indexOf(" ARP");
@@ -2197,19 +2216,20 @@
 		};
 	}
 	function requiresAsceGateRefresh(feed) {
-		return feed !== void 0 && feed.gates === void 0;
+		return feed !== void 0 && (feed.gates === void 0 || feed.updatedAt === void 0);
 	}
 	async function fetchAsceFeed() {
 		const [hoursRaw, configRaw] = await Promise.all([gmGetJson(ASCE_HOURS_URL), gmGetJson(ASCE_CONFIG_URL)]);
 		const config = parseAsceConfig(configRaw);
-		const samples = parseAsceHours(hoursRaw);
-		if (!config.game || samples.length === 0) return;
+		const parsedHours = parseAsceHours(hoursRaw);
+		if (!config.game || parsedHours.samples.length === 0) return;
 		return {
 			game: config.game,
-			samples,
+			samples: parsedHours.samples,
 			unlockedHours: config.unlockedHours,
 			gates: config.gates,
-			...config.goalHours !== void 0 && { goalHours: config.goalHours }
+			...config.goalHours !== void 0 && { goalHours: config.goalHours },
+			...parsedHours.updatedAt !== void 0 && { updatedAt: parsedHours.updatedAt }
 		};
 	}
 	async function loadAsceCommunityFeed(options = {}) {
@@ -11084,8 +11104,7 @@
 		const maxEarnedUseRank = Math.max(0, ...useGroup.filter((achievement) => snapshot.items[achievement.id]?.isEarned === true).map((achievement) => achievement.rank));
 		if (useGroup.some((achievement) => achievement.rank > maxEarnedUseRank && snapshot.items[achievement.id]?.isEarned === false)) return true;
 		const firstBorder = ACHIEVEMENTS.find((achievement) => achievement.group === "border-first");
-		if (firstBorder && snapshot.items[firstBorder.id]?.isEarned === false && maxEarnedUseRank === 0) return true;
-		return false;
+		return Boolean(maxEarnedUseRank === 0 && firstBorder && snapshot.items[firstBorder.id]?.isEarned === false);
 	}
 	function canAttemptBorderRotation(snapshot, cooldowns, today, isForce) {
 		if (cooldowns.borderRotatedDate !== today) return true;
@@ -13171,6 +13190,7 @@
 		}
 		await applyAsceCommunityHours(siteState);
 		if (isSiteStatePage()) await saveSiteState(siteState);
+		const asceUpdatedAt = await peekAsceLastUpdatedAt();
 		const emptySnapshot = {
 			scrapedAt: new Date(0).toISOString(),
 			username: void 0,
@@ -13185,6 +13205,7 @@
 			siteState,
 			result,
 			nowMs,
+			...asceUpdatedAt !== void 0 && { asceUpdatedAt },
 			achievements,
 			achievementSettings,
 			achievementCooldowns
@@ -13228,12 +13249,14 @@
 		if (!data.siteState.communityEvent?.isLive) return;
 		if (!await didRefreshAsceCommunityHours(data.siteState, { force: options.force === true })) return;
 		await saveSiteState(data.siteState);
+		const asceUpdatedAt = await peekAsceLastUpdatedAt();
 		const nowMs = Date.now();
 		const asceResult = optimize(buildContext(snapshotForOptimize(data), data.settings, data.siteState, nowMs));
 		return rememberGathered({
 			...data,
 			result: asceResult,
-			nowMs
+			nowMs,
+			...asceUpdatedAt !== void 0 && { asceUpdatedAt }
 		});
 	}
 	async function hydrateGatheredData(options = {}) {
@@ -13374,9 +13397,19 @@
 		const accessedSuffix = dateAccessed ? ` (on ${dateAccessed})` : "";
 		return `<a class="ao-text-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${accessedSuffix}`;
 	}
+	function formatCreditDateTime(iso) {
+		const ms = Date.parse(iso);
+		if (Number.isNaN(ms)) return;
+		const date = new Date(ms);
+		return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+	}
 	function renderCredits(options) {
 		if (CREDIT_SOURCES.length === 0) return "";
-		const sourceLinks = CREDIT_SOURCES.map((source) => renderTextLink(source.label, source.url, source.dateAccessed)).join(", ");
+		const asceStamp = options?.asceUpdatedAt === void 0 ? void 0 : formatCreditDateTime(options.asceUpdatedAt);
+		const sourceLinks = CREDIT_SOURCES.map((source) => {
+			const dateAccessed = source.id === "asce" ? asceStamp : source.dateAccessed;
+			return renderTextLink(source.label, source.url, dateAccessed);
+		}).join(", ");
 		if (options?.compact) return `<div class="ao-muted ao-credit">Sources: ${sourceLinks}</div>`;
 		const detailLinks = CREDIT_SOURCES.flatMap((source) => source.links ?? []).map((link) => renderTextLink(link.label, link.url)).join(", ");
 		return `<div class="ao-muted ao-credit">Sources: ${sourceLinks}${detailLinks ? ` · ${detailLinks}` : ""}</div>`;
@@ -14317,6 +14350,8 @@
 		bindArtifactTips(modal.shadowRoot ?? modal);
 		const paint = (data, options = {}) => {
 			cache = data;
+			const credits = tree().querySelector(".ao-credit");
+			if (credits) credits.outerHTML = renderCredits({ ...cache.asceUpdatedAt !== void 0 && { asceUpdatedAt: cache.asceUpdatedAt } });
 			const body = tree().querySelector("#ao-body");
 			if (!body) return;
 			hideArtifactTip();
@@ -14624,7 +14659,10 @@
 		const summary = compactLoadoutSummary(data);
 		return `
     <div class="ao-heading">Artifact Optimizer</div>
-    ${renderCredits({ compact: true })}
+    ${renderCredits({
+			compact: true,
+			...data.asceUpdatedAt !== void 0 && { asceUpdatedAt: data.asceUpdatedAt }
+		})}
     ${hydrateBanner}
     <div class="ao-row"><strong>${summary.label}:</strong> ${wrapArtifactNames(comboLabel(summary.combo))}</div>
     ${renderBreakdown(summary.combo)}
@@ -14651,7 +14689,10 @@
 		const actionsOffNote = areActionsEnabled ? "" : "<div class=\"ao-muted\">Account actions are off — enable in Open Full Panel.</div>";
 		return `
     <div class="ao-heading">Artifact Optimizer</div>
-    ${renderCredits({ compact: true })}
+    ${renderCredits({
+			compact: true,
+			...data.asceUpdatedAt !== void 0 && { asceUpdatedAt: data.asceUpdatedAt }
+		})}
     ${hydrateBanner}
     ${renderActionPlan(summary.todos, {
 			allowAccountActions: areActionsEnabled,
