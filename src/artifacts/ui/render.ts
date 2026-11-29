@@ -799,6 +799,9 @@ export function renderResultBody(
       <div class="ao-heading">Preferred Twitch streamers</div>
       <div class="ao-muted">One login per line. Live preferred channels open first (top to bottom). If none are live: random Featured/Hive/Nexus with "drops" in the title, then any Featured/Hive/Nexus, then any "drops" title, then a random remaining stream.</div>
       <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Never watch</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join('\n'))}</textarea>
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>
       <div class="ao-row">

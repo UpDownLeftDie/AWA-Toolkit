@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.6.4
+// @version      2.6.5
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -2418,6 +2418,7 @@
 		preferScraped: true,
 		slotCooldowns: [],
 		preferredTwitchStreamers: [],
+		blockedTwitchStreamers: [],
 		utcDailyEndBufferHours: 1,
 		browserNotifications: false,
 		notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
@@ -2446,6 +2447,21 @@
 		}
 		return next;
 	}
+	function parseStoredTwitchLogins(value) {
+		if (!Array.isArray(value)) return;
+		return parsePreferredTwitchStreamers(value.filter((item) => typeof item === "string").join("\n"));
+	}
+	function applyTwitchStreamerLists(settings, parsed) {
+		const preferredLogins = parseStoredTwitchLogins(parsed.preferredTwitchStreamers);
+		if (preferredLogins) settings.preferredTwitchStreamers = preferredLogins;
+		const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
+		if (blockedLogins) settings.blockedTwitchStreamers = blockedLogins;
+	}
+	function applyVaultDiscountDismissedCycle(settings, value) {
+		if (typeof value !== "string") return;
+		if (value) settings.vaultDiscountDismissedCycle = value;
+		else delete settings.vaultDiscountDismissedCycle;
+	}
 	function applyParsedSettings(settings, parsed) {
 		settings.activities = mergeActivities(settings.activities, parsed.activities);
 		if (typeof parsed.pendingVaultPurchaseArp === "number") settings.pendingVaultPurchaseArp = parsed.pendingVaultPurchaseArp;
@@ -2453,12 +2469,9 @@
 		if (Array.isArray(parsed.manualArtifacts)) settings.manualArtifacts = parsed.manualArtifacts;
 		if (typeof parsed.preferScraped === "boolean") settings.preferScraped = parsed.preferScraped;
 		if (Array.isArray(parsed.slotCooldowns)) settings.slotCooldowns = parsed.slotCooldowns;
-		if (typeof parsed.vaultDiscountDismissedCycle === "string") {
-			if (parsed.vaultDiscountDismissedCycle) settings.vaultDiscountDismissedCycle = parsed.vaultDiscountDismissedCycle;
-			else delete settings.vaultDiscountDismissedCycle;
-		}
+		applyVaultDiscountDismissedCycle(settings, parsed.vaultDiscountDismissedCycle);
 		if (typeof parsed.marketplaceDiscountPriorityPending === "boolean") settings.marketplaceDiscountPriorityPending = parsed.marketplaceDiscountPriorityPending;
-		if (Array.isArray(parsed.preferredTwitchStreamers)) settings.preferredTwitchStreamers = parsePreferredTwitchStreamers(parsed.preferredTwitchStreamers.filter((item) => typeof item === "string").join("\n"));
+		applyTwitchStreamerLists(settings, parsed);
 		if (typeof parsed.utcDailyEndBufferHours === "number") settings.utcDailyEndBufferHours = clampUtcDailyEndBufferHours(parsed.utcDailyEndBufferHours);
 		if (typeof parsed.browserNotifications === "boolean") settings.browserNotifications = parsed.browserNotifications;
 		if (typeof parsed.allowAccountActions === "boolean") settings.allowAccountActions = parsed.allowAccountActions;
@@ -2504,6 +2517,7 @@
 			manualArtifacts: [],
 			slotCooldowns: [],
 			preferredTwitchStreamers: [],
+			blockedTwitchStreamers: [],
 			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES }
 		};
 		if (!raw) return settings;
@@ -13789,6 +13803,9 @@
       <div class="ao-heading">Preferred Twitch streamers</div>
       <div class="ao-muted">One login per line. Live preferred channels open first (top to bottom). If none are live: random Featured/Hive/Nexus with "drops" in the title, then any Featured/Hive/Nexus, then any "drops" title, then a random remaining stream.</div>
       <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Never watch</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join("\n"))}</textarea>
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>
       <div class="ao-row">
@@ -13893,8 +13910,11 @@
 	function isDoubleArp(stream) {
 		return DOUBLE_ARP_GROUPS.has(stream.group);
 	}
-	function isPreferredMatch(stream, preferredLogin) {
-		return stream.login === preferredLogin || stream.displayName.replaceAll(/\s+/g, "").toLowerCase() === preferredLogin;
+	function isLoginMatch(stream, login) {
+		return stream.login === login || stream.displayName.replaceAll(/\s+/g, "").toLowerCase() === login;
+	}
+	function isBlockedStream(stream, blockedLogins) {
+		return blockedLogins.some((login) => isLoginMatch(stream, login));
 	}
 	function pickFromPool(streams, reason, isMatch) {
 		const stream = pickRandom(streams.filter((candidate) => isMatch(candidate)));
@@ -13903,16 +13923,17 @@
 			reason
 		} : void 0;
 	}
-	function pickTwitchStream(streams, preferredLogins) {
-		if (streams.length === 0) return;
+	function pickTwitchStream(streams, preferredLogins, blockedLogins = []) {
+		const candidates = blockedLogins.length === 0 ? streams : streams.filter((stream) => !isBlockedStream(stream, blockedLogins));
+		if (candidates.length === 0) return;
 		for (const preferred of preferredLogins) {
-			const stream = streams.find((candidate) => isPreferredMatch(candidate, preferred));
+			const stream = candidates.find((candidate) => isLoginMatch(candidate, preferred));
 			if (stream) return {
 				stream,
 				reason: "preferred"
 			};
 		}
-		return pickFromPool(streams, "doubleArpDrops", (stream) => isDoubleArp(stream) && hasDropsInTitle(stream)) ?? pickFromPool(streams, "doubleArp", isDoubleArp) ?? pickFromPool(streams, "drops", hasDropsInTitle) ?? pickFromPool(streams, "random", () => true);
+		return pickFromPool(candidates, "doubleArpDrops", (stream) => isDoubleArp(stream) && hasDropsInTitle(stream)) ?? pickFromPool(candidates, "doubleArp", isDoubleArp) ?? pickFromPool(candidates, "drops", hasDropsInTitle) ?? pickFromPool(candidates, "random", () => true);
 	}
 	function doubleArpGroupLabel(stream) {
 		if (stream.group === "featured") return "Featured";
@@ -13946,9 +13967,10 @@
 			await showAoAlert("Could not load the Quests page to find live Twitch streams.");
 			return;
 		}
-		const pick = pickTwitchStream(scrapeLiveTwitchStreams(questsDocument), settings.preferredTwitchStreamers);
+		const streams = scrapeLiveTwitchStreams(questsDocument);
+		const pick = pickTwitchStream(streams, settings.preferredTwitchStreamers, settings.blockedTwitchStreamers);
 		if (!pick) {
-			await showAoAlert("No live participating Twitch streams were listed. Try again when someone is online.");
+			await showAoAlert(streams.length > 0 ? "Every listed live stream is on your Never watch list. Remove a block or wait for someone else to go live." : "No live participating Twitch streams were listed. Try again when someone is online.");
 			return;
 		}
 		showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick)})`);
@@ -13989,6 +14011,8 @@
 		if (fragsRaw.trim() !== "" && !Number.isNaN(parsedFrags)) patch.manualFragments = parsedFrags;
 		const twitchInput = root.querySelector("#ao-preferred-twitch");
 		if (twitchInput) patch.preferredTwitchStreamers = parsePreferredTwitchStreamers(twitchInput.value);
+		const blockedTwitchInput = root.querySelector("#ao-blocked-twitch");
+		if (blockedTwitchInput) patch.blockedTwitchStreamers = parsePreferredTwitchStreamers(blockedTwitchInput.value);
 		const cutoffInput = root.querySelector("#ao-utc-daily-cutoff");
 		if (cutoffInput) {
 			const cutoff = Number(cutoffInput.value);

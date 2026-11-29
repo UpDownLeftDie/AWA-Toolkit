@@ -107,6 +107,14 @@ export async function persistFormSettings(root: ParentNode): Promise<void> {
       twitchInput.value,
     );
   }
+  const blockedTwitchInput = root.querySelector<HTMLTextAreaElement>(
+    '#ao-blocked-twitch',
+  );
+  if (blockedTwitchInput) {
+    patch.blockedTwitchStreamers = parsePreferredTwitchStreamers(
+      blockedTwitchInput.value,
+    );
+  }
   const cutoffInput = root.querySelector<HTMLInputElement>(
     '#ao-utc-daily-cutoff',
   );

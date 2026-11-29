@@ -81,6 +81,10 @@ export interface ArtifactOptimizerSettings {
   */
   preferredTwitchStreamers: string[];
   /**
+  Twitch logins that must never be opened by the stream picker (overrides preferred).
+  */
+  blockedTwitchStreamers: string[];
+  /**
   Hours before 00:00 UTC to keep free for Twitch / Time on Site. A 24h
   All-ARP% lock that would leave less leftover than this is treated as
   forcing those sits onto All-ARP% (usually a loss vs Twitch flats).
@@ -164,6 +168,7 @@ export const defaultArtifactSettings: ArtifactOptimizerSettings = {
   preferScraped: true,
   slotCooldowns: [],
   preferredTwitchStreamers: [],
+  blockedTwitchStreamers: [],
   utcDailyEndBufferHours: DEFAULT_UTC_DAILY_END_BUFFER_HOURS,
   browserNotifications: false,
   notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
@@ -212,6 +217,46 @@ function mergeActivities(
   return next;
 }
 
+function parseStoredTwitchLogins(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rawLogins = value.filter(
+    (item): item is string => typeof item === 'string',
+  );
+  return parsePreferredTwitchStreamers(rawLogins.join('\n'));
+}
+
+function applyTwitchStreamerLists(
+  settings: ArtifactOptimizerSettings,
+  parsed: Partial<ArtifactOptimizerSettings>,
+): void {
+  const preferredLogins = parseStoredTwitchLogins(
+    parsed.preferredTwitchStreamers,
+  );
+  if (preferredLogins) {
+    settings.preferredTwitchStreamers = preferredLogins;
+  }
+  const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
+  if (blockedLogins) {
+    settings.blockedTwitchStreamers = blockedLogins;
+  }
+}
+
+function applyVaultDiscountDismissedCycle(
+  settings: ArtifactOptimizerSettings,
+  value: string | undefined,
+): void {
+  if (typeof value !== 'string') {
+    return;
+  }
+  if (value) {
+    settings.vaultDiscountDismissedCycle = value;
+  } else {
+    delete settings.vaultDiscountDismissedCycle;
+  }
+}
+
 function applyParsedSettings(
   settings: ArtifactOptimizerSettings,
   parsed: Partial<ArtifactOptimizerSettings>,
@@ -233,25 +278,12 @@ function applyParsedSettings(
   if (Array.isArray(parsed.slotCooldowns)) {
     settings.slotCooldowns = parsed.slotCooldowns;
   }
-  if (typeof parsed.vaultDiscountDismissedCycle === 'string') {
-    if (parsed.vaultDiscountDismissedCycle) {
-      settings.vaultDiscountDismissedCycle = parsed.vaultDiscountDismissedCycle;
-    } else {
-      delete settings.vaultDiscountDismissedCycle;
-    }
-  }
+  applyVaultDiscountDismissedCycle(settings, parsed.vaultDiscountDismissedCycle);
   if (typeof parsed.marketplaceDiscountPriorityPending === 'boolean') {
     settings.marketplaceDiscountPriorityPending =
       parsed.marketplaceDiscountPriorityPending;
   }
-  if (Array.isArray(parsed.preferredTwitchStreamers)) {
-    const rawLogins = parsed.preferredTwitchStreamers.filter(
-      (item): item is string => typeof item === 'string',
-    );
-    settings.preferredTwitchStreamers = parsePreferredTwitchStreamers(
-      rawLogins.join('\n'),
-    );
-  }
+  applyTwitchStreamerLists(settings, parsed);
   if (typeof parsed.utcDailyEndBufferHours === 'number') {
     settings.utcDailyEndBufferHours = clampUtcDailyEndBufferHours(
       parsed.utcDailyEndBufferHours,
@@ -341,6 +373,7 @@ export async function getArtifactSettings(): Promise<ArtifactOptimizerSettings> 
     manualArtifacts: [],
     slotCooldowns: [],
     preferredTwitchStreamers: [],
+    blockedTwitchStreamers: [],
     notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
   };
 

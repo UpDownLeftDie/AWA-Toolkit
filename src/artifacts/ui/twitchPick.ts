@@ -153,14 +153,18 @@ function isDoubleArp(stream: TwitchStream): boolean {
   return DOUBLE_ARP_GROUPS.has(stream.group);
 }
 
-function isPreferredMatch(
-  stream: TwitchStream,
-  preferredLogin: string,
-): boolean {
+function isLoginMatch(stream: TwitchStream, login: string): boolean {
   return (
-    stream.login === preferredLogin ||
-    stream.displayName.replaceAll(/\s+/g, '').toLowerCase() === preferredLogin
+    stream.login === login ||
+    stream.displayName.replaceAll(/\s+/g, '').toLowerCase() === login
   );
+}
+
+function isBlockedStream(
+  stream: TwitchStream,
+  blockedLogins: readonly string[],
+): boolean {
+  return blockedLogins.some((login) => isLoginMatch(stream, login));
 }
 
 function pickFromPool(
@@ -175,14 +179,19 @@ function pickFromPool(
 export function pickTwitchStream(
   streams: readonly TwitchStream[],
   preferredLogins: readonly string[],
+  blockedLogins: readonly string[] = [],
 ): TwitchPick | undefined {
-  if (streams.length === 0) {
+  const candidates =
+    blockedLogins.length === 0
+      ? streams
+      : streams.filter((stream) => !isBlockedStream(stream, blockedLogins));
+  if (candidates.length === 0) {
     return undefined;
   }
 
   for (const preferred of preferredLogins) {
-    const stream = streams.find((candidate) =>
-      isPreferredMatch(candidate, preferred),
+    const stream = candidates.find((candidate) =>
+      isLoginMatch(candidate, preferred),
     );
     if (stream) {
       return { stream, reason: 'preferred' };
@@ -191,13 +200,13 @@ export function pickTwitchStream(
 
   return (
     pickFromPool(
-      streams,
+      candidates,
       'doubleArpDrops',
       (stream) => isDoubleArp(stream) && hasDropsInTitle(stream),
     ) ??
-    pickFromPool(streams, 'doubleArp', isDoubleArp) ??
-    pickFromPool(streams, 'drops', hasDropsInTitle) ??
-    pickFromPool(streams, 'random', () => true)
+    pickFromPool(candidates, 'doubleArp', isDoubleArp) ??
+    pickFromPool(candidates, 'drops', hasDropsInTitle) ??
+    pickFromPool(candidates, 'random', () => true)
   );
 }
 
@@ -256,10 +265,16 @@ export async function handleOpenTwitchStream(): Promise<void> {
     return;
   }
   const streams = scrapeLiveTwitchStreams(questsDocument);
-  const pick = pickTwitchStream(streams, settings.preferredTwitchStreamers);
+  const pick = pickTwitchStream(
+    streams,
+    settings.preferredTwitchStreamers,
+    settings.blockedTwitchStreamers,
+  );
   if (!pick) {
     await showAoAlert(
-      'No live participating Twitch streams were listed. Try again when someone is online.',
+      streams.length > 0
+        ? 'Every listed live stream is on your Never watch list. Remove a block or wait for someone else to go live.'
+        : 'No live participating Twitch streams were listed. Try again when someone is online.',
     );
     return;
   }
