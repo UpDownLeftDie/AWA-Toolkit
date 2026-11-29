@@ -51,6 +51,7 @@ import {
 import {
   ensureAchievementSnapshot,
   isAchievementsPage,
+  resolveAchievementsUrl,
   runDeferredHeavyAchievementAutomations,
   waitForAchievementsDocument,
 } from "../../achievements/scraper";
@@ -1096,6 +1097,7 @@ function renderControlCenterAchievementsBody(
     ${hydrateBanner}
     ${list}
     <div class="ao-actions">
+      <button type="button" id="ao-cc-achievements" class="ao-secondary">Go to Achievements</button>
       <button type="button" id="ao-cc-ach-refresh" class="ao-secondary">Refresh</button>
     </div>
   `;
@@ -1124,6 +1126,14 @@ function paintControlCenterAchievementsPanel(
   );
   const tree = panelTree(panel);
   bindAchievementOpenButtons(tree, refreshControlCenterAchievements);
+  tree.querySelector("#ao-cc-achievements")?.addEventListener("click", () => {
+    const href = resolveAchievementsUrl(data.achievements?.username);
+    if (!href) {
+      showAoToast("Open your profile achievements once so we know your username.");
+      return;
+    }
+    location.assign(href);
+  });
   tree.querySelector("#ao-cc-ach-refresh")?.addEventListener("click", () => {
     void refreshControlCenterAchievements();
   });

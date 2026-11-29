@@ -36,6 +36,7 @@ export const ACHIEVEMENT_AUTOMATION_KEYS = [
   'readArticles',
   'gameVault',
   'relayPosts',
+  'relayReactions',
 ] as const;
 
 export type AchievementAutomationKey =
@@ -68,6 +69,10 @@ export const ACHIEVEMENT_AUTOMATION_COPY: Record<
   relayPosts: {
     title: 'Post & delete Relays',
     hint: 'On page load or Refresh: create then delete Relay posts (~65s between creates) until the highest post-count achievement is earned. Turning off stops a run in progress.',
+  },
+  relayReactions: {
+    title: 'React to Relays',
+    hint: 'On page load or Refresh: thumbs-up posts until React to 100 Relays is earned. Turning off stops a run in progress.',
   },
 };
 
@@ -457,6 +462,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'React to one Relay.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayReactions',
   }),
   define('React to 10 relays', 'relay', {
     group: 'relay-react',
@@ -464,6 +470,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'React to 10 Relays.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayReactions',
   }),
   define('React to 50 relays', 'relay', {
     group: 'relay-react',
@@ -471,6 +478,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'React to 50 Relays.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayReactions',
   }),
   define('React to 100 relays', 'relay', {
     group: 'relay-react',
@@ -478,6 +486,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'React to 100 Relays.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayReactions',
   }),
 
   define('Vote on your first Arena Connect Poll', 'discord', {

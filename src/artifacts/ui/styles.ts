@@ -319,6 +319,9 @@ function buildOptimizerCss(): string {
       .ao-working-toast[data-kind="read"] {
         bottom: 72px;
       }
+      .ao-working-toast[data-kind="react"] {
+        bottom: 120px;
+      }
       .ao-working-toast__spin {
         width: 14px;
         height: 14px;

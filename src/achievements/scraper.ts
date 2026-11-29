@@ -35,6 +35,16 @@ import {
   withRelayPostCreditedCount,
 } from './relayProgress';
 import {
+  appendReactedPostIds,
+  createRelayReaction,
+  delayRelayReactStep,
+  highestRelayReactThreshold,
+  RELAY_REACT_RATE_LIMIT_BACKOFF_MS,
+  RELAY_REACT_SESSION_PAGE_LIMIT,
+  relayReactFeedPath,
+  scrapeRelayFeedReactionPostIds,
+} from './relayReact';
+import {
   getAchievementSettings,
   isAchievementAutomationEnabled,
   loadAutomationCooldowns,
@@ -111,6 +121,10 @@ export interface AchievementSnapshot {
   floors). Survives live scrapes that under-count after deletes.
   */
   relayPostCreditedCount?: number;
+  /**
+  High-water mark of successful thumbs-up reactions toward React to 100.
+  */
+  relayReactCreditedCount?: number;
 }
 
 interface AvatarSelection {
@@ -637,6 +651,13 @@ export function mergeAchievementSnapshots(
     if (thinCredited > 0) {
       thin.relayPostCreditedCount = thinCredited;
     }
+    const thinReactCredited = Math.max(
+      incoming.relayReactCreditedCount ?? 0,
+      existing.relayReactCreditedCount ?? 0,
+    );
+    if (thinReactCredited > 0) {
+      thin.relayReactCreditedCount = thinReactCredited;
+    }
     return thin;
   }
   const items: Record<string, AchievementProgress> = { ...existing.items };
@@ -677,6 +698,13 @@ export function mergeAchievementSnapshots(
   );
   if (relayPostCreditedCount > 0) {
     merged.relayPostCreditedCount = relayPostCreditedCount;
+  }
+  const relayReactCreditedCount = Math.max(
+    incoming.relayReactCreditedCount ?? 0,
+    existing.relayReactCreditedCount ?? 0,
+  );
+  if (relayReactCreditedCount > 0) {
+    merged.relayReactCreditedCount = relayReactCreditedCount;
   }
   return merged;
 }
@@ -1590,6 +1618,285 @@ async function didApplyRelayPostsAutomation(
   }
 }
 
+const RELAY_REACT_WORKING_KIND = 'react';
+const relayReactionsLock = { isRunning: false };
+
+async function markRelayReactionsComplete(): Promise<void> {
+  hideAoWorkingToast(RELAY_REACT_WORKING_KIND);
+  await saveAutomationCooldowns({
+    relayReactionsCompletedAt: new Date().toISOString(),
+    relayReactListingPage: 1,
+  });
+}
+
+function updateRelayReactWorkingToast(credited: number, target: number): void {
+  showAoWorkingToast(
+    RELAY_REACT_WORKING_KIND,
+    `Working · React to Relays — ${String(credited)}/${String(target)} thumbs-up`,
+  );
+}
+
+interface RelayReactSessionState {
+  didApply: boolean;
+  credited: number;
+  reactedIds: string[];
+  page: number;
+  working: AchievementSnapshot;
+}
+
+type RelayReactStepResult =
+  | { kind: 'continue' }
+  | { kind: 'stop'; didApply: boolean }
+  | { kind: 'complete' };
+
+async function persistRelayReactProgress(
+  state: RelayReactSessionState,
+): Promise<void> {
+  await saveAutomationCooldowns({
+    relayReactedPostIds: state.reactedIds,
+    relayReactListingPage: state.page,
+    relayReactCreditedCount: state.credited,
+    relayLastReactAt: new Date().toISOString(),
+  });
+  state.working = {
+    ...state.working,
+    relayReactCreditedCount: Math.max(
+      state.working.relayReactCreditedCount ?? 0,
+      state.credited,
+    ),
+  };
+  await saveAchievementSnapshot(state.working);
+}
+
+async function reactToOneRelayPost(
+  state: RelayReactSessionState,
+  postId: number,
+  target: number,
+): Promise<RelayReactStepResult> {
+  if (!(await isAutomationKeyStillEnabled('relayReactions'))) {
+    console.log('[Achievements] relayReactions stopped (disabled in settings)');
+    return { kind: 'stop', didApply: state.didApply };
+  }
+  if (state.credited >= target) {
+    await markRelayReactionsComplete();
+    return { kind: 'complete' };
+  }
+
+  const outcome = await createRelayReaction(postId);
+  state.reactedIds = appendReactedPostIds(state.reactedIds, [postId]);
+  if (outcome === 'ok') {
+    state.didApply = true;
+    state.credited += 1;
+    updateRelayReactWorkingToast(state.credited, target);
+    await persistRelayReactProgress(state);
+    await delayRelayReactStep();
+    return { kind: 'continue' };
+  }
+  await saveAutomationCooldowns({
+    relayReactedPostIds: state.reactedIds,
+    relayReactListingPage: state.page,
+  });
+  if (outcome === 'rateLimited') {
+    console.warn('[Achievements] relayReactions rate-limited; backing off');
+    await delayRelayReactStep(RELAY_REACT_RATE_LIMIT_BACKOFF_MS);
+    return { kind: 'stop', didApply: state.didApply };
+  }
+  if (outcome === 'error') {
+    await delayRelayReactStep();
+    return { kind: 'stop', didApply: state.didApply };
+  }
+  await delayRelayReactStep();
+  return { kind: 'continue' };
+}
+
+async function reactToFreshFeedIds(
+  state: RelayReactSessionState,
+  freshIds: readonly number[],
+  target: number,
+): Promise<RelayReactStepResult> {
+  for (const postId of freshIds) {
+    const step = await reactToOneRelayPost(state, postId, target);
+    if (step.kind !== 'continue') {
+      return step;
+    }
+  }
+  return { kind: 'continue' };
+}
+
+async function didRescrapeCompleteRelayReactChain(
+  state: RelayReactSessionState,
+  username: string | undefined,
+  pageWalk: number,
+): Promise<boolean> {
+  if (pageWalk % 2 !== 1) {
+    return false;
+  }
+  state.working = await refreshSnapshotAfterAutomation(state.working, username);
+  state.working = {
+    ...state.working,
+    relayReactCreditedCount: Math.max(
+      state.working.relayReactCreditedCount ?? 0,
+      state.credited,
+    ),
+  };
+  await saveAchievementSnapshot(state.working);
+  return isAutomationChainComplete(state.working, 'relayReactions');
+}
+
+async function loadFreshRelayReactIds(
+  state: RelayReactSessionState,
+): Promise<{ freshIds: number[]; shouldStop: boolean }> {
+  const feedPath = relayReactFeedPath(state.page);
+  const feedDocument = await fetchDocument(feedPath);
+  if (!feedDocument) {
+    console.warn('[Achievements] relayReactions feed fetch failed', feedPath);
+    return { freshIds: [], shouldStop: true };
+  }
+  const pageIds = scrapeRelayFeedReactionPostIds(feedDocument);
+  const attempted = new Set(state.reactedIds);
+  const freshIds = pageIds.filter((id) => !attempted.has(String(id)));
+  if (freshIds.length > 0) {
+    return { freshIds, shouldStop: false };
+  }
+  state.page += 1;
+  await saveAutomationCooldowns({ relayReactListingPage: state.page });
+  if (pageIds.length === 0) {
+    console.log('[Achievements] relayReactions feed exhausted', {
+      page: state.page - 1,
+      credited: state.credited,
+    });
+    return { freshIds: [], shouldStop: true };
+  }
+  return { freshIds: [], shouldStop: false };
+}
+
+async function runOneRelayReactPage(
+  state: RelayReactSessionState,
+  target: number,
+  username: string | undefined,
+  pageWalk: number,
+): Promise<RelayReactStepResult> {
+  if (!(await isAutomationKeyStillEnabled('relayReactions'))) {
+    console.log('[Achievements] relayReactions stopped (disabled in settings)');
+    return { kind: 'stop', didApply: state.didApply };
+  }
+  if (
+    state.credited >= target ||
+    isAutomationChainComplete(state.working, 'relayReactions')
+  ) {
+    await markRelayReactionsComplete();
+    return { kind: 'complete' };
+  }
+
+  const { freshIds, shouldStop } = await loadFreshRelayReactIds(state);
+  if (shouldStop) {
+    return { kind: 'stop', didApply: state.didApply };
+  }
+  if (freshIds.length === 0) {
+    return { kind: 'continue' };
+  }
+
+  const pageResult = await reactToFreshFeedIds(state, freshIds, target);
+  if (pageResult.kind !== 'continue') {
+    return pageResult;
+  }
+
+  state.page += 1;
+  await saveAutomationCooldowns({
+    relayReactedPostIds: state.reactedIds,
+    relayReactListingPage: state.page,
+    relayReactCreditedCount: state.credited,
+  });
+
+  if (await didRescrapeCompleteRelayReactChain(state, username, pageWalk)) {
+    await markRelayReactionsComplete();
+    return { kind: 'complete' };
+  }
+  return { kind: 'continue' };
+}
+
+function initialRelayReactSessionState(
+  snapshot: AchievementSnapshot,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+  credited: number,
+): RelayReactSessionState {
+  return {
+    didApply: false,
+    credited,
+    reactedIds: [...(cooldowns.relayReactedPostIds ?? [])],
+    page:
+      cooldowns.relayReactListingPage && cooldowns.relayReactListingPage > 0
+        ? Math.floor(cooldowns.relayReactListingPage)
+        : 1,
+    working: snapshot,
+  };
+}
+
+/**
+Thumbs-up posts on Greetings (`tag=7`) until React to 100 is earned.
+*/
+async function didApplyRelayReactionsAutomation(
+  snapshot: AchievementSnapshot,
+  settings: AchievementSettings,
+): Promise<boolean> {
+  if (!isAchievementAutomationEnabled(settings, 'relayReactions')) {
+    return false;
+  }
+  if (relayReactionsLock.isRunning) {
+    console.log('[Achievements] relayReactions already running; skip');
+    return false;
+  }
+
+  const cooldowns = await loadAutomationCooldowns();
+  if (cooldowns.relayReactionsCompletedAt) {
+    return false;
+  }
+  if (isAutomationChainComplete(snapshot, 'relayReactions')) {
+    await markRelayReactionsComplete();
+    return false;
+  }
+
+  const target = highestRelayReactThreshold();
+  const credited = Math.max(
+    cooldowns.relayReactCreditedCount ?? 0,
+    snapshot.relayReactCreditedCount ?? 0,
+  );
+  if (credited >= target) {
+    await markRelayReactionsComplete();
+    return false;
+  }
+
+  const state = initialRelayReactSessionState(snapshot, cooldowns, credited);
+  const username = readUsernameFromDocument(document) ?? snapshot.username;
+  updateRelayReactWorkingToast(state.credited, target);
+  relayReactionsLock.isRunning = true;
+
+  try {
+    for (
+      let pageWalk = 0;
+      pageWalk < RELAY_REACT_SESSION_PAGE_LIMIT;
+      pageWalk += 1
+    ) {
+      const step = await runOneRelayReactPage(
+        state,
+        target,
+        username,
+        pageWalk,
+      );
+      if (step.kind === 'complete') {
+        return true;
+      }
+      if (step.kind === 'stop') {
+        return step.didApply;
+      }
+    }
+    return state.didApply;
+  } finally {
+    hideAoWorkingToast(RELAY_REACT_WORKING_KIND);
+    relayReactionsLock.isRunning = false;
+  }
+}
+
 /**
 AWA's `saved.border` / `saved.avatar` are often remapped product ids that are
 not in the gallery `data-id` list. Prefer a gallery id we previously saved;
@@ -2402,7 +2709,7 @@ async function didApplyWatchVideosAutomation(
 /**
 `light` — fast work safe to await before Control Center paints (FAQ/Hive,
 cosmetics, Game Vault).
-`heavy` — watch/read batches + relay create/delete; can take minutes.
+`heavy` — watch/read batches + relay create/delete + reactions; can take minutes.
 `all` — both (achievements page / explicit full runs).
 */
 export type AchievementAutomationPhase = 'light' | 'heavy' | 'all';
@@ -2436,7 +2743,10 @@ async function didApplyAchievementAutomations(
       tasks.push(didApplyWatchVideosAutomation(snapshot, settings));
     }
     // Relay still self-gates on target reached / abort.
-    tasks.push(didApplyRelayPostsAutomation(snapshot, settings));
+    tasks.push(
+      didApplyRelayPostsAutomation(snapshot, settings),
+      didApplyRelayReactionsAutomation(snapshot, settings),
+    );
   }
   if (tasks.length === 0) {
     return false;
@@ -2448,7 +2758,7 @@ async function didApplyAchievementAutomations(
 const deferredHeavyAutomationsLock = { isRunning: false };
 
 /**
-Watch/read/relay catch-up after the panel has painted so "Loading
+Watch/read/relay/reactions catch-up after the panel has painted so "Loading
 recommendations" is not blocked for minutes.
 */
 export async function runDeferredHeavyAchievementAutomations(

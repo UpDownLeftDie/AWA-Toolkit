@@ -25,6 +25,14 @@ export {
   scrapeRelayCreateForm,
   RELAY_STEP_DELAY_MS,
 } from "./relayMutate";
+export {
+  buildRelayReactionBody,
+  highestRelayReactThreshold,
+  RELAY_REACT_GROUP,
+  RELAY_REACT_THRESHOLDS,
+  relayReactFeedPath,
+  scrapeRelayFeedReactionPostIds,
+} from "./relayReact";
 export { refreshAchievementsProgressUi } from "./ui";
 export {
   ACHIEVEMENT_STALE_MS,

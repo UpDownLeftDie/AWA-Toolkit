@@ -8,6 +8,10 @@ import {
   relayPostsUserPath,
 } from "./relayProgress";
 import {
+  RELAY_REACT_GROUP,
+  relayReactTargetForId,
+} from "./relayReact";
+import {
   resolveAchievementsUrl,
   type AchievementSnapshot,
 } from "./scraper";
@@ -137,8 +141,8 @@ function isSatisfiedForCurrentInterval(
   if (key === "gameVault") {
     return cooldowns.gameVaultDate === today;
   }
-  // watchVideos / readArticles / relayPosts: no daily hide — catch-up until
-  // the highest tier is earned (batches continue across Refresh).
+  // watchVideos / readArticles / relayPosts / relayReactions: no daily hide —
+  // catch-up until the highest tier is earned (batches continue across Refresh).
   return false;
 }
 
@@ -222,6 +226,24 @@ function relayPostProgressHint(
   };
 }
 
+function relayReactProgressHint(
+  achievement: AchievementDefinition,
+  snapshot: AchievementSnapshot | undefined,
+): { text: string; reason: string } | undefined {
+  if (!snapshot || achievement.group !== RELAY_REACT_GROUP) {
+    return undefined;
+  }
+  const target = relayReactTargetForId(achievement.id);
+  const credited = snapshot.relayReactCreditedCount;
+  if (target === undefined || credited === undefined || credited <= 0) {
+    return undefined;
+  }
+  return {
+    text: `${achievement.title} (${String(credited)}/${String(target)})`,
+    reason: `${achievement.hint} About ${String(credited)} thumbs-up credited so far.`,
+  };
+}
+
 function buildTodo(
   achievement: AchievementDefinition,
   settings: AchievementSettings,
@@ -233,7 +255,9 @@ function buildTodo(
     isAchievementAutomationEnabled(settings, achievement.automation);
   const canVisitInBackground =
     canAutomate && achievement.automation !== "profileCosmetics";
-  const relayProgress = relayPostProgressHint(achievement, snapshot);
+  const relayProgress =
+    relayPostProgressHint(achievement, snapshot) ??
+    relayReactProgressHint(achievement, snapshot);
   const todo: ActionTodo = {
     text: relayProgress?.text ?? achievement.title,
     reasons: [{ text: relayProgress?.reason ?? achievement.hint }],

@@ -98,6 +98,26 @@ export interface AutomationCooldowns {
   ISO timestamp of the last successful relay create (for AWA's ~60s cooldown).
   */
   relayLastCreateAt?: string;
+  /**
+  Numeric Relay content ids already attempted for thumbs-up reactions (FIFO).
+  */
+  relayReactedPostIds?: string[];
+  /**
+  1-based `/relay/my-feed/all/{page}?tag=7` cursor for reaction catch-up.
+  */
+  relayReactListingPage?: number;
+  /**
+  ISO timestamp when React to 100 Relays (chain complete) was observed.
+  */
+  relayReactionsCompletedAt?: string;
+  /**
+  ISO timestamp of the last successful thumbs-up reaction (pacing).
+  */
+  relayLastReactAt?: string;
+  /**
+  High-water count of successful thumbs-up reactions this catch-up.
+  */
+  relayReactCreditedCount?: number;
 }
 
 export function utcDateString(now = new Date()): string {
@@ -149,7 +169,9 @@ function assignOptionalNumber(
     | "borderGalleryId"
     | "avatarGalleryId"
     | "watchListingPage"
-    | "readListingPage",
+    | "readListingPage"
+    | "relayReactListingPage"
+    | "relayReactCreditedCount",
   record: Record<string, unknown>,
 ): void {
   const value = readOptionalFiniteNumber(record, key);
@@ -160,7 +182,7 @@ function assignOptionalNumber(
 
 function assignOptionalStringArray(
   target: AutomationCooldowns,
-  key: "watchVisitedPaths" | "readVisitedPaths",
+  key: "watchVisitedPaths" | "readVisitedPaths" | "relayReactedPostIds",
   record: Record<string, unknown>,
 ): void {
   const value = record[key];
@@ -212,6 +234,15 @@ export async function loadAutomationCooldowns(): Promise<AutomationCooldowns> {
     assignOptionalString(result, "relayLastCreateAt", p, {
       requireNonEmpty: true,
     });
+    assignOptionalStringArray(result, "relayReactedPostIds", p);
+    assignOptionalNumber(result, "relayReactListingPage", p);
+    assignOptionalString(result, "relayReactionsCompletedAt", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalString(result, "relayLastReactAt", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalNumber(result, "relayReactCreditedCount", p);
     return result;
   } catch {
     return {};
@@ -232,6 +263,7 @@ const DEFAULT_AUTOMATIONS: AchievementAutomationToggles = {
   readArticles: false,
   gameVault: false,
   relayPosts: false,
+  relayReactions: false,
 };
 
 export const defaultAchievementSettings: AchievementSettings = {
