@@ -10,6 +10,10 @@ export const BACKDROP_ID = "alienware-artifact-optimizer-backdrop";
 export const DIALOG_ID = "alienware-artifact-optimizer-dialog";
 export const TWITCH_SETTINGS_ID = "alienware-artifact-optimizer-twitch-settings";
 export const TOAST_ID = "alienware-artifact-optimizer-toast";
+/**
+Persistent background-work toast (watch/read catch-up). Separate from flash toasts.
+*/
+export const WORKING_TOAST_ID = "alienware-artifact-optimizer-working-toast";
 export const ARTIFACT_TIP_ID = "ao-artifact-tip-float";
 export const TOAST_MS = 2200;
 
@@ -290,6 +294,44 @@ function buildOptimizerCss(): string {
       }
       #${TOAST_ID}[hidden] {
         display: none !important;
+      }
+      .ao-working-toast {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10003;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: min(440px, 92vw);
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #00bc8c;
+        border-radius: 8px;
+        padding: 10px 16px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 14px;
+      }
+      .ao-working-toast[data-kind="watch"] {
+        bottom: 24px;
+      }
+      .ao-working-toast[data-kind="read"] {
+        bottom: 72px;
+      }
+      .ao-working-toast__spin {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        border: 2px solid rgba(0, 188, 140, 0.25);
+        border-top-color: #00bc8c;
+        border-radius: 50%;
+        animation: ao-working-spin 0.8s linear infinite;
+      }
+      @keyframes ao-working-spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
       #${ARTIFACT_TIP_ID} {
         position: fixed;
@@ -967,9 +1009,10 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
       border-left: 2px solid #00bc8c44;
       border-top: 1px solid #333;
     }
+    /* Master off: muted look only — category toggles stay clickable settings. */
     .ao-ach-sub--off {
-      opacity: 0.45;
-      pointer-events: none;
+      opacity: 0.75;
+      border-left-color: #444;
     }
     .ao-switch-sm .ao-switch-title {
       font-weight: 500;

@@ -153,6 +153,90 @@ describe("achievements advisor", () => {
     expect(about?.openHref).toBeUndefined();
   });
 
+  it("keeps watch/read todos visible after a legacy daily cooldown date", () => {
+    const snapshot = {
+      scrapedAt: new Date().toISOString(),
+      username: "CamKitties",
+      earnedCount: 2,
+      totalCount: 118,
+      items: {
+        "watch-10-videos": {
+          id: "watch-10-videos",
+          title: "Watch 10 Videos",
+          isEarned: true,
+        },
+        "watch-100-videos": {
+          id: "watch-100-videos",
+          title: "Watch 100 Videos",
+          isEarned: false,
+        },
+        "read-10-news-articles": {
+          id: "read-10-news-articles",
+          title: "Read 10 News Articles",
+          isEarned: true,
+        },
+        "read-100-news-articles": {
+          id: "read-100-news-articles",
+          title: "Read 100 News Articles",
+          isEarned: false,
+        },
+      },
+    };
+    const settings = {
+      ...defaultAchievementSettings,
+      runAutomatically: true,
+      automations: {
+        ...defaultAchievementSettings.automations,
+        watchVideos: true,
+        readArticles: true,
+      },
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const todos = buildAchievementTodos(snapshot, settings, {
+      watchVideosDate: today,
+      readArticlesDate: today,
+    });
+    expect(todos.some((todo) => /watch 100 videos/i.test(todo.text))).toBe(
+      true,
+    );
+    expect(
+      todos.some((todo) => /read 100 news articles/i.test(todo.text)),
+    ).toBe(true);
+  });
+
+  it("surfaces Watch 1000 as an action after lower video tiers are earned", () => {
+    const snapshot = {
+      scrapedAt: new Date().toISOString(),
+      username: "CamKitties",
+      earnedCount: 2,
+      totalCount: 118,
+      items: {
+        "watch-10-videos": {
+          id: "watch-10-videos",
+          title: "Watch 10 Videos",
+          isEarned: true,
+        },
+        "watch-100-videos": {
+          id: "watch-100-videos",
+          title: "Watch 100 Videos",
+          isEarned: true,
+        },
+        "watch-1000-videos": {
+          id: "watch-1000-videos",
+          title: "Watch 1000 Videos",
+          isEarned: false,
+        },
+      },
+    };
+    const todos = buildAchievementTodos(snapshot, defaultAchievementSettings);
+    const watch1000 = todos.find((todo) =>
+      /watch 1000 videos/i.test(todo.text),
+    );
+    expect(watch1000).toBeDefined();
+    expect(watch1000?.tone).not.toBe("muted");
+    expect(watch1000?.openHref).toBe("/ucf/Video");
+  });
+
   it("hides automated border todos after today's rotation", () => {
     const unearnedBorders = {
       "add-your-first-border": {

@@ -31,10 +31,13 @@ export {
   enrichSnapshotWithRelayPosts,
   ensureAchievementSnapshot,
   isAchievementsPage,
+  isAutomationChainComplete,
   loadAchievementSnapshot,
   mergeAchievementSnapshots,
   requiresAchievementHydrate,
   runAchievementAutomations,
+  runDeferredHeavyAchievementAutomations,
+  type AchievementAutomationPhase,
   type AchievementSnapshot,
 } from "./scraper";
 export {

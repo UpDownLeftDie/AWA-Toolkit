@@ -47,27 +47,27 @@ export const ACHIEVEMENT_AUTOMATION_COPY: Record<
 > = {
   visitPages: {
     title: 'Visit FAQ & Hive',
-    hint: 'Loads the FAQ and Hive pages in the background when those visits are still unearned.',
+    hint: 'On page load or Refresh: load FAQ and Hive when those visits are still unearned.',
   },
   profileCosmetics: {
     title: 'Profile & border changes',
-    hint: 'Once per UTC day: save About Me if needed, rotate border and avatar via the avatar save API.',
+    hint: 'On page load or Refresh (once per UTC day): save About Me if needed, rotate border and avatar via the avatar save API.',
   },
   readArticles: {
     title: 'Read news articles',
-    hint: 'Opens a few Pulse/news posts in the background toward Read Articles.',
+    hint: 'On page load or Refresh: open Pulse/news posts in batches until Read 1000 Articles is earned. Turning off stops a run in progress.',
   },
   watchVideos: {
     title: 'Watch videos',
-    hint: 'Opens several Arena video pages in the background toward Watch Videos.',
+    hint: 'On page load or Refresh: open Arena video pages in batches until Watch 1000 Videos is earned. Turning off stops a run in progress.',
   },
   gameVault: {
     title: 'Enter Game Vault',
-    hint: 'Loads the Game Vault page in the background when Enter Game-Vault is still unearned.',
+    hint: 'On page load or Refresh: load the Game Vault page when Enter Game-Vault is still unearned.',
   },
   relayPosts: {
     title: 'Post & delete Relays',
-    hint: 'Creates Relay posts then deletes them (~65s between creates) until the highest post-count achievement is earned. Stops only if a delete fails while the post still exists.',
+    hint: 'On page load or Refresh: create then delete Relay posts (~65s between creates) until the highest post-count achievement is earned. Turning off stops a run in progress.',
   },
 };
 
@@ -331,10 +331,10 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   define('Watch 1000 Videos', 'watchVideos', {
     group: 'watch-videos',
     rank: 3,
-    hint: 'Long-run video-watch achievement.',
+    hint: 'Keep watching Arena videos toward 1000.',
     href: VIDEOS_PATH,
     hrefLabel: 'Open videos',
-    kind: 'inform',
+    automation: 'watchVideos',
   }),
 
   define('Read 10 News Articles', 'readArticles', {
@@ -356,10 +356,10 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   define('Read 1000 News Articles', 'readArticles', {
     group: 'read-articles',
     rank: 3,
-    hint: 'Long-run article-read achievement.',
+    hint: 'Keep reading Arena news toward 1000.',
     href: NEWS_PATH,
     hrefLabel: 'Open news',
-    kind: 'inform',
+    automation: 'readArticles',
   }),
 
   define('Enter Game-Vault', 'gameVault', {

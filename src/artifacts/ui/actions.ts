@@ -928,7 +928,8 @@ export function bindDynamicBody(
   bindOpenTwitchButtons(root);
   bindVaultDiscountActions(root, onChanged);
   bindAchievementOpenButtons(root, onChanged);
-  bindAchievementAutomationSwitches(root, onChanged);
+  // Persist only — do not refreshView / start heavy automations from settings.
+  bindAchievementAutomationSwitches(root);
   const gathered = gatheredCache.current;
   if (gathered) {
     bindEquipTodoButtons(root, gathered.result, gathered.settings);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.7.1
+// @version      2.7.2
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -46,7 +46,7 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var settingsPopup_CIHuTRvB_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_Bjr55YAt_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -105,8 +105,8 @@
 		root.querySelector("#ao-preferred-twitch")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_CIHuTRvB = __esmMin((() => {
-		init_panels_DMsZEquU();
+	var init_settingsPopup_Bjr55YAt = __esmMin((() => {
+		init_panels_f0HxTaMd();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -7660,6 +7660,44 @@
       #${TOAST_ID}[hidden] {
         display: none !important;
       }
+      .ao-working-toast {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10003;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: min(440px, 92vw);
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #00bc8c;
+        border-radius: 8px;
+        padding: 10px 16px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 14px;
+      }
+      .ao-working-toast[data-kind="watch"] {
+        bottom: 24px;
+      }
+      .ao-working-toast[data-kind="read"] {
+        bottom: 72px;
+      }
+      .ao-working-toast__spin {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        border: 2px solid rgba(0, 188, 140, 0.25);
+        border-top-color: #00bc8c;
+        border-radius: 50%;
+        animation: ao-working-spin 0.8s linear infinite;
+      }
+      @keyframes ao-working-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
       #${ARTIFACT_TIP_ID} {
         position: fixed;
         z-index: 10004;
@@ -8317,9 +8355,10 @@
       border-left: 2px solid #00bc8c44;
       border-top: 1px solid #333;
     }
+    /* Master off: muted look only — category toggles stay clickable settings. */
     .ao-ach-sub--off {
-      opacity: 0.45;
-      pointer-events: none;
+      opacity: 0.75;
+      border-left-color: #444;
     }
     .ao-switch-sm .ao-switch-title {
       font-weight: 500;
@@ -8851,6 +8890,39 @@
 			toast.remove();
 		}, TOAST_MS);
 	}
+	function workingToastElementId(kind) {
+		return `${WORKING_TOAST_ID}-${kind}`;
+	}
+	function showAoWorkingToast(kind, message) {
+		const host = document.querySelector("body");
+		if (!host) {
+			console.log("[AWA Toolkit]", message);
+			return;
+		}
+		ensureOptimizerStyles();
+		const id = workingToastElementId(kind);
+		let toast = document.querySelector(`#${CSS.escape(id)}`);
+		if (!toast) {
+			toast = document.createElement("div");
+			toast.id = id;
+			toast.className = "ao-working-toast";
+			toast.dataset.kind = kind;
+			toast.setAttribute("role", "status");
+			toast.setAttribute("aria-live", "polite");
+			const spin = document.createElement("span");
+			spin.className = "ao-working-toast__spin";
+			spin.setAttribute("aria-hidden", "true");
+			const text = document.createElement("span");
+			text.className = "ao-working-toast__text";
+			toast.append(spin, text);
+			host.append(toast);
+		}
+		const text = toast.querySelector(".ao-working-toast__text");
+		if (text) text.textContent = message;
+	}
+	function hideAoWorkingToast(kind) {
+		document.querySelector(`#${CSS.escape(workingToastElementId(kind))}`)?.remove();
+	}
 	async function didAllowAccountActions() {
 		if (areAccountActionsEnabled(await getArtifactSettings())) return true;
 		await showAoAlert(ACCOUNT_ACTIONS_OFF_MESSAGE, "Account actions off");
@@ -9196,6 +9268,11 @@
 		const value = readOptionalFiniteNumber(record, key);
 		if (value !== void 0) target[key] = value;
 	}
+	function assignOptionalStringArray(target, key, record) {
+		const value = record[key];
+		if (!Array.isArray(value)) return;
+		target[key] = value.filter((entry) => typeof entry === "string" && entry.length > 0);
+	}
 	async function loadAutomationCooldowns() {
 		try {
 			const raw = await _GM.getValue(COOLDOWNS_KEY);
@@ -9213,6 +9290,12 @@
 			assignOptionalString(result, "watchVideosDate", p);
 			assignOptionalString(result, "readArticlesDate", p);
 			assignOptionalString(result, "gameVaultDate", p);
+			assignOptionalStringArray(result, "watchVisitedPaths", p);
+			assignOptionalNumber(result, "watchListingPage", p);
+			assignOptionalString(result, "watchVideosCompletedAt", p, { requireNonEmpty: true });
+			assignOptionalStringArray(result, "readVisitedPaths", p);
+			assignOptionalNumber(result, "readListingPage", p);
+			assignOptionalString(result, "readArticlesCompletedAt", p, { requireNonEmpty: true });
 			assignOptionalString(result, "relayPendingDeleteId", p, { requireNonEmpty: true });
 			assignOptionalString(result, "relayPostsAbortedAt", p, { requireNonEmpty: true });
 			assignOptionalString(result, "relayPostsAbortReason", p, { requireNonEmpty: true });
@@ -9272,6 +9355,133 @@
 	}
 	function isAchievementAutomationEnabled(settings, key) {
 		return settings.runAutomatically && settings.automations[key];
+	}
+	function appendVisitedPaths(existing, added, cap = VISIT_PATH_HISTORY_CAP) {
+		const seen = new Set();
+		const next = [];
+		const combined = [...existing ?? [], ...added];
+		for (const path of combined) {
+			if (!path || seen.has(path)) continue;
+			seen.add(path);
+			next.push(path);
+		}
+		if (next.length <= cap) return next;
+		return next.slice(next.length - cap);
+	}
+	function listingPathForKind(kind, page) {
+		const base = kind === "watch" ? VIDEOS_PATH : NEWS_PATH;
+		const safePage = Number.isFinite(page) && page > 1 ? Math.floor(page) : 1;
+		return safePage <= 1 ? base : `${base}?page=${String(safePage)}`;
+	}
+	function esiListingPathForKind(kind, page) {
+		const base = `/esi/featured-tile-data/${kind === "watch" ? "Video" : "News"}`;
+		const safePage = Number.isFinite(page) && page > 1 ? Math.floor(page) : 1;
+		return safePage <= 1 ? base : `${base}/${String(safePage)}`;
+	}
+	function normalizeContentPath(raw) {
+		if (!raw) return;
+		try {
+			return new URL(raw, "https://www.alienwarearena.com").pathname || void 0;
+		} catch {
+			return raw.startsWith("/") ? raw.split("?", 1)[0] : void 0;
+		}
+	}
+	function itemPathsFromEsiPayload(payload, visited, limit) {
+		if (!payload || typeof payload !== "object") return {
+			paths: [],
+			pageItemCount: 0
+		};
+		const data = payload.data;
+		if (!Array.isArray(data)) return {
+			paths: [],
+			pageItemCount: 0
+		};
+		const paths = [];
+		const seen = new Set();
+		for (const entry of data) {
+			if (!entry || typeof entry !== "object") continue;
+			const record = entry;
+			if (typeof record.url !== "string") continue;
+			const path = normalizeContentPath(record.url);
+			if (!path || seen.has(path) || visited.has(path)) continue;
+			seen.add(path);
+			paths.push(path);
+			if (paths.length >= limit) break;
+		}
+		return {
+			paths,
+			pageItemCount: data.length
+		};
+	}
+	function isListingPath(path, kind) {
+		if (kind === "watch") return path === "/ucf/Video" || path === "/ucf/Video";
+		return path === "/ucf/News" || path === "/ucf/News";
+	}
+	function itemLinkSelectorList(kind) {
+		return (kind === "watch" ? [
+			"/ucf/show/",
+			"/ucf/Video",
+			"/video/"
+		] : [
+			"/ucf/show/",
+			"/ucf/News",
+			"/blogs/"
+		]).map((href) => `:scope a[href*="${href}"]`).join(", ");
+	}
+	function shouldSkipItemPath(path, kind, seen, visited) {
+		return !path || isListingPath(path, kind) || seen.has(path) || visited.has(path);
+	}
+	function itemPathsFromListing(document_, kind, visited, limit) {
+		const paths = [];
+		const seen = new Set();
+		const links = [...document_.documentElement.querySelectorAll(itemLinkSelectorList(kind))];
+		for (const link of links) {
+			const path = link.pathname;
+			if (shouldSkipItemPath(path, kind, seen, visited)) continue;
+			seen.add(path);
+			paths.push(path);
+			if (paths.length >= limit) break;
+		}
+		return paths;
+	}
+	function pageNumberFromSearch(search) {
+		const match = /[?&]page=(\d+)/i.exec(search);
+		if (!match) return;
+		const page = Number(match[1]);
+		return Number.isFinite(page) ? page : void 0;
+	}
+	function parseListingLink(link) {
+		try {
+			const url = new URL(link.href, "https://example.invalid");
+			return {
+				pathname: url.pathname,
+				search: url.search
+			};
+		} catch {
+			return;
+		}
+	}
+	function higherPageFromLink(link, kind, currentPage) {
+		if (link.rel === "prev") return;
+		const parsed = parseListingLink(link);
+		if (!parsed || !isListingPath(parsed.pathname, kind)) return;
+		const page = pageNumberFromSearch(parsed.search);
+		if (page === void 0) return link.rel === "next" && currentPage >= 1 ? currentPage + 1 : void 0;
+		return page > currentPage ? page : void 0;
+	}
+	function nextListingPageFromDocument(document_, kind, currentPage) {
+		const candidates = [...document_.documentElement.querySelectorAll(":scope a[rel=\"next\"], :scope .pagination a[href], :scope nav a[href*=\"page=\"], :scope a[href*=\"?page=\"], :scope a[href*=\"&page=\"]")];
+		let best;
+		for (const link of candidates) {
+			const page = higherPageFromLink(link, kind, currentPage);
+			if (page === void 0) continue;
+			if (link.rel === "next" && pageNumberFromSearch(parseListingLink(link)?.search ?? "") === void 0) return page;
+			if (best === void 0 || page < best) best = page;
+		}
+		return best;
+	}
+	function selectBatchPaths(document_, kind, visitedPaths, limit) {
+		return itemPathsFromListing(document_, kind, new Set(visitedPaths), limit);
 	}
 	function delay$2(ms) {
 		return new Promise((resolve) => {
@@ -9590,6 +9800,19 @@
 			return;
 		}
 	}
+	async function fetchJson(path) {
+		try {
+			const response = await fetch(path, { headers: { Accept: "application/json, text/javascript, */*" } });
+			if (!response.ok) {
+				console.warn("[Achievements] Failed to fetch JSON", path, response.status);
+				return;
+			}
+			return await response.json();
+		} catch (error) {
+			console.warn("[Achievements] JSON fetch error for", path, error);
+			return;
+		}
+	}
 	async function openPageDocument$1(path) {
 		return new Promise((resolve) => {
 			const iframe = document.createElement("iframe");
@@ -9648,29 +9871,13 @@
 			return achievement.automation === key && snapshot.items[achievement.id]?.isEarned !== true;
 		});
 	}
-	function articlePathsFromNews(document_) {
-		const paths = [];
-		const seen = new Set();
-		for (const link of document_.querySelectorAll("a[href*=\"/ucf/show/\"], a[href*=\"/ucf/News\"], a[href*=\"/blogs/\"]")) {
-			const path = link.pathname;
-			if (path === "/ucf/News" || path === "/ucf/News" || !path || seen.has(path)) continue;
-			seen.add(path);
-			paths.push(path);
-			if (paths.length >= AUTOMATION_ARTICLE_LIMIT) break;
-		}
-		return paths;
-	}
-	function videoPathsFromVideos(document_) {
-		const paths = [];
-		const seen = new Set();
-		for (const link of document_.querySelectorAll("a[href*=\"/ucf/show/\"], a[href*=\"/ucf/Video\"], a[href*=\"/video/\"]")) {
-			const path = link.pathname;
-			if (path === "/ucf/Video" || path === "/ucf/Video" || !path || seen.has(path)) continue;
-			seen.add(path);
-			paths.push(path);
-			if (paths.length >= AUTOMATION_VIDEO_LIMIT) break;
-		}
-		return paths;
+	function isAutomationChainComplete(snapshot, key) {
+		const chain = ACHIEVEMENTS.filter((achievement) => achievement.automation === key);
+		if (chain.length === 0) return true;
+		let highest;
+		for (const achievement of chain) if (!highest || achievement.rank > highest.rank) highest = achievement;
+		if (highest && snapshot.items[highest.id]?.isEarned === true) return true;
+		return chain.every((achievement) => snapshot.items[achievement.id]?.isEarned === true);
 	}
 	async function raceWithTimeout(promise, timeoutMs) {
 		if (timeoutMs <= 0) return;
@@ -9689,11 +9896,13 @@
 		if (await fetchDocument$1(path)) return;
 		await openPageDocument$1(path);
 	}
-	async function visitPathsWithBudget(paths) {
-		const deadline = Date.now() + AUTOMATION_BATCH_BUDGET_MS;
+	async function visitPathsWithBudget(paths, budgetMs = AUTOMATION_BATCH_BUDGET_MS, onVisited, shouldContinue) {
+		const deadline = Date.now() + budgetMs;
+		const visited = [];
 		async function visitNext(index) {
 			const path = paths[index];
 			if (path === void 0) return;
+			if (shouldContinue && !await shouldContinue()) return;
 			const remaining = deadline - Date.now();
 			if (remaining <= 0) {
 				console.warn("[Achievements] automation budget exceeded; skipping remaining visits");
@@ -9701,9 +9910,15 @@
 			}
 			const timeoutMs = Math.min(AUTOMATION_VISIT_TIMEOUT_MS, remaining);
 			await raceWithTimeout(visitPath(path), timeoutMs);
+			visited.push(path);
+			onVisited?.(path, visited.length);
 			await visitNext(index + 1);
 		}
 		await visitNext(0);
+		return visited;
+	}
+	async function isAutomationKeyStillEnabled(key) {
+		return isAchievementAutomationEnabled(await getAchievementSettings(), key);
 	}
 	function parsePersonalizationItemIds(document_, type) {
 		const ids = new Set();
@@ -9872,7 +10087,6 @@
 	async function publishRelayProgress(snapshot, progress, target) {
 		const next = withRelayPostCreditedCount(snapshot, progress);
 		await saveAchievementSnapshot(next);
-		await refreshAchievementsProgressUi(next);
 		console.log("[Achievements] relayPosts progress", {
 			progress,
 			target,
@@ -9982,6 +10196,10 @@
 			await delayRelayStep();
 		}
 		async function didReachRelayTarget() {
+			if (!await isAutomationKeyStillEnabled("relayPosts")) {
+				console.log("[Achievements] relayPosts stopped (disabled in settings)");
+				return true;
+			}
 			const progress = Math.max(relayProgressValue(working), baseline + successfulCycles);
 			if (isRelayPostTargetReached(working.relayPostCount, working.items, working.relayPostCreditedCount) || progress >= target) return true;
 			if (await runOneRelayCreateDeleteCycle(progress + 1) !== "ok") return false;
@@ -10228,43 +10446,293 @@
 		await saveAutomationCooldowns({ gameVaultDate: today });
 		return true;
 	}
+	function visitBatchLabel(kind) {
+		return kind === "watch" ? "Watch videos" : "Read articles";
+	}
+	function visitBatchAutomationKey(kind) {
+		return kind === "watch" ? "watchVideos" : "readArticles";
+	}
+	async function clearVisitBatchState(kind) {
+		if (kind === "watch") {
+			await saveAutomationCooldowns({
+				watchVisitedPaths: [],
+				watchListingPage: 1
+			});
+			return;
+		}
+		await saveAutomationCooldowns({
+			readVisitedPaths: [],
+			readListingPage: 1
+		});
+	}
+	function visitCompletedAt(kind, cooldowns) {
+		return kind === "watch" ? cooldowns.watchVideosCompletedAt : cooldowns.readArticlesCompletedAt;
+	}
+	async function markVisitAutomationComplete(kind) {
+		hideAoWorkingToast(kind);
+		const now = new Date().toISOString();
+		if (kind === "watch") {
+			await saveAutomationCooldowns({
+				watchVideosCompletedAt: now,
+				watchVisitedPaths: [],
+				watchListingPage: 1
+			});
+			return;
+		}
+		await saveAutomationCooldowns({
+			readArticlesCompletedAt: now,
+			readVisitedPaths: [],
+			readListingPage: 1
+		});
+	}
+	function updateVisitWorkingToast(kind, openedTotal) {
+		const noun = kind === "watch" ? "videos" : "articles";
+		showAoWorkingToast(kind, `Working · ${visitBatchLabel(kind)} — ${String(openedTotal)} ${noun} opened`);
+	}
+	function isVisitAutomationIdle(snapshot, kind, cooldowns) {
+		if (visitCompletedAt(kind, cooldowns)) return true;
+		return isAutomationChainComplete(snapshot, visitBatchAutomationKey(kind));
+	}
+	async function settleIdleVisitAutomation(kind, cooldowns) {
+		hideAoWorkingToast(kind);
+		if (!visitCompletedAt(kind, cooldowns)) {
+			await markVisitAutomationComplete(kind);
+			return;
+		}
+		if (hasVisitBatchState(kind, cooldowns)) await clearVisitBatchState(kind);
+	}
+	function hasVisitBatchState(kind, cooldowns) {
+		if (kind === "watch") return (cooldowns.watchVisitedPaths?.length ?? 0) > 0 || cooldowns.watchListingPage !== void 0 && cooldowns.watchListingPage > 1;
+		return (cooldowns.readVisitedPaths?.length ?? 0) > 0 || cooldowns.readListingPage !== void 0 && cooldowns.readListingPage > 1;
+	}
+	function readVisitBatchCursor(kind, cooldowns) {
+		const rawPage = kind === "watch" ? cooldowns.watchListingPage : cooldowns.readListingPage;
+		const listingPage = rawPage !== void 0 && Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+		return {
+			visitedPaths: kind === "watch" ? cooldowns.watchVisitedPaths : cooldowns.readVisitedPaths,
+			listingPage
+		};
+	}
+	async function saveVisitBatchProgress(kind, visitedPaths, listingPage) {
+		if (kind === "watch") {
+			await saveAutomationCooldowns({
+				watchVisitedPaths: visitedPaths,
+				watchListingPage: listingPage
+			});
+			return;
+		}
+		await saveAutomationCooldowns({
+			readVisitedPaths: visitedPaths,
+			readListingPage: listingPage
+		});
+	}
+	async function collectVisitBatchPaths(kind, listingPage, visitedPaths) {
+		const visited = new Set(visitedPaths);
+		const paths = [];
+		let page = listingPage > 0 ? listingPage : 1;
+		async function didWalkEsiFrom(startPage) {
+			page = startPage;
+			let didHitEsi = false;
+			for (let walk = 0; walk < 5; walk += 1) {
+				if (paths.length >= 30) break;
+				const payload = await fetchJson(esiListingPathForKind(kind, page));
+				if (payload === void 0) break;
+				didHitEsi = true;
+				const extracted = itemPathsFromEsiPayload(payload, visited, 30 - paths.length);
+				if (extracted.pageItemCount === 0) break;
+				for (const path of extracted.paths) {
+					paths.push(path);
+					visited.add(path);
+				}
+				page += 1;
+			}
+			return didHitEsi;
+		}
+		let didSeeEsi = await didWalkEsiFrom(page);
+		if (didSeeEsi && listingPage > 1 && paths.length === 0) {
+			visited.clear();
+			const prior = visitedPaths ?? [];
+			for (const path of prior) visited.add(path);
+			didSeeEsi = await didWalkEsiFrom(1) || didSeeEsi;
+		}
+		if (didSeeEsi || paths.length > 0) return {
+			paths,
+			listingPage: page
+		};
+		const listing = await fetchDocument$1(listingPathForKind(kind, listingPage));
+		if (!listing) return {
+			paths: [],
+			listingPage
+		};
+		const htmlPaths = selectBatchPaths(listing, kind, visitedPaths, 30);
+		if (htmlPaths.length > 0) return {
+			paths: htmlPaths,
+			listingPage
+		};
+		return {
+			paths: [],
+			listingPage: nextListingPageFromDocument(listing, kind, listingPage) ?? listingPage + 1
+		};
+	}
+	async function runOneVisitBatch(snapshot, kind, cooldowns, onOpened) {
+		const automationKey = visitBatchAutomationKey(kind);
+		if (!await isAutomationKeyStillEnabled(automationKey)) return {
+			outcome: "disabled",
+			opened: 0
+		};
+		if (isVisitAutomationIdle(snapshot, kind, cooldowns)) {
+			await settleIdleVisitAutomation(kind, cooldowns);
+			return {
+				outcome: "complete",
+				opened: 0
+			};
+		}
+		const cursor = readVisitBatchCursor(kind, cooldowns);
+		const collected = await collectVisitBatchPaths(kind, cursor.listingPage, cursor.visitedPaths);
+		if (collected.paths.length === 0) {
+			await saveVisitBatchProgress(kind, cursor.visitedPaths ?? [], collected.listingPage);
+			return {
+				outcome: "stalled",
+				opened: 0
+			};
+		}
+		const opened = await visitPathsWithBudget(collected.paths, VISIT_BATCH_BUDGET_MS, (_path, openedInBatch) => {
+			onOpened?.(openedInBatch);
+		}, async () => isAutomationKeyStillEnabled(automationKey));
+		await saveVisitBatchProgress(kind, appendVisitedPaths(cursor.visitedPaths, opened), collected.listingPage);
+		if (opened.length === 0) return {
+			outcome: "stalled",
+			opened: 0
+		};
+		return {
+			outcome: "progress",
+			opened: opened.length
+		};
+	}
+	async function syncVisitProgressAfterBatch(working, username, kind, automationKey) {
+		const snapshot = await refreshSnapshotAfterAutomation(working, username);
+		await saveAchievementSnapshot(snapshot);
+		if (!isAutomationChainComplete(snapshot, automationKey)) return {
+			snapshot,
+			isComplete: false
+		};
+		await markVisitAutomationComplete(kind);
+		return {
+			snapshot,
+			isComplete: true
+		};
+	}
+	async function applyVisitBatchOutcome(state, kind, username, batchIndex, outcome, opened, openedBeforeBatch) {
+		if (outcome === "complete" || outcome === "disabled") return {
+			shouldStop: true,
+			result: state.didAny || outcome === "complete"
+		};
+		if (outcome === "stalled") {
+			if (state.didRecycleVisited) return {
+				shouldStop: true,
+				result: state.didAny
+			};
+			state.didRecycleVisited = true;
+			console.warn("[Achievements] visit batch stalled; recycling visited paths", kind);
+			await clearVisitBatchState(kind);
+			return {
+				shouldStop: false,
+				result: state.didAny
+			};
+		}
+		state.didAny = true;
+		state.openedTotal = openedBeforeBatch + opened;
+		updateVisitWorkingToast(kind, state.openedTotal);
+		if (batchIndex % 2 !== 1) return {
+			shouldStop: false,
+			result: state.didAny
+		};
+		const rescrape = await syncVisitProgressAfterBatch(state.working, username, kind, visitBatchAutomationKey(kind));
+		state.working = rescrape.snapshot;
+		if (rescrape.isComplete) return {
+			shouldStop: true,
+			result: true
+		};
+		return {
+			shouldStop: false,
+			result: state.didAny
+		};
+	}
+	async function didApplyVisitBatchUntilComplete(snapshot, settings, kind) {
+		const automationKey = visitBatchAutomationKey(kind);
+		let cooldowns = await loadAutomationCooldowns();
+		if (isVisitAutomationIdle(snapshot, kind, cooldowns)) {
+			await settleIdleVisitAutomation(kind, cooldowns);
+			return false;
+		}
+		if (!isAchievementAutomationEnabled(settings, automationKey)) return false;
+		const username = readUsernameFromDocument(document) ?? snapshot.username;
+		const state = {
+			working: snapshot,
+			didAny: false,
+			didRecycleVisited: false,
+			openedTotal: 0
+		};
+		updateVisitWorkingToast(kind, 0);
+		try {
+			for (let batch = 0; batch < 50; batch += 1) {
+				if (!await isAutomationKeyStillEnabled(automationKey)) {
+					console.log("[Achievements] visit batch stopped (disabled in settings)", kind);
+					return state.didAny;
+				}
+				cooldowns = await loadAutomationCooldowns();
+				const openedBeforeBatch = state.openedTotal;
+				const { outcome, opened } = await runOneVisitBatch(state.working, kind, cooldowns, (openedInBatch) => {
+					state.openedTotal = openedBeforeBatch + openedInBatch;
+					updateVisitWorkingToast(kind, state.openedTotal);
+				});
+				const step = await applyVisitBatchOutcome(state, kind, username, batch, outcome, opened, openedBeforeBatch);
+				if (step.shouldStop) return step.result;
+			}
+			return state.didAny;
+		} finally {
+			hideAoWorkingToast(kind);
+		}
+	}
 	async function didApplyReadArticlesAutomation(snapshot, settings) {
-		if (!isAchievementAutomationEnabled(settings, "readArticles") || unearthedWithAutomation(snapshot, "readArticles").length === 0) return false;
-		const cooldowns = await loadAutomationCooldowns();
-		const today = utcDateString();
-		if (cooldowns.readArticlesDate === today) return false;
-		const news = await fetchDocument$1(NEWS_PATH);
-		const articlePaths = news ? articlePathsFromNews(news) : [];
-		if (articlePaths.length === 0) await visitPathsWithBudget([NEWS_PATH]);
-		else await visitPathsWithBudget(articlePaths);
-		await saveAutomationCooldowns({ readArticlesDate: today });
-		return true;
+		return didApplyVisitBatchUntilComplete(snapshot, settings, "read");
 	}
 	async function didApplyWatchVideosAutomation(snapshot, settings) {
-		if (!isAchievementAutomationEnabled(settings, "watchVideos") || unearthedWithAutomation(snapshot, "watchVideos").length === 0) return false;
-		const cooldowns = await loadAutomationCooldowns();
-		const today = utcDateString();
-		if (cooldowns.watchVideosDate === today) return false;
-		const videos = await fetchDocument$1(VIDEOS_PATH);
-		const videoPaths = videos ? videoPathsFromVideos(videos) : [];
-		if (videoPaths.length === 0) await visitPathsWithBudget([VIDEOS_PATH]);
-		else await visitPathsWithBudget(videoPaths);
-		await saveAutomationCooldowns({ watchVideosDate: today });
-		return true;
+		return didApplyVisitBatchUntilComplete(snapshot, settings, "watch");
 	}
-	async function didApplyAchievementAutomations(snapshot, settings, isForce = false) {
-		return (await Promise.all([
-			didApplyVisitPagesAutomation(snapshot, settings),
-			didApplyProfileCosmeticsAutomation(snapshot, settings, isForce),
-			didApplyGameVaultAutomation(snapshot, settings),
-			didApplyReadArticlesAutomation(snapshot, settings),
-			didApplyWatchVideosAutomation(snapshot, settings),
-			didApplyRelayPostsAutomation(snapshot, settings)
-		])).some(Boolean);
+	async function didApplyAchievementAutomations(snapshot, settings, isForce = false, phase = "all") {
+		const isLight = phase === "light" || phase === "all";
+		const isHeavy = phase === "heavy" || phase === "all";
+		const tasks = [];
+		if (isLight) tasks.push(didApplyVisitPagesAutomation(snapshot, settings), didApplyProfileCosmeticsAutomation(snapshot, settings, isForce), didApplyGameVaultAutomation(snapshot, settings));
+		if (isHeavy) {
+			const cooldowns = await loadAutomationCooldowns();
+			if (isVisitAutomationIdle(snapshot, "read", cooldowns)) await settleIdleVisitAutomation("read", cooldowns);
+			else tasks.push(didApplyReadArticlesAutomation(snapshot, settings));
+			if (isVisitAutomationIdle(snapshot, "watch", cooldowns)) await settleIdleVisitAutomation("watch", cooldowns);
+			else tasks.push(didApplyWatchVideosAutomation(snapshot, settings));
+			tasks.push(didApplyRelayPostsAutomation(snapshot, settings));
+		}
+		if (tasks.length === 0) return false;
+		return (await Promise.all(tasks)).some(Boolean);
+	}
+	async function runDeferredHeavyAchievementAutomations(options = {}) {
+		if (deferredHeavyAutomationsLock.isRunning) return;
+		const settings = await getAchievementSettings();
+		if (!settings.runAutomatically) return;
+		deferredHeavyAutomationsLock.isRunning = true;
+		try {
+			const snapshot = await loadAchievementSnapshot();
+			if (!snapshot) return;
+			if (!await didApplyAchievementAutomations(snapshot, settings, options.isForce === true, "heavy")) return;
+			await saveAchievementSnapshot(await refreshSnapshotAfterAutomation(snapshot, readUsernameFromDocument(document) ?? snapshot.username));
+		} finally {
+			deferredHeavyAutomationsLock.isRunning = false;
+		}
 	}
 	async function runAchievementAutomations(snapshot, settings, options = {}) {
 		if (!settings.runAutomatically) return snapshot;
-		return await didApplyAchievementAutomations(snapshot, settings, options.isForce === true) ? refreshSnapshotAfterAutomation(snapshot, readUsernameFromDocument(document) ?? snapshot.username) : snapshot;
+		return await didApplyAchievementAutomations(snapshot, settings, options.isForce === true, options.phase ?? "light") ? refreshSnapshotAfterAutomation(snapshot, readUsernameFromDocument(document) ?? snapshot.username) : snapshot;
 	}
 	function requiresAchievementHydrate(snapshot, isEnabled = true, isForce = false) {
 		if (!isEnabled) return false;
@@ -10333,7 +10801,7 @@
 		return !Number.isNaN(scrapedAt) && Date.now() - scrapedAt < FORCE_REFRESH_COOLDOWN_MS$1;
 	}
 	async function reuseFreshAchievementSnapshot(existing, username, settings, isUserRefresh) {
-		if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+		if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh, "light");
 		if (existing.relayPostCount === void 0) return saveAchievementSnapshot(await enrichSnapshotWithRelayPosts(existing, username));
 		return existing;
 	}
@@ -10345,11 +10813,11 @@
 				itemCount,
 				hadExisting: Boolean(existing)
 			});
-			if (existing && settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+			if (existing && settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh, "light");
 			return existing ?? snapshot;
 		}
 		snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
-		if (await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)) {
+		if (await didApplyAchievementAutomations(snapshot, settings, isUserRefresh, "light")) {
 			snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
 			snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
 		}
@@ -10363,7 +10831,7 @@
 		const settings = await getAchievementSettings();
 		if (!isForce && existing && isSnapshotFresh$1(existing)) return reuseFreshAchievementSnapshot(existing, username, settings, isUserRefresh);
 		if (isForce && existing && isForceWithinCooldown(existing)) {
-			if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+			if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh, "light");
 			return existing;
 		}
 		return scrapeAndEnrichAchievements(username, settings, isUserRefresh, existing);
@@ -10408,8 +10876,6 @@
 			return false;
 		}
 		if (key === "visitPages") return cooldowns.visitPagesDate === today;
-		if (key === "watchVideos") return cooldowns.watchVideosDate === today;
-		if (key === "readArticles") return cooldowns.readArticlesDate === today;
 		if (key === "gameVault") return cooldowns.gameVaultDate === today;
 		return false;
 	}
@@ -10558,7 +11024,7 @@
       </label>`;
 	}
 	function renderCategoryAutomationSwitches(settings) {
-		const switches = ACHIEVEMENT_AUTOMATION_KEYS.map((key) => {
+		return `<div class="ao-ach-autos">${ACHIEVEMENT_AUTOMATION_KEYS.map((key) => {
 			const copy = ACHIEVEMENT_AUTOMATION_COPY[key];
 			return renderSwitch({
 				id: `ao-ach-auto-${key}`,
@@ -10567,8 +11033,7 @@
 				isChecked: settings.automations[key],
 				isSmall: true
 			});
-		}).join("");
-		return `<div class="ao-ach-autos"${areAchievementAutomationsEnabled(settings) ? "" : " data-off=\"\""}>${switches}</div>`;
+		}).join("")}</div>`;
 	}
 	function renderAchievementHelperSwitch(isEnabled) {
 		return renderSwitch({
@@ -10583,7 +11048,7 @@
 		const master = renderSwitch({
 			id: "ao-ach-run-automatically",
 			title: "Run automatically",
-			hint: "On each Refresh, do background achievement actions: visit FAQ/Hive, save About Me, rotate border/avatar, open videos/news, enter Game Vault, and create→delete Relay posts (seconds apart) until post-count achievements are earned. Does not spend ARP.",
+			hint: "Master switch for which background achievement work may run on page load or Refresh. Toggles only save settings — they do not start work. Does not spend ARP.",
 			isChecked: isAutoOn
 		});
 		if (options.masterOnly === true) return master;
@@ -10605,20 +11070,6 @@
       ${contents}
     </div>
   `;
-	}
-	async function refreshAchievementsProgressUi(snapshot) {
-		const roots = document.querySelectorAll("[id=\"ao-achievements\"]");
-		if (roots.length === 0) return;
-		const html = renderAchievementsPanel({
-			snapshot,
-			settings: await getAchievementSettings(),
-			isEnabled: true
-		});
-		const template = document.createElement("template");
-		template.innerHTML = html.trim();
-		const next = template.content.firstElementChild;
-		if (!next) return;
-		for (const root of roots) root.replaceWith(next.cloneNode(true));
 	}
 	function renderAchievementsControlBlock(options) {
 		if (!options.isHelperEnabled) return "";
@@ -10672,7 +11123,7 @@
 			})();
 		});
 	}
-	function bindAchievementAutomationSwitches(root, onChanged) {
+	function bindAchievementAutomationSwitches(root, onSettingsChanged) {
 		root.querySelector("#ao-ach-run-automatically")?.addEventListener("change", (event) => {
 			const input = event.currentTarget;
 			if (!(input instanceof HTMLInputElement)) return;
@@ -10680,26 +11131,19 @@
 				if (!input.checked) {
 					await saveAchievementSettings({ runAutomatically: false });
 					syncAchievementAutoEnabled(root, false);
-					await onChanged();
+					await onSettingsChanged?.();
 					return;
 				}
 				await saveArtifactSettings({ achievementsEnabled: true });
-				await saveAchievementSettings({
-					runAutomatically: true,
-					automations: Object.fromEntries(ACHIEVEMENT_AUTOMATION_KEYS.map((key) => [key, true]))
-				});
+				await saveAchievementSettings({ runAutomatically: true });
 				syncAchievementAutoEnabled(root, true);
-				for (const key of ACHIEVEMENT_AUTOMATION_KEYS) {
-					const category = root.querySelector(`#ao-ach-auto-${CSS.escape(key)}`);
-					if (category) category.checked = true;
-				}
-				await onChanged();
+				await onSettingsChanged?.();
 			})();
 		});
 		for (const key of ACHIEVEMENT_AUTOMATION_KEYS) root.querySelector(`#ao-ach-auto-${CSS.escape(key)}`)?.addEventListener("change", (event) => {
 			const input = event.currentTarget;
 			if (!(input instanceof HTMLInputElement)) return;
-			saveAutomation(key, input.checked).then(onChanged);
+			saveAutomation(key, input.checked).then(() => onSettingsChanged?.());
 		});
 	}
 	async function saveAutomation(key, isEnabled) {
@@ -12577,7 +13021,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_CIHuTRvB(), settingsPopup_CIHuTRvB_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_Bjr55YAt(), settingsPopup_Bjr55YAt_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14287,7 +14731,7 @@
 		bindOpenTwitchButtons(root);
 		bindVaultDiscountActions(root, onChanged);
 		bindAchievementOpenButtons(root, onChanged);
-		bindAchievementAutomationSwitches(root, onChanged);
+		bindAchievementAutomationSwitches(root);
 		const gathered = gatheredCache.current;
 		if (gathered) bindEquipTodoButtons(root, gathered.result, gathered.settings);
 	}
@@ -14380,6 +14824,7 @@
 			const cached = await gatherData({ remote: false });
 			const shouldHydrate = isRemote && (isForce || requiresBackgroundHydrate(cached, { force: isForce }) || await requiresSeasonChangeHydrate(cached.siteState));
 			paint(cached, { isHydrating: shouldHydrate });
+			scheduleHeavyAchievementAutomations(isForce);
 			if (!shouldHydrate) return;
 			paint(await hydrateGatheredData({ force: isForce }), { isHydrating: false });
 			syncControlCenterFromGathered();
@@ -14770,12 +15215,18 @@
 	function formatPanelLoadError(error) {
 		return error instanceof Error ? error.message : String(error);
 	}
+	function scheduleHeavyAchievementAutomations(isForce) {
+		runDeferredHeavyAchievementAutomations({ isForce }).catch((error) => {
+			console.warn("[Achievements] deferred heavy automations failed", error);
+		});
+	}
 	async function fillPanelFromCacheThenHydrate(panel, generation, paint, options = {}) {
 		try {
 			if (options.force === true) {
 				const cached = gatheredCache.current ?? await gatherData({ remote: false });
 				if (!isPanelGenerationCurrent(panel, generation)) return;
 				paint(cached, true);
+				scheduleHeavyAchievementAutomations(true);
 				const hydrated = await hydrateGatheredData({ force: true });
 				if (!isPanelGenerationCurrent(panel, generation)) return;
 				paint(hydrated, false);
@@ -14785,6 +15236,7 @@
 			if (!isPanelGenerationCurrent(panel, generation)) return;
 			const shouldHydrate = requiresBackgroundHydrate(cached, options) || await requiresSeasonChangeHydrate(cached.siteState);
 			paint(cached, shouldHydrate);
+			scheduleHeavyAchievementAutomations(false);
 			await refreshPanelFromLivePage(panel, generation, (data, isHydrating) => {
 				paint(data, shouldHydrate || isHydrating);
 			});
@@ -15100,7 +15552,7 @@
 		});
 		bindAchievementOpenButtons(tree, () => injectAchievementsPanel({ force: true }));
 		bindAchievementHelperSwitch(tree, () => repaintAchievementsPanelSettings());
-		bindAchievementAutomationSwitches(tree, () => injectAchievementsPanel({ force: true }));
+		bindAchievementAutomationSwitches(tree, () => repaintAchievementsPanelSettings());
 	}
 	async function injectAchievementsPanel(options = {}) {
 		if (!isAchievementsPage()) return;
@@ -15164,8 +15616,8 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_ARTICLE_LIMIT, AUTOMATION_VIDEO_LIMIT, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_DMsZEquU = __esmMin((() => {
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_f0HxTaMd = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -16342,6 +16794,7 @@
 		DIALOG_ID = "alienware-artifact-optimizer-dialog";
 		TWITCH_SETTINGS_ID = "alienware-artifact-optimizer-twitch-settings";
 		TOAST_ID = "alienware-artifact-optimizer-toast";
+		WORKING_TOAST_ID = "alienware-artifact-optimizer-working-toast";
 		ARTIFACT_TIP_ID = "ao-artifact-tip-float";
 		TOAST_MS = 2200;
 		MODAL_LAYOUT = [
@@ -16382,27 +16835,27 @@
 		ACHIEVEMENT_AUTOMATION_COPY = {
 			visitPages: {
 				title: "Visit FAQ & Hive",
-				hint: "Loads the FAQ and Hive pages in the background when those visits are still unearned."
+				hint: "On page load or Refresh: load FAQ and Hive when those visits are still unearned."
 			},
 			profileCosmetics: {
 				title: "Profile & border changes",
-				hint: "Once per UTC day: save About Me if needed, rotate border and avatar via the avatar save API."
+				hint: "On page load or Refresh (once per UTC day): save About Me if needed, rotate border and avatar via the avatar save API."
 			},
 			readArticles: {
 				title: "Read news articles",
-				hint: "Opens a few Pulse/news posts in the background toward Read Articles."
+				hint: "On page load or Refresh: open Pulse/news posts in batches until Read 1000 Articles is earned. Turning off stops a run in progress."
 			},
 			watchVideos: {
 				title: "Watch videos",
-				hint: "Opens several Arena video pages in the background toward Watch Videos."
+				hint: "On page load or Refresh: open Arena video pages in batches until Watch 1000 Videos is earned. Turning off stops a run in progress."
 			},
 			gameVault: {
 				title: "Enter Game Vault",
-				hint: "Loads the Game Vault page in the background when Enter Game-Vault is still unearned."
+				hint: "On page load or Refresh: load the Game Vault page when Enter Game-Vault is still unearned."
 			},
 			relayPosts: {
 				title: "Post & delete Relays",
-				hint: "Creates Relay posts then deletes them (~65s between creates) until the highest post-count achievement is earned. Stops only if a delete fails while the post still exists."
+				hint: "On page load or Refresh: create then delete Relay posts (~65s between creates) until the highest post-count achievement is earned. Turning off stops a run in progress."
 			}
 		};
 		FAQ_PATH = "/faq-contact";
@@ -16569,10 +17022,10 @@
 			define("Watch 1000 Videos", "watchVideos", {
 				group: "watch-videos",
 				rank: 3,
-				hint: "Long-run video-watch achievement.",
+				hint: "Keep watching Arena videos toward 1000.",
 				href: VIDEOS_PATH,
 				hrefLabel: "Open videos",
-				kind: "inform"
+				automation: "watchVideos"
 			}),
 			define("Read 10 News Articles", "readArticles", {
 				group: "read-articles",
@@ -16593,10 +17046,10 @@
 			define("Read 1000 News Articles", "readArticles", {
 				group: "read-articles",
 				rank: 3,
-				hint: "Long-run article-read achievement.",
+				hint: "Keep reading Arena news toward 1000.",
 				href: NEWS_PATH,
 				hrefLabel: "Open news",
-				kind: "inform"
+				automation: "readArticles"
 			}),
 			define("Enter Game-Vault", "gameVault", {
 				group: "vault-enter",
@@ -17283,13 +17736,13 @@
 			runAutomatically: false,
 			automations: { ...DEFAULT_AUTOMATIONS }
 		};
+		VISIT_BATCH_BUDGET_MS = 45e3;
+		VISIT_PATH_HISTORY_CAP = 1200;
 		SNAPSHOT_KEY = "achievementSnapshot";
 		FORCE_REFRESH_COOLDOWN_MS$1 = 5e3;
 		IFRAME_TIMEOUT_MS = 8e3;
 		IFRAME_SETTLE_MS$1 = 400;
 		PERSONALIZATION_PATH = "/account/personalization";
-		AUTOMATION_ARTICLE_LIMIT = 10;
-		AUTOMATION_VIDEO_LIMIT = 10;
 		AUTOMATION_VISIT_TIMEOUT_MS = 5e3;
 		AUTOMATION_BATCH_BUDGET_MS = 2e4;
 		NOT_EARNED_PATTERN = /not earned yet/i;
@@ -17304,6 +17757,7 @@
 		MIN_FRESH_ITEM_COUNT = 15;
 		profileCosmeticsLock = { isRunning: false };
 		relayPostsLock = { isRunning: false };
+		deferredHeavyAutomationsLock = { isRunning: false };
 		MAX_ACTION_TODOS = 8;
 		MAX_INFORM_TODOS = 3;
 		BORDER_GROUPS = new Set([
@@ -17439,7 +17893,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_DMsZEquU();
+	init_panels_f0HxTaMd();
 	var defaultSettings = {
 		higherTier: "hide",
 		autoSyncTier: true,

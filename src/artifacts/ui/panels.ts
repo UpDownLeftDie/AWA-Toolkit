@@ -51,6 +51,7 @@ import {
 import {
   ensureAchievementSnapshot,
   isAchievementsPage,
+  runDeferredHeavyAchievementAutomations,
   waitForAchievementsDocument,
 } from "../../achievements/scraper";
 import { areAchievementAutomationsEnabled } from "../../achievements/settings";
@@ -244,6 +245,7 @@ function bindModalEvents(
         requiresBackgroundHydrate(cached, { force: isForce }) ||
         (await requiresSeasonChangeHydrate(cached.siteState)));
     paint(cached, { isHydrating: shouldHydrate });
+    scheduleHeavyAchievementAutomations(isForce);
     if (!shouldHydrate) {
       return;
     }
@@ -840,6 +842,16 @@ function formatPanelLoadError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function scheduleHeavyAchievementAutomations(isForce: boolean): void {
+  // Background only: does not block paint and does not rewrite the panel
+  // (toasts from watch/read/relay are the sole UI).
+  void runDeferredHeavyAchievementAutomations({ isForce }).catch(
+    (error: unknown) => {
+      console.warn("[Achievements] deferred heavy automations failed", error);
+    },
+  );
+}
+
 async function fillPanelFromCacheThenHydrate(
   panel: HTMLElement,
   generation: number,
@@ -858,6 +870,7 @@ async function fillPanelFromCacheThenHydrate(
         return;
       }
       paint(cached, true);
+      scheduleHeavyAchievementAutomations(true);
       const hydrated = await hydrateGatheredData({ force: true });
       if (!isPanelGenerationCurrent(panel, generation)) {
         return;
@@ -874,6 +887,7 @@ async function fillPanelFromCacheThenHydrate(
       requiresBackgroundHydrate(cached, options) ||
       (await requiresSeasonChangeHydrate(cached.siteState));
     paint(cached, shouldHydrate);
+    scheduleHeavyAchievementAutomations(false);
 
     // Control Center / Showroom are already open — scrape them on every load
     // even when other resources are still within TTL. Waiting for a 6h
@@ -1410,9 +1424,9 @@ function paintAchievementsPanel(
     injectAchievementsPanel({ force: true }),
   );
   bindAchievementHelperSwitch(tree, () => repaintAchievementsPanelSettings());
-  // Turning automations on should start work immediately (same as Refresh).
+  // Settings only — do not schedule catch-up or force Refresh from toggles.
   bindAchievementAutomationSwitches(tree, () =>
-    injectAchievementsPanel({ force: true }),
+    repaintAchievementsPanelSettings(),
   );
 }
 

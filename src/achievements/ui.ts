@@ -62,10 +62,7 @@ function renderCategoryAutomationSwitches(
       isSmall: true,
     });
   }).join("");
-  const isAutoOn = areAchievementAutomationsEnabled(settings);
-  return `<div class="ao-ach-autos"${
-    isAutoOn ? "" : ' data-off=""'
-  }>${switches}</div>`;
+  return `<div class="ao-ach-autos">${switches}</div>`;
 }
 
 /**
@@ -92,7 +89,7 @@ export function renderAchievementAutoControls(
   const master = renderSwitch({
     id: "ao-ach-run-automatically",
     title: "Run automatically",
-    hint: "On each Refresh, do background achievement actions: visit FAQ/Hive, save About Me, rotate border/avatar, open videos/news, enter Game Vault, and create→delete Relay posts (seconds apart) until post-count achievements are earned. Does not spend ARP.",
+    hint: "Master switch for which background achievement work may run on page load or Refresh. Toggles only save settings — they do not start work. Does not spend ARP.",
     isChecked: isAutoOn,
   });
   if (options.masterOnly === true) {
@@ -267,9 +264,13 @@ export function bindAchievementHelperSwitch(
     });
 }
 
+/**
+Persist automation settings only. Do not start catch-up from these toggles —
+work runs on page load / Refresh. `onSettingsChanged` is for light UI sync.
+*/
 export function bindAchievementAutomationSwitches(
   root: ParentNode,
-  onChanged: () => Promise<void>,
+  onSettingsChanged?: () => void | Promise<void>,
 ): void {
   root
     .querySelector<HTMLInputElement>("#ao-ach-run-automatically")
@@ -282,27 +283,14 @@ export function bindAchievementAutomationSwitches(
         if (!input.checked) {
           await saveAchievementSettings({ runAutomatically: false });
           syncAchievementAutoEnabled(root, false);
-          await onChanged();
+          await onSettingsChanged?.();
           return;
         }
+        // Master on only — leave each category toggle as the user set it.
         await saveArtifactSettings({ achievementsEnabled: true });
-        const enabledAutomations = Object.fromEntries(
-          ACHIEVEMENT_AUTOMATION_KEYS.map((key) => [key, true]),
-        );
-        await saveAchievementSettings({
-          runAutomatically: true,
-          automations: enabledAutomations,
-        });
+        await saveAchievementSettings({ runAutomatically: true });
         syncAchievementAutoEnabled(root, true);
-        for (const key of ACHIEVEMENT_AUTOMATION_KEYS) {
-          const category = root.querySelector<HTMLInputElement>(
-            `#ao-ach-auto-${CSS.escape(key)}`,
-          );
-          if (category) {
-            category.checked = true;
-          }
-        }
-        await onChanged();
+        await onSettingsChanged?.();
       })();
     });
   for (const key of ACHIEVEMENT_AUTOMATION_KEYS) {
@@ -313,7 +301,7 @@ export function bindAchievementAutomationSwitches(
         if (!(input instanceof HTMLInputElement)) {
           return;
         }
-        void saveAutomation(key, input.checked).then(onChanged);
+        void saveAutomation(key, input.checked).then(() => onSettingsChanged?.());
       });
   }
 }

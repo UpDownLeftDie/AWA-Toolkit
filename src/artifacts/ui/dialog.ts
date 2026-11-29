@@ -3,7 +3,13 @@ import {
   getArtifactSettings,
 } from '../settings';
 import { escapeHtml } from './loadoutPlan';
-import { DIALOG_ID, TOAST_ID, TOAST_MS, ensureOptimizerStyles } from './styles';
+import {
+  DIALOG_ID,
+  TOAST_ID,
+  TOAST_MS,
+  WORKING_TOAST_ID,
+  ensureOptimizerStyles,
+} from './styles';
 
 const dialogState: {
   resolve?: (isConfirmed: boolean) => void;
@@ -187,6 +193,48 @@ export function showAoToast(message: string): void {
   setTimeout(() => {
     toast.remove();
   }, TOAST_MS);
+}
+
+function workingToastElementId(kind: string): string {
+  return `${WORKING_TOAST_ID}-${kind}`;
+}
+
+/**
+Persistent status toast for background work (no auto-dismiss).
+`kind` stacks watch/read when both run (e.g. "watch" | "read").
+*/
+export function showAoWorkingToast(kind: string, message: string): void {
+  const host = document.querySelector('body');
+  if (!host) {
+    console.log('[AWA Toolkit]', message);
+    return;
+  }
+  ensureOptimizerStyles();
+  const id = workingToastElementId(kind);
+  let toast = document.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = id;
+    toast.className = 'ao-working-toast';
+    toast.dataset.kind = kind;
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    const spin = document.createElement('span');
+    spin.className = 'ao-working-toast__spin';
+    spin.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.className = 'ao-working-toast__text';
+    toast.append(spin, text);
+    host.append(toast);
+  }
+  const text = toast.querySelector('.ao-working-toast__text');
+  if (text) {
+    text.textContent = message;
+  }
+}
+
+export function hideAoWorkingToast(kind: string): void {
+  document.querySelector(`#${CSS.escape(workingToastElementId(kind))}`)?.remove();
 }
 
 const ACCOUNT_ACTIONS_OFF_MESSAGE =

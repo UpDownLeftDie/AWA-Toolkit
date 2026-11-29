@@ -51,9 +51,36 @@ export interface AutomationCooldowns {
   Last UTC date background visit automations ran.
   */
   visitPagesDate?: string;
+  /**
+  Legacy once-per-day markers (no longer gate watch/read catch-up).
+  */
   watchVideosDate?: string;
   readArticlesDate?: string;
   gameVaultDate?: string;
+  /**
+  Paths already opened for Watch Videos catch-up (FIFO, capped).
+  */
+  watchVisitedPaths?: string[];
+  /**
+  1-based listing page cursor for `/ucf/Video`.
+  */
+  watchListingPage?: number;
+  /**
+  ISO timestamp when Watch 1000 (chain complete) was observed — skip further work.
+  */
+  watchVideosCompletedAt?: string;
+  /**
+  Paths already opened for Read Articles catch-up (FIFO, capped).
+  */
+  readVisitedPaths?: string[];
+  /**
+  1-based listing page cursor for `/ucf/News`.
+  */
+  readListingPage?: number;
+  /**
+  ISO timestamp when Read 1000 (chain complete) was observed — skip further work.
+  */
+  readArticlesCompletedAt?: string;
   /**
   Relay post uuid waiting for delete (create succeeded; delete not confirmed).
   */
@@ -118,13 +145,32 @@ function assignOptionalString(
 
 function assignOptionalNumber(
   target: AutomationCooldowns,
-  key: "borderGalleryId" | "avatarGalleryId",
+  key:
+    | "borderGalleryId"
+    | "avatarGalleryId"
+    | "watchListingPage"
+    | "readListingPage",
   record: Record<string, unknown>,
 ): void {
   const value = readOptionalFiniteNumber(record, key);
   if (value !== undefined) {
     target[key] = value;
   }
+}
+
+function assignOptionalStringArray(
+  target: AutomationCooldowns,
+  key: "watchVisitedPaths" | "readVisitedPaths",
+  record: Record<string, unknown>,
+): void {
+  const value = record[key];
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const paths = value.filter(
+    (entry): entry is string => typeof entry === "string" && entry.length > 0,
+  );
+  target[key] = paths;
 }
 
 export async function loadAutomationCooldowns(): Promise<AutomationCooldowns> {
@@ -144,6 +190,16 @@ export async function loadAutomationCooldowns(): Promise<AutomationCooldowns> {
     assignOptionalString(result, "watchVideosDate", p);
     assignOptionalString(result, "readArticlesDate", p);
     assignOptionalString(result, "gameVaultDate", p);
+    assignOptionalStringArray(result, "watchVisitedPaths", p);
+    assignOptionalNumber(result, "watchListingPage", p);
+    assignOptionalString(result, "watchVideosCompletedAt", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalStringArray(result, "readVisitedPaths", p);
+    assignOptionalNumber(result, "readListingPage", p);
+    assignOptionalString(result, "readArticlesCompletedAt", p, {
+      requireNonEmpty: true,
+    });
     assignOptionalString(result, "relayPendingDeleteId", p, {
       requireNonEmpty: true,
     });

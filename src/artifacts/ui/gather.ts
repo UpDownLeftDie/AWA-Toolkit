@@ -157,8 +157,8 @@ async function gatherAchievements(options: {
     options.isRemote ||
     options.shouldForceSite ||
     requiresAchievementHydrate(cached, true, options.shouldForceSite);
-  // Page reload / cache-only gather must still run automations (relay posts,
-  // cosmetics, visits) when enabled — not only on forced Refresh.
+  // Page reload / cache-only gather still runs light automations (cosmetics,
+  // FAQ/Hive, vault). Heavy watch/read/relay are deferred after paint.
   const isNeedsAutomations =
     options.achievementSettings.runAutomatically && cached !== undefined;
 

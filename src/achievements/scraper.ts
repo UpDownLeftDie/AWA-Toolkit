@@ -1,5 +1,9 @@
 import { GM } from '$';
-import { showAoToast } from '../artifacts/ui/dialog';
+import {
+  hideAoWorkingToast,
+  showAoToast,
+  showAoWorkingToast,
+} from '../artifacts/ui/dialog';
 import { documentBody, readPageUsername } from '../pageGlobals';
 import {
   ACHIEVEMENTS,
@@ -7,11 +11,18 @@ import {
   GAME_VAULT_PATH,
   HIVE_PATH,
   matchAchievementInText,
-  NEWS_PATH,
-  VIDEOS_PATH,
   type AchievementAutomationKey,
   type AchievementDefinition,
 } from './data';
+import {
+  createRelayPost,
+  deleteRelayPostAndVerify,
+  fetchRelayCreateForm,
+  RELAY_CREATE_COOLDOWN_MS,
+  RELAY_STEP_DELAY_MS,
+  RelayCreateRateLimitedError,
+  relayPostContentForNumber,
+} from './relayMutate';
 import {
   countRelayPostsFromDocument,
   effectiveRelayPostCount,
@@ -24,15 +35,6 @@ import {
   withRelayPostCreditedCount,
 } from './relayProgress';
 import {
-  createRelayPost,
-  deleteRelayPostAndVerify,
-  fetchRelayCreateForm,
-  RelayCreateRateLimitedError,
-  relayPostContentForNumber,
-  RELAY_CREATE_COOLDOWN_MS,
-  RELAY_STEP_DELAY_MS,
-} from './relayMutate';
-import {
   getAchievementSettings,
   isAchievementAutomationEnabled,
   loadAutomationCooldowns,
@@ -41,7 +43,19 @@ import {
   utcMonthString,
   type AchievementSettings,
 } from './settings';
-import { refreshAchievementsProgressUi } from './ui';
+import {
+  appendVisitedPaths,
+  esiListingPathForKind,
+  itemPathsFromEsiPayload,
+  listingPathForKind,
+  nextListingPageFromDocument,
+  selectBatchPaths,
+  VISIT_BATCH_BUDGET_MS,
+  VISIT_BATCH_ITEM_LIMIT,
+  VISIT_BATCH_SESSION_LIMIT,
+  VISIT_ESI_PAGE_WALK_LIMIT,
+  type VisitBatchKind,
+} from './visitBatch';
 
 const SNAPSHOT_KEY = 'achievementSnapshot';
 /**
@@ -53,14 +67,13 @@ const FORCE_REFRESH_COOLDOWN_MS = 5 * 1000;
 const IFRAME_TIMEOUT_MS = 8000;
 const IFRAME_SETTLE_MS = 400;
 const PERSONALIZATION_PATH = '/account/personalization';
-const AUTOMATION_ARTICLE_LIMIT = 10;
-const AUTOMATION_VIDEO_LIMIT = 10;
 /*
 Per-path ceiling for fetch + iframe fallback during automations.
 */
 const AUTOMATION_VISIT_TIMEOUT_MS = 5000;
 /*
-Soft wall-clock budget for article/video visit batches.
+Soft wall-clock budget for short visit-page batches (FAQ/Hive/Vault).
+Watch/read catch-up uses VISIT_BATCH_BUDGET_MS instead.
 */
 const AUTOMATION_BATCH_BUDGET_MS = 20_000;
 const NOT_EARNED_PATTERN = /not earned yet/i;
@@ -698,6 +711,26 @@ async function fetchDocument(path: string): Promise<Document | undefined> {
   }
 }
 
+async function fetchJson(path: string): Promise<unknown> {
+  try {
+    const response = await fetch(path, {
+      headers: { Accept: 'application/json, text/javascript, */*' },
+    });
+    if (!response.ok) {
+      console.warn(
+        '[Achievements] Failed to fetch JSON',
+        path,
+        response.status,
+      );
+      return undefined;
+    }
+    return (await response.json()) as unknown;
+  } catch (error) {
+    console.warn('[Achievements] JSON fetch error for', path, error);
+    return undefined;
+  }
+}
+
 async function openPageDocument(path: string): Promise<Document | undefined> {
   return new Promise((resolve) => {
     const iframe = document.createElement('iframe');
@@ -802,47 +835,32 @@ function unearthedWithAutomation(
   });
 }
 
-function articlePathsFromNews(document_: Document): string[] {
-  const paths: string[] = [];
-  const seen = new Set<string>();
-  for (const link of document_.querySelectorAll<HTMLAnchorElement>(
-    'a[href*="/ucf/show/"], a[href*="/ucf/News"], a[href*="/blogs/"]',
-  )) {
-    const path = link.pathname;
-    if (path === NEWS_PATH || path === '/ucf/News' || !path || seen.has(path)) {
-      continue;
-    }
-    seen.add(path);
-    paths.push(path);
-    if (paths.length >= AUTOMATION_ARTICLE_LIMIT) {
-      break;
+/**
+True when the highest automation rank for this key is earned (e.g. Read/Watch
+1000), or every catalog entry for the key is earned.
+*/
+export function isAutomationChainComplete(
+  snapshot: AchievementSnapshot,
+  key: AchievementAutomationKey,
+): boolean {
+  const chain = ACHIEVEMENTS.filter(
+    (achievement) => achievement.automation === key,
+  );
+  if (chain.length === 0) {
+    return true;
+  }
+  let highest: AchievementDefinition | undefined;
+  for (const achievement of chain) {
+    if (!highest || achievement.rank > highest.rank) {
+      highest = achievement;
     }
   }
-  return paths;
-}
-
-function videoPathsFromVideos(document_: Document): string[] {
-  const paths: string[] = [];
-  const seen = new Set<string>();
-  for (const link of document_.querySelectorAll<HTMLAnchorElement>(
-    'a[href*="/ucf/show/"], a[href*="/ucf/Video"], a[href*="/video/"]',
-  )) {
-    const path = link.pathname;
-    if (
-      path === VIDEOS_PATH ||
-      path === '/ucf/Video' ||
-      !path ||
-      seen.has(path)
-    ) {
-      continue;
-    }
-    seen.add(path);
-    paths.push(path);
-    if (paths.length >= AUTOMATION_VIDEO_LIMIT) {
-      break;
-    }
+  if (highest && snapshot.items[highest.id]?.isEarned === true) {
+    return true;
   }
-  return paths;
+  return chain.every(
+    (achievement) => snapshot.items[achievement.id]?.isEarned === true,
+  );
 }
 
 /**
@@ -884,12 +902,21 @@ async function visitPath(path: string): Promise<void> {
 Visit paths sequentially under a wall-clock budget so iframe fallbacks cannot
 block Refresh for minutes.
 */
-async function visitPathsWithBudget(paths: string[]): Promise<void> {
-  const deadline = Date.now() + AUTOMATION_BATCH_BUDGET_MS;
+async function visitPathsWithBudget(
+  paths: string[],
+  budgetMs = AUTOMATION_BATCH_BUDGET_MS,
+  onVisited?: (path: string, openedInBatch: number) => void,
+  shouldContinue?: () => Promise<boolean>,
+): Promise<string[]> {
+  const deadline = Date.now() + budgetMs;
+  const visited: string[] = [];
 
   async function visitNext(index: number): Promise<void> {
     const path = paths[index];
     if (path === undefined) {
+      return;
+    }
+    if (shouldContinue && !(await shouldContinue())) {
       return;
     }
     const remaining = deadline - Date.now();
@@ -901,10 +928,19 @@ async function visitPathsWithBudget(paths: string[]): Promise<void> {
     }
     const timeoutMs = Math.min(AUTOMATION_VISIT_TIMEOUT_MS, remaining);
     await raceWithTimeout(visitPath(path), timeoutMs);
+    visited.push(path);
+    onVisited?.(path, visited.length);
     await visitNext(index + 1);
   }
 
   await visitNext(0);
+  return visited;
+}
+
+async function isAutomationKeyStillEnabled(
+  key: AchievementAutomationKey,
+): Promise<boolean> {
+  return isAchievementAutomationEnabled(await getAchievementSettings(), key);
 }
 
 function parsePersonalizationItemIds(
@@ -1235,8 +1271,8 @@ async function publishRelayProgress(
   target: number,
 ): Promise<AchievementSnapshot> {
   const next = withRelayPostCreditedCount(snapshot, progress);
+  // Persist only — heavy automations stay invisible aside from toasts.
   await saveAchievementSnapshot(next);
-  await refreshAchievementsProgressUi(next);
   console.log('[Achievements] relayPosts progress', {
     progress,
     target,
@@ -1443,6 +1479,11 @@ async function didRunRelayCreateDeleteLoop(
   }
 
   async function didReachRelayTarget(): Promise<boolean> {
+    // Settings toggle off mid-run — stop at this checkpoint.
+    if (!(await isAutomationKeyStillEnabled('relayPosts'))) {
+      console.log('[Achievements] relayPosts stopped (disabled in settings)');
+      return true;
+    }
     const progress = Math.max(
       relayProgressValue(working),
       baseline + successfulCycles,
@@ -1559,16 +1600,10 @@ function galleryRotationCursor(
   savedProductId: number | undefined,
   lastGalleryId: number | undefined,
 ): number | undefined {
-  if (
-    lastGalleryId !== undefined &&
-    availableIds.includes(lastGalleryId)
-  ) {
+  if (lastGalleryId !== undefined && availableIds.includes(lastGalleryId)) {
     return lastGalleryId;
   }
-  if (
-    savedProductId !== undefined &&
-    availableIds.includes(savedProductId)
-  ) {
+  if (savedProductId !== undefined && availableIds.includes(savedProductId)) {
     return savedProductId;
   }
   return undefined;
@@ -1586,13 +1621,12 @@ function galleryCandidatesAfter(
     return [];
   }
   const sorted = availableIds.toSorted((a, b) => a - b);
-  const startIndex =
-    cursor === undefined ? -1 : sorted.indexOf(cursor);
+  const startIndex = cursor === undefined ? -1 : sorted.indexOf(cursor);
   const out: number[] = [];
   const max = Math.min(limit, sorted.length);
   for (let step = 1; step <= max; step += 1) {
     const index =
-      ((startIndex === -1 ? (step - 1) : (startIndex + step))) % sorted.length;
+      (startIndex === -1 ? step - 1 : startIndex + step) % sorted.length;
     const id = sorted[index];
     if (id === undefined || out.includes(id)) {
       continue;
@@ -1674,9 +1708,7 @@ async function tryRotateGallerySlot(options: {
     lastGalleryId,
     candidates,
   });
-  async function tryCandidate(
-    index: number,
-  ): Promise<{
+  async function tryCandidate(index: number): Promise<{
     didChange: boolean;
     detail: string;
     selection: AvatarSelection;
@@ -1842,9 +1874,7 @@ async function didApplyProfileCosmeticsAutomation(
     return false;
   }
   if (profileCosmeticsLock.isRunning) {
-    console.log(
-      '[Achievements] profileCosmetics: skipped overlapping run',
-    );
+    console.log('[Achievements] profileCosmetics: skipped overlapping run');
     return false;
   }
   profileCosmeticsLock.isRunning = true;
@@ -1933,88 +1963,557 @@ async function didApplyGameVaultAutomation(
   return true;
 }
 
+function visitBatchLabel(kind: VisitBatchKind): string {
+  return kind === 'watch' ? 'Watch videos' : 'Read articles';
+}
+
+function visitBatchAutomationKey(
+  kind: VisitBatchKind,
+): 'watchVideos' | 'readArticles' {
+  return kind === 'watch' ? 'watchVideos' : 'readArticles';
+}
+
+async function clearVisitBatchState(kind: VisitBatchKind): Promise<void> {
+  if (kind === 'watch') {
+    await saveAutomationCooldowns({
+      watchVisitedPaths: [],
+      watchListingPage: 1,
+    });
+    return;
+  }
+  await saveAutomationCooldowns({
+    readVisitedPaths: [],
+    readListingPage: 1,
+  });
+}
+
+function visitCompletedAt(
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+): string | undefined {
+  return kind === 'watch'
+    ? cooldowns.watchVideosCompletedAt
+    : cooldowns.readArticlesCompletedAt;
+}
+
+/**
+Mark chain done and drop visit cursors so later page loads do no ESI/visits.
+Silent — no toast when complete.
+*/
+async function markVisitAutomationComplete(kind: VisitBatchKind): Promise<void> {
+  hideAoWorkingToast(kind);
+  const now = new Date().toISOString();
+  if (kind === 'watch') {
+    await saveAutomationCooldowns({
+      watchVideosCompletedAt: now,
+      watchVisitedPaths: [],
+      watchListingPage: 1,
+    });
+    return;
+  }
+  await saveAutomationCooldowns({
+    readArticlesCompletedAt: now,
+    readVisitedPaths: [],
+    readListingPage: 1,
+  });
+}
+
+function updateVisitWorkingToast(kind: VisitBatchKind, openedTotal: number): void {
+  const noun = kind === 'watch' ? 'videos' : 'articles';
+  showAoWorkingToast(
+    kind,
+    `Working · ${visitBatchLabel(kind)} — ${String(openedTotal)} ${noun} opened`,
+  );
+}
+
+function isVisitAutomationIdle(
+  snapshot: AchievementSnapshot,
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+): boolean {
+  if (visitCompletedAt(kind, cooldowns)) {
+    return true;
+  }
+  return isAutomationChainComplete(snapshot, visitBatchAutomationKey(kind));
+}
+
+/**
+When the chain is done: sticky-complete once, or just drop leftover visit state.
+*/
+async function settleIdleVisitAutomation(
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+): Promise<void> {
+  hideAoWorkingToast(kind);
+  if (!visitCompletedAt(kind, cooldowns)) {
+    await markVisitAutomationComplete(kind);
+    return;
+  }
+  if (hasVisitBatchState(kind, cooldowns)) {
+    await clearVisitBatchState(kind);
+  }
+}
+
+function hasVisitBatchState(
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+): boolean {
+  if (kind === 'watch') {
+    return (
+      (cooldowns.watchVisitedPaths?.length ?? 0) > 0 ||
+      (cooldowns.watchListingPage !== undefined &&
+        cooldowns.watchListingPage > 1)
+    );
+  }
+  return (
+    (cooldowns.readVisitedPaths?.length ?? 0) > 0 ||
+    (cooldowns.readListingPage !== undefined && cooldowns.readListingPage > 1)
+  );
+}
+
+function readVisitBatchCursor(
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+): { visitedPaths: string[] | undefined; listingPage: number } {
+  const rawPage =
+    kind === 'watch' ? cooldowns.watchListingPage : cooldowns.readListingPage;
+  const listingPage =
+    rawPage !== undefined && Number.isFinite(rawPage) && rawPage >= 1
+      ? rawPage
+      : 1;
+  return {
+    visitedPaths:
+      kind === 'watch'
+        ? cooldowns.watchVisitedPaths
+        : cooldowns.readVisitedPaths,
+    listingPage,
+  };
+}
+
+async function saveVisitBatchProgress(
+  kind: VisitBatchKind,
+  visitedPaths: string[],
+  listingPage: number,
+): Promise<void> {
+  if (kind === 'watch') {
+    await saveAutomationCooldowns({
+      watchVisitedPaths: visitedPaths,
+      watchListingPage: listingPage,
+    });
+    return;
+  }
+  await saveAutomationCooldowns({
+    readVisitedPaths: visitedPaths,
+    readListingPage: listingPage,
+  });
+}
+
+/**
+Video/News grids are AJAX (`/esi/featured-tile-data/...`). Walk ESI pages until
+we fill the batch or hit an empty page. HTML listing is a last-resort fallback.
+*/
+async function collectVisitBatchPaths(
+  kind: VisitBatchKind,
+  listingPage: number,
+  visitedPaths: string[] | undefined,
+): Promise<{ paths: string[]; listingPage: number }> {
+  const visited = new Set(visitedPaths);
+  const paths: string[] = [];
+  let page = listingPage > 0 ? listingPage : 1;
+
+  async function didWalkEsiFrom(startPage: number): Promise<boolean> {
+    page = startPage;
+    let didHitEsi = false;
+    for (let walk = 0; walk < VISIT_ESI_PAGE_WALK_LIMIT; walk += 1) {
+      if (paths.length >= VISIT_BATCH_ITEM_LIMIT) {
+        break;
+      }
+      const payload = await fetchJson(esiListingPathForKind(kind, page));
+      if (payload === undefined) {
+        break;
+      }
+      didHitEsi = true;
+      const extracted = itemPathsFromEsiPayload(
+        payload,
+        visited,
+        VISIT_BATCH_ITEM_LIMIT - paths.length,
+      );
+      if (extracted.pageItemCount === 0) {
+        // End of catalog (or past the last page).
+        break;
+      }
+      for (const path of extracted.paths) {
+        paths.push(path);
+        visited.add(path);
+      }
+      // Resume on the next ESI page after this one is consumed.
+      page += 1;
+    }
+    return didHitEsi;
+  }
+
+  let didSeeEsi = await didWalkEsiFrom(page);
+  // Old HTML crawls could leave the cursor far past real content — wrap once.
+  if (didSeeEsi && listingPage > 1 && paths.length === 0) {
+    visited.clear();
+    const prior = visitedPaths ?? [];
+    for (const path of prior) {
+      visited.add(path);
+    }
+    didSeeEsi = (await didWalkEsiFrom(1)) || didSeeEsi;
+  }
+
+  if (didSeeEsi || paths.length > 0) {
+    return { paths, listingPage: page };
+  }
+
+  // ESI unavailable — scrape HTML (usually only the featured hero tile).
+  const listing = await fetchDocument(listingPathForKind(kind, listingPage));
+  if (!listing) {
+    return { paths: [], listingPage };
+  }
+  const htmlPaths = selectBatchPaths(
+    listing,
+    kind,
+    visitedPaths,
+    VISIT_BATCH_ITEM_LIMIT,
+  );
+  if (htmlPaths.length > 0) {
+    return { paths: htmlPaths, listingPage };
+  }
+  const nextPage =
+    nextListingPageFromDocument(listing, kind, listingPage) ?? listingPage + 1;
+  return { paths: [], listingPage: nextPage };
+}
+
+type VisitBatchOutcome = 'progress' | 'stalled' | 'complete' | 'disabled';
+
+/**
+One background batch toward watch/read catch-up.
+`onOpened` fires after each page so the working toast can tick live.
+*/
+async function runOneVisitBatch(
+  snapshot: AchievementSnapshot,
+  kind: VisitBatchKind,
+  cooldowns: Awaited<ReturnType<typeof loadAutomationCooldowns>>,
+  onOpened?: (openedInBatch: number) => void,
+): Promise<{ outcome: VisitBatchOutcome; opened: number }> {
+  const automationKey = visitBatchAutomationKey(kind);
+  // Live re-read so turning the toggle off mid-session stops the next batch.
+  if (!(await isAutomationKeyStillEnabled(automationKey))) {
+    return { outcome: 'disabled', opened: 0 };
+  }
+  if (isVisitAutomationIdle(snapshot, kind, cooldowns)) {
+    await settleIdleVisitAutomation(kind, cooldowns);
+    return { outcome: 'complete', opened: 0 };
+  }
+
+  const cursor = readVisitBatchCursor(kind, cooldowns);
+  const collected = await collectVisitBatchPaths(
+    kind,
+    cursor.listingPage,
+    cursor.visitedPaths,
+  );
+
+  if (collected.paths.length === 0) {
+    await saveVisitBatchProgress(
+      kind,
+      cursor.visitedPaths ?? [],
+      collected.listingPage,
+    );
+    return { outcome: 'stalled', opened: 0 };
+  }
+
+  const opened = await visitPathsWithBudget(
+    collected.paths,
+    VISIT_BATCH_BUDGET_MS,
+    (_path, openedInBatch) => {
+      onOpened?.(openedInBatch);
+    },
+    async () => isAutomationKeyStillEnabled(automationKey),
+  );
+  await saveVisitBatchProgress(
+    kind,
+    appendVisitedPaths(cursor.visitedPaths, opened),
+    collected.listingPage,
+  );
+  if (opened.length === 0) {
+    return { outcome: 'stalled', opened: 0 };
+  }
+  return { outcome: 'progress', opened: opened.length };
+}
+
+async function syncVisitProgressAfterBatch(
+  working: AchievementSnapshot,
+  username: string | undefined,
+  kind: VisitBatchKind,
+  automationKey: 'watchVideos' | 'readArticles',
+): Promise<{ snapshot: AchievementSnapshot; isComplete: boolean }> {
+  const snapshot = await refreshSnapshotAfterAutomation(working, username);
+  await saveAchievementSnapshot(snapshot);
+  if (!isAutomationChainComplete(snapshot, automationKey)) {
+    return { snapshot, isComplete: false };
+  }
+  await markVisitAutomationComplete(kind);
+  return { snapshot, isComplete: true };
+}
+
+interface VisitBatchSessionState {
+  working: AchievementSnapshot;
+  didAny: boolean;
+  didRecycleVisited: boolean;
+  openedTotal: number;
+}
+
+/**
+Handle one visit-batch outcome: recycle once on stall, optionally rescrape.
+Returns whether the outer session should stop, and the stop result if so.
+*/
+async function applyVisitBatchOutcome(
+  state: VisitBatchSessionState,
+  kind: VisitBatchKind,
+  username: string | undefined,
+  batchIndex: number,
+  outcome: VisitBatchOutcome,
+  opened: number,
+  openedBeforeBatch: number,
+): Promise<{ shouldStop: boolean; result: boolean }> {
+  if (outcome === 'complete' || outcome === 'disabled') {
+    return {
+      shouldStop: true,
+      result: state.didAny || outcome === 'complete',
+    };
+  }
+  if (outcome === 'stalled') {
+    if (state.didRecycleVisited) {
+      return { shouldStop: true, result: state.didAny };
+    }
+    state.didRecycleVisited = true;
+    console.warn(
+      '[Achievements] visit batch stalled; recycling visited paths',
+      kind,
+    );
+    await clearVisitBatchState(kind);
+    return { shouldStop: false, result: state.didAny };
+  }
+
+  state.didAny = true;
+  state.openedTotal = openedBeforeBatch + opened;
+  updateVisitWorkingToast(kind, state.openedTotal);
+  // Re-scrape every other batch so we stop once 1000 credits.
+  if (batchIndex % 2 !== 1) {
+    return { shouldStop: false, result: state.didAny };
+  }
+  const rescrape = await syncVisitProgressAfterBatch(
+    state.working,
+    username,
+    kind,
+    visitBatchAutomationKey(kind),
+  );
+  state.working = rescrape.snapshot;
+  if (rescrape.isComplete) {
+    return { shouldStop: true, result: true };
+  }
+  return { shouldStop: false, result: state.didAny };
+}
+
+/**
+Keep opening batches in this background session until 1000 is earned, the
+catalog stalls, or the session batch cap is hit.
+*/
+async function didApplyVisitBatchUntilComplete(
+  snapshot: AchievementSnapshot,
+  settings: AchievementSettings,
+  kind: VisitBatchKind,
+): Promise<boolean> {
+  const automationKey = visitBatchAutomationKey(kind);
+  // Cheap idle check before any ESI / page visits.
+  let cooldowns = await loadAutomationCooldowns();
+  if (isVisitAutomationIdle(snapshot, kind, cooldowns)) {
+    await settleIdleVisitAutomation(kind, cooldowns);
+    return false;
+  }
+  if (!isAchievementAutomationEnabled(settings, automationKey)) {
+    return false;
+  }
+
+  const username = readUsernameFromDocument(document) ?? snapshot.username;
+  const state: VisitBatchSessionState = {
+    working: snapshot,
+    didAny: false,
+    didRecycleVisited: false,
+    openedTotal: 0,
+  };
+  updateVisitWorkingToast(kind, 0);
+
+  try {
+    for (let batch = 0; batch < VISIT_BATCH_SESSION_LIMIT; batch += 1) {
+      if (!(await isAutomationKeyStillEnabled(automationKey))) {
+        console.log(
+          '[Achievements] visit batch stopped (disabled in settings)',
+          kind,
+        );
+        return state.didAny;
+      }
+      cooldowns = await loadAutomationCooldowns();
+      const openedBeforeBatch = state.openedTotal;
+      const { outcome, opened } = await runOneVisitBatch(
+        state.working,
+        kind,
+        cooldowns,
+        (openedInBatch) => {
+          state.openedTotal = openedBeforeBatch + openedInBatch;
+          updateVisitWorkingToast(kind, state.openedTotal);
+        },
+      );
+      const step = await applyVisitBatchOutcome(
+        state,
+        kind,
+        username,
+        batch,
+        outcome,
+        opened,
+        openedBeforeBatch,
+      );
+      if (step.shouldStop) {
+        return step.result;
+      }
+    }
+    return state.didAny;
+  } finally {
+    hideAoWorkingToast(kind);
+  }
+}
+
 async function didApplyReadArticlesAutomation(
   snapshot: AchievementSnapshot,
   settings: AchievementSettings,
 ): Promise<boolean> {
-  if (
-    !isAchievementAutomationEnabled(settings, 'readArticles') ||
-    unearthedWithAutomation(snapshot, 'readArticles').length === 0
-  ) {
-    return false;
-  }
-  const cooldowns = await loadAutomationCooldowns();
-  const today = utcDateString();
-  if (cooldowns.readArticlesDate === today) {
-    return false;
-  }
-  const news = await fetchDocument(NEWS_PATH);
-  const articlePaths = news ? articlePathsFromNews(news) : [];
-  if (articlePaths.length === 0) {
-    await visitPathsWithBudget([NEWS_PATH]);
-  } else {
-    await visitPathsWithBudget(articlePaths);
-  }
-  await saveAutomationCooldowns({ readArticlesDate: today });
-  return true;
+  return didApplyVisitBatchUntilComplete(snapshot, settings, 'read');
 }
 
 async function didApplyWatchVideosAutomation(
   snapshot: AchievementSnapshot,
   settings: AchievementSettings,
 ): Promise<boolean> {
-  if (
-    !isAchievementAutomationEnabled(settings, 'watchVideos') ||
-    unearthedWithAutomation(snapshot, 'watchVideos').length === 0
-  ) {
-    return false;
-  }
-  const cooldowns = await loadAutomationCooldowns();
-  const today = utcDateString();
-  if (cooldowns.watchVideosDate === today) {
-    return false;
-  }
-  const videos = await fetchDocument(VIDEOS_PATH);
-  const videoPaths = videos ? videoPathsFromVideos(videos) : [];
-  if (videoPaths.length === 0) {
-    await visitPathsWithBudget([VIDEOS_PATH]);
-  } else {
-    await visitPathsWithBudget(videoPaths);
-  }
-  await saveAutomationCooldowns({ watchVideosDate: today });
-  return true;
+  return didApplyVisitBatchUntilComplete(snapshot, settings, 'watch');
 }
+
+/**
+`light` — fast work safe to await before Control Center paints (FAQ/Hive,
+cosmetics, Game Vault).
+`heavy` — watch/read batches + relay create/delete; can take minutes.
+`all` — both (achievements page / explicit full runs).
+*/
+export type AchievementAutomationPhase = 'light' | 'heavy' | 'all';
 
 async function didApplyAchievementAutomations(
   snapshot: AchievementSnapshot,
   settings: AchievementSettings,
   isForce = false,
+  phase: AchievementAutomationPhase = 'all',
 ): Promise<boolean> {
-  const applied = await Promise.all([
-    didApplyVisitPagesAutomation(snapshot, settings),
-    didApplyProfileCosmeticsAutomation(snapshot, settings, isForce),
-    didApplyGameVaultAutomation(snapshot, settings),
-    didApplyReadArticlesAutomation(snapshot, settings),
-    didApplyWatchVideosAutomation(snapshot, settings),
-    didApplyRelayPostsAutomation(snapshot, settings),
-  ]);
+  const isLight = phase === 'light' || phase === 'all';
+  const isHeavy = phase === 'heavy' || phase === 'all';
+  const tasks: Promise<boolean>[] = [];
+  if (isLight) {
+    tasks.push(
+      didApplyVisitPagesAutomation(snapshot, settings),
+      didApplyProfileCosmeticsAutomation(snapshot, settings, isForce),
+      didApplyGameVaultAutomation(snapshot, settings),
+    );
+  }
+  if (isHeavy) {
+    const cooldowns = await loadAutomationCooldowns();
+    if (isVisitAutomationIdle(snapshot, 'read', cooldowns)) {
+      await settleIdleVisitAutomation('read', cooldowns);
+    } else {
+      tasks.push(didApplyReadArticlesAutomation(snapshot, settings));
+    }
+    if (isVisitAutomationIdle(snapshot, 'watch', cooldowns)) {
+      await settleIdleVisitAutomation('watch', cooldowns);
+    } else {
+      tasks.push(didApplyWatchVideosAutomation(snapshot, settings));
+    }
+    // Relay still self-gates on target reached / abort.
+    tasks.push(didApplyRelayPostsAutomation(snapshot, settings));
+  }
+  if (tasks.length === 0) {
+    return false;
+  }
+  const applied = await Promise.all(tasks);
   return applied.some(Boolean);
+}
+
+const deferredHeavyAutomationsLock = { isRunning: false };
+
+/**
+Watch/read/relay catch-up after the panel has painted so "Loading
+recommendations" is not blocked for minutes.
+*/
+export async function runDeferredHeavyAchievementAutomations(
+  options: { isForce?: boolean } = {},
+): Promise<void> {
+  if (deferredHeavyAutomationsLock.isRunning) {
+    return;
+  }
+  const settings = await getAchievementSettings();
+  if (!settings.runAutomatically) {
+    return;
+  }
+  deferredHeavyAutomationsLock.isRunning = true;
+  try {
+    const snapshot = await loadAchievementSnapshot();
+    if (!snapshot) {
+      return;
+    }
+    const isForce = options.isForce === true;
+    if (
+      !(await didApplyAchievementAutomations(
+        snapshot,
+        settings,
+        isForce,
+        'heavy',
+      ))
+    ) {
+      return;
+    }
+    // Quiet persistence + optional achievements re-scrape. No panel rewrite —
+    // toasts from the batch/relay steps are the only user-facing signal.
+    const next = await refreshSnapshotAfterAutomation(
+      snapshot,
+      readUsernameFromDocument(document) ?? snapshot.username,
+    );
+    await saveAchievementSnapshot(next);
+  } finally {
+    deferredHeavyAutomationsLock.isRunning = false;
+  }
 }
 
 /**
 Run enabled achievement automations, then refresh the snapshot if anything applied.
 Used by gatherData on the achievements page (which otherwise only scrapes).
+Defaults to `light` so gather/paint stays snappy; heavy work is deferred.
 */
 export async function runAchievementAutomations(
   snapshot: AchievementSnapshot,
   settings: AchievementSettings,
-  options: { isForce?: boolean } = {},
+  options: {
+    isForce?: boolean;
+    phase?: AchievementAutomationPhase;
+  } = {},
 ): Promise<AchievementSnapshot> {
   if (!settings.runAutomatically) {
     return snapshot;
   }
   const isForce = options.isForce === true;
-  return (await didApplyAchievementAutomations(snapshot, settings, isForce))
+  const phase = options.phase ?? 'light';
+  return (await didApplyAchievementAutomations(
+    snapshot,
+    settings,
+    isForce,
+    phase,
+  ))
     ? refreshSnapshotAfterAutomation(
         snapshot,
         readUsernameFromDocument(document) ?? snapshot.username,
@@ -2072,9 +2571,7 @@ export async function enrichSnapshotWithRelayPosts(
   }
   const document_ = await fetchDocument(relayPostsUserPath(userId));
   if (!document_) {
-    return snapshot.userId === userId
-      ? snapshot
-      : { ...snapshot, userId };
+    return snapshot.userId === userId ? snapshot : { ...snapshot, userId };
   }
   const postCount = countRelayPostsFromDocument(document_);
   console.log('[Achievements] relay posts counted', {
@@ -2150,7 +2647,13 @@ async function reuseFreshAchievementSnapshot(
   isUserRefresh: boolean,
 ): Promise<AchievementSnapshot> {
   if (settings.runAutomatically) {
-    await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+    // Light only — heavy watch/read/relay runs after the panel paints.
+    await didApplyAchievementAutomations(
+      existing,
+      settings,
+      isUserRefresh,
+      'light',
+    );
   }
   // Older snapshots predate relay counting — fill in once without a full
   // achievements re-scrape.
@@ -2178,14 +2681,24 @@ async function scrapeAndEnrichAchievements(
     // Still run automations so border/avatar rotation is not stuck behind a
     // bad achievements fetch (Updated stamp may stay old until scrape works).
     if (existing && settings.runAutomatically) {
-      await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+      await didApplyAchievementAutomations(
+        existing,
+        settings,
+        isUserRefresh,
+        'light',
+      );
     }
     return existing ?? snapshot;
   }
 
   snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
   if (
-    await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)
+    await didApplyAchievementAutomations(
+      snapshot,
+      settings,
+      isUserRefresh,
+      'light',
+    )
   ) {
     snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
     snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
@@ -2207,8 +2720,7 @@ export async function ensureAchievementSnapshot(
   const existing = await loadAchievementSnapshot();
   const liveUsername = readUsernameFromDocument(document);
   // Live page first — options/cache still hold the pre-rename name after a change.
-  const username =
-    liveUsername ?? options.username ?? existing?.username;
+  const username = liveUsername ?? options.username ?? existing?.username;
   const isForce = options.force === true;
   const isUserRefresh = options.isUserRefresh === true;
   const settings = await getAchievementSettings();
@@ -2225,7 +2737,12 @@ export async function ensureAchievementSnapshot(
   }
   if (isForce && existing && isForceWithinCooldown(existing)) {
     if (settings.runAutomatically) {
-      await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+      await didApplyAchievementAutomations(
+        existing,
+        settings,
+        isUserRefresh,
+        'light',
+      );
     }
     return existing;
   }

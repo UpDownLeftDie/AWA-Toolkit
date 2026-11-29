@@ -134,16 +134,11 @@ function isSatisfiedForCurrentInterval(
   if (key === "visitPages") {
     return cooldowns.visitPagesDate === today;
   }
-  if (key === "watchVideos") {
-    return cooldowns.watchVideosDate === today;
-  }
-  if (key === "readArticles") {
-    return cooldowns.readArticlesDate === today;
-  }
   if (key === "gameVault") {
     return cooldowns.gameVaultDate === today;
   }
-  // relayPosts: no daily hide — stop when the highest tier is earned (or aborted).
+  // watchVideos / readArticles / relayPosts: no daily hide — catch-up until
+  // the highest tier is earned (batches continue across Refresh).
   return false;
 }
 
@@ -337,7 +332,8 @@ function pushCapped(
 /**
 Next unearned achievements that are not already daily ARP work.
 Chains collapse to the lowest unearned rank.
-Automations already done for today are hidden until the next UTC day.
+Some visit automations (FAQ/Hive, Game Vault, cosmetics) hide until the next
+UTC day after running; watch/read/relay stay visible until tiers are earned.
 */
 export function buildAchievementTodos(
   snapshot: AchievementSnapshot | undefined,
