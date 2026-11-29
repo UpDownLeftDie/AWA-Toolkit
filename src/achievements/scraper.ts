@@ -13,6 +13,13 @@ import {
   type AchievementDefinition,
 } from './data';
 import {
+  countRelayPostsFromDocument,
+  memberProfilePath,
+  readRelayUserIdFromDocument,
+  relayPostsUserPath,
+  withRelayPostCount,
+} from './relayProgress';
+import {
   getAchievementSettings,
   isAchievementAutomationEnabled,
   loadAutomationCooldowns,
@@ -64,6 +71,14 @@ export interface AchievementSnapshot {
   earnedCount: number;
   totalCount: number;
   items: Record<string, AchievementProgress>;
+  /**
+  AWA numeric user id — used for `/relay/posts/user/{id}`.
+  */
+  userId?: number;
+  /**
+  Live Relay posts counted from `.relay__post-card` on the user's posts page.
+  */
+  relayPostCount?: number;
 }
 
 interface AvatarSelection {
@@ -572,11 +587,18 @@ export function mergeAchievementSnapshots(
     return incoming;
   }
   if (Object.keys(incoming.items).length === 0) {
-    return {
+    const thin: AchievementSnapshot = {
       ...existing,
       scrapedAt: incoming.scrapedAt,
       username: incoming.username ?? existing.username,
     };
+    if (incoming.userId !== undefined) {
+      thin.userId = incoming.userId;
+    }
+    if (incoming.relayPostCount !== undefined) {
+      thin.relayPostCount = incoming.relayPostCount;
+    }
+    return thin;
   }
   const items: Record<string, AchievementProgress> = { ...existing.items };
   for (const [id, progress] of Object.entries(incoming.items)) {
@@ -591,7 +613,7 @@ export function mergeAchievementSnapshots(
   const earnedKnown = Object.values(inferred).filter(
     (item) => item.isEarned,
   ).length;
-  return {
+  const merged: AchievementSnapshot = {
     scrapedAt: incoming.scrapedAt,
     username: incoming.username ?? existing.username,
     earnedCount: Math.max(incoming.earnedCount, earnedKnown),
@@ -602,6 +624,15 @@ export function mergeAchievementSnapshots(
     ),
     items: inferred,
   };
+  const userId = incoming.userId ?? existing.userId;
+  if (userId !== undefined) {
+    merged.userId = userId;
+  }
+  const relayPostCount = incoming.relayPostCount ?? existing.relayPostCount;
+  if (relayPostCount !== undefined) {
+    merged.relayPostCount = relayPostCount;
+  }
+  return merged;
 }
 
 export async function saveAchievementSnapshot(
@@ -1579,6 +1610,57 @@ export function requiresAchievementHydrate(
   return isForce || !isSnapshotFresh(snapshot);
 }
 
+async function resolveRelayUserId(
+  snapshot: AchievementSnapshot,
+  username: string | undefined,
+): Promise<number | undefined> {
+  if (snapshot.userId !== undefined) {
+    return snapshot.userId;
+  }
+  // Personalization page already parsed for cosmetics — same user_id.
+  const personalization = await fetchDocument(PERSONALIZATION_PATH);
+  if (personalization) {
+    const fromPersonalization = parseUserId(personalization);
+    if (fromPersonalization !== undefined) {
+      return fromPersonalization;
+    }
+  }
+  if (!username) {
+    return undefined;
+  }
+  const profile = await fetchDocument(memberProfilePath(username));
+  return profile ? readRelayUserIdFromDocument(profile) : undefined;
+}
+
+/**
+Count the member's Relay posts and fold progress into the relay-post chain.
+*/
+export async function enrichSnapshotWithRelayPosts(
+  snapshot: AchievementSnapshot,
+  username?: string,
+): Promise<AchievementSnapshot> {
+  const userId = await resolveRelayUserId(
+    snapshot,
+    username ?? snapshot.username,
+  );
+  if (userId === undefined) {
+    console.warn('[Achievements] relay posts: no userId');
+    return snapshot;
+  }
+  const document_ = await fetchDocument(relayPostsUserPath(userId));
+  if (!document_) {
+    return snapshot.userId === userId
+      ? snapshot
+      : { ...snapshot, userId };
+  }
+  const postCount = countRelayPostsFromDocument(document_);
+  console.log('[Achievements] relay posts counted', {
+    userId,
+    postCount,
+  });
+  return withRelayPostCount(snapshot, postCount, userId);
+}
+
 async function scrapeAchievementsSnapshot(
   username: string | undefined,
 ): Promise<AchievementSnapshot | undefined> {
@@ -1638,6 +1720,56 @@ function isForceWithinCooldown(existing: AchievementSnapshot): boolean {
   );
 }
 
+async function reuseFreshAchievementSnapshot(
+  existing: AchievementSnapshot,
+  username: string | undefined,
+  settings: AchievementSettings,
+  isUserRefresh: boolean,
+): Promise<AchievementSnapshot> {
+  if (settings.runAutomatically) {
+    await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+  }
+  // Older snapshots predate relay counting — fill in once without a full
+  // achievements re-scrape.
+  if (existing.relayPostCount === undefined) {
+    return saveAchievementSnapshot(
+      await enrichSnapshotWithRelayPosts(existing, username),
+    );
+  }
+  return existing;
+}
+
+async function scrapeAndEnrichAchievements(
+  username: string | undefined,
+  settings: AchievementSettings,
+  isUserRefresh: boolean,
+  existing: AchievementSnapshot | undefined,
+): Promise<AchievementSnapshot | undefined> {
+  let snapshot = await scrapeAchievementsSnapshot(username);
+  const itemCount = snapshot ? Object.keys(snapshot.items).length : 0;
+  if (!snapshot || itemCount < MIN_FRESH_ITEM_COUNT) {
+    console.warn('[Achievements] scrape unusable; keeping previous snapshot', {
+      itemCount,
+      hadExisting: Boolean(existing),
+    });
+    // Still run automations so border/avatar rotation is not stuck behind a
+    // bad achievements fetch (Updated stamp may stay old until scrape works).
+    if (existing && settings.runAutomatically) {
+      await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+    }
+    return existing ?? snapshot;
+  }
+
+  snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
+  if (
+    await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)
+  ) {
+    snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
+    snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
+  }
+  return saveAchievementSnapshot(snapshot);
+}
+
 export async function ensureAchievementSnapshot(
   options: {
     force?: boolean | undefined;
@@ -1660,11 +1792,13 @@ export async function ensureAchievementSnapshot(
 
   // When the snapshot is still fresh and this isn't a forced refresh, skip
   // re-scraping — but still run automations so they always fire when enabled.
-  if (!isForce && isSnapshotFresh(existing)) {
-    if (existing && settings.runAutomatically) {
-      await didApplyAchievementAutomations(existing, settings, isUserRefresh);
-    }
-    return existing;
+  if (!isForce && existing && isSnapshotFresh(existing)) {
+    return reuseFreshAchievementSnapshot(
+      existing,
+      username,
+      settings,
+      isUserRefresh,
+    );
   }
   if (isForce && existing && isForceWithinCooldown(existing)) {
     if (settings.runAutomatically) {
@@ -1673,26 +1807,10 @@ export async function ensureAchievementSnapshot(
     return existing;
   }
 
-  let snapshot = await scrapeAchievementsSnapshot(username);
-  const itemCount = snapshot ? Object.keys(snapshot.items).length : 0;
-  if (!snapshot || itemCount < MIN_FRESH_ITEM_COUNT) {
-    console.warn('[Achievements] scrape unusable; keeping previous snapshot', {
-      itemCount,
-      hadExisting: Boolean(existing),
-    });
-    // Still run automations so border/avatar rotation is not stuck behind a
-    // bad achievements fetch (Updated stamp may stay old until scrape works).
-    if (existing && settings.runAutomatically) {
-      await didApplyAchievementAutomations(existing, settings, isUserRefresh);
-    }
-    return existing ?? snapshot;
-  }
-
-  if (
-    await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)
-  ) {
-    snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
-  }
-
-  return saveAchievementSnapshot(snapshot);
+  return scrapeAndEnrichAchievements(
+    username,
+    settings,
+    isUserRefresh,
+    existing,
+  );
 }

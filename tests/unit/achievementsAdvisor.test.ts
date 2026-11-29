@@ -8,6 +8,34 @@ import {
 } from "../../src/achievements/settings";
 
 describe("achievements advisor", () => {
+  it("shows relay post progress as current/target", () => {
+    const snapshot = {
+      scrapedAt: new Date().toISOString(),
+      username: "UpDownLeftDie",
+      userId: 4042873,
+      relayPostCount: 8,
+      earnedCount: 90,
+      totalCount: 118,
+      items: {
+        "post-a-relay": {
+          id: "post-a-relay",
+          title: "Post a relay",
+          isEarned: true,
+        },
+        "post-10-relays": {
+          id: "post-10-relays",
+          title: "Post 10 Relays",
+          isEarned: false,
+        },
+      },
+    };
+    const todos = buildAchievementTodos(snapshot, defaultAchievementSettings);
+    const post10 = todos.find((todo) => /post 10 relays/i.test(todo.text));
+    expect(post10?.text).toBe("Post 10 Relays (8/10)");
+    expect(post10?.openHref).toBe("/relay/posts/user/4042873");
+    expect(post10?.reasons?.[0]?.text).toMatch(/posted 8/i);
+  });
+
   it("substitutes {username} in profile hrefs", () => {
     const snapshot = {
       scrapedAt: new Date().toISOString(),

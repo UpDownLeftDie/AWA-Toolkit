@@ -9,7 +9,14 @@ export {
   ACHIEVEMENTS,
 } from "./data";
 export {
+  countRelayPostsFromDocument,
+  RELAY_POST_GROUP,
+  RELAY_POST_THRESHOLDS,
+  withRelayPostCount,
+} from "./relayProgress";
+export {
   ACHIEVEMENT_STALE_MS,
+  enrichSnapshotWithRelayPosts,
   ensureAchievementSnapshot,
   isAchievementsPage,
   loadAchievementSnapshot,

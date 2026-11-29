@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.6.5
+// @version      2.6.6
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -10540,6 +10540,75 @@
 		}
 		return best;
 	}
+	var RELAY_POST_THRESHOLDS = [
+		{
+			id: "post-a-relay",
+			title: "Post a relay",
+			count: 1
+		},
+		{
+			id: "post-10-relays",
+			title: "Post 10 Relays",
+			count: 10
+		},
+		{
+			id: "post-50-relays",
+			title: "Post 50 relays",
+			count: 50
+		}
+	];
+	function relayPostsUserPath(userId) {
+		return `/relay/posts/user/${String(userId)}`;
+	}
+	function memberProfilePath(username) {
+		return `/member/${encodeURIComponent(username)}`;
+	}
+	function countRelayPostsFromDocument(document_) {
+		const ids = new Set();
+		for (const card of document_.querySelectorAll(".relay__post-card[data-post-id]")) {
+			const id = card.getAttribute("data-post-id")?.trim();
+			if (id) ids.add(id);
+		}
+		return ids.size;
+	}
+	function readRelayUserIdFromDocument(document_) {
+		for (const link of document_.querySelectorAll("a[href*=\"/relay/posts/user/\"]")) {
+			const match = /\/relay\/posts\/user\/(\d+)/i.exec(link.getAttribute("href") ?? "");
+			if (!match?.[1]) continue;
+			const parsed = Number(match[1]);
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	function relayPostTargetForId(id) {
+		return RELAY_POST_THRESHOLDS.find((row) => row.id === id)?.count;
+	}
+	function applyRelayPostCountToItems(items, postCount) {
+		const next = { ...items };
+		for (const row of RELAY_POST_THRESHOLDS) {
+			const isEarnedByCount = postCount >= row.count;
+			if (next[row.id]?.isEarned === true) continue;
+			const definition = ACHIEVEMENTS.find((achievement) => achievement.id === row.id);
+			next[row.id] = {
+				id: row.id,
+				title: definition?.title ?? row.title,
+				isEarned: isEarnedByCount
+			};
+		}
+		return next;
+	}
+	function withRelayPostCount(snapshot, postCount, userId) {
+		const items = applyRelayPostCountToItems(snapshot.items, postCount);
+		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
+		const result = {
+			...snapshot,
+			items,
+			relayPostCount: postCount,
+			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
+		};
+		if (userId !== void 0) result.userId = userId;
+		else if (snapshot.userId !== void 0) result.userId = snapshot.userId;
+		return result;
+	}
 	var SETTINGS_KEY = "achievementSettings";
 	var COOLDOWNS_KEY = "achievementCooldowns";
 	function utcDateString(now = new Date()) {
@@ -10908,11 +10977,16 @@
 	}
 	function mergeAchievementSnapshots(existing, incoming) {
 		if (!existing || Object.keys(existing.items).length === 0) return incoming;
-		if (Object.keys(incoming.items).length === 0) return {
-			...existing,
-			scrapedAt: incoming.scrapedAt,
-			username: incoming.username ?? existing.username
-		};
+		if (Object.keys(incoming.items).length === 0) {
+			const thin = {
+				...existing,
+				scrapedAt: incoming.scrapedAt,
+				username: incoming.username ?? existing.username
+			};
+			if (incoming.userId !== void 0) thin.userId = incoming.userId;
+			if (incoming.relayPostCount !== void 0) thin.relayPostCount = incoming.relayPostCount;
+			return thin;
+		}
 		const items = { ...existing.items };
 		for (const [id, progress] of Object.entries(incoming.items)) {
 			const previous = items[id];
@@ -10923,13 +10997,18 @@
 		}
 		const inferred = inferImpliedGroupEarnings(items);
 		const earnedKnown = Object.values(inferred).filter((item) => item.isEarned).length;
-		return {
+		const merged = {
 			scrapedAt: incoming.scrapedAt,
 			username: incoming.username ?? existing.username,
 			earnedCount: Math.max(incoming.earnedCount, earnedKnown),
 			totalCount: Math.max(incoming.totalCount, existing.totalCount, Object.keys(inferred).length),
 			items: inferred
 		};
+		const userId = incoming.userId ?? existing.userId;
+		if (userId !== void 0) merged.userId = userId;
+		const relayPostCount = incoming.relayPostCount ?? existing.relayPostCount;
+		if (relayPostCount !== void 0) merged.relayPostCount = relayPostCount;
+		return merged;
 	}
 	async function saveAchievementSnapshot(snapshot) {
 		const merged = mergeAchievementSnapshots(await loadAchievementSnapshot(), snapshot);
@@ -11443,6 +11522,35 @@
 		if (!isEnabled) return false;
 		return isForce || !isSnapshotFresh$1(snapshot);
 	}
+	async function resolveRelayUserId(snapshot, username) {
+		if (snapshot.userId !== void 0) return snapshot.userId;
+		const personalization = await fetchDocument$1(PERSONALIZATION_PATH);
+		if (personalization) {
+			const fromPersonalization = parseUserId(personalization);
+			if (fromPersonalization !== void 0) return fromPersonalization;
+		}
+		if (!username) return;
+		const profile = await fetchDocument$1(memberProfilePath(username));
+		return profile ? readRelayUserIdFromDocument(profile) : void 0;
+	}
+	async function enrichSnapshotWithRelayPosts(snapshot, username) {
+		const userId = await resolveRelayUserId(snapshot, username ?? snapshot.username);
+		if (userId === void 0) {
+			console.warn("[Achievements] relay posts: no userId");
+			return snapshot;
+		}
+		const document_ = await fetchDocument$1(relayPostsUserPath(userId));
+		if (!document_) return snapshot.userId === userId ? snapshot : {
+			...snapshot,
+			userId
+		};
+		const postCount = countRelayPostsFromDocument(document_);
+		console.log("[Achievements] relay posts counted", {
+			userId,
+			postCount
+		});
+		return withRelayPostCount(snapshot, postCount, userId);
+	}
 	async function scrapeAchievementsSnapshot(username) {
 		if (isAchievementsPage()) {
 			await waitForAchievementsDocument();
@@ -11476,20 +11584,12 @@
 		const scrapedAt = Date.parse(existing.scrapedAt);
 		return !Number.isNaN(scrapedAt) && Date.now() - scrapedAt < FORCE_REFRESH_COOLDOWN_MS$1;
 	}
-	async function ensureAchievementSnapshot(options = {}) {
-		const existing = await loadAchievementSnapshot();
-		const username = readUsernameFromDocument(document) ?? options.username ?? existing?.username;
-		const isForce = options.force === true;
-		const isUserRefresh = options.isUserRefresh === true;
-		const settings = await getAchievementSettings();
-		if (!isForce && isSnapshotFresh$1(existing)) {
-			if (existing && settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
-			return existing;
-		}
-		if (isForce && existing && isForceWithinCooldown(existing)) {
-			if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
-			return existing;
-		}
+	async function reuseFreshAchievementSnapshot(existing, username, settings, isUserRefresh) {
+		if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+		if (existing.relayPostCount === void 0) return saveAchievementSnapshot(await enrichSnapshotWithRelayPosts(existing, username));
+		return existing;
+	}
+	async function scrapeAndEnrichAchievements(username, settings, isUserRefresh, existing) {
 		let snapshot = await scrapeAchievementsSnapshot(username);
 		const itemCount = snapshot ? Object.keys(snapshot.items).length : 0;
 		if (!snapshot || itemCount < MIN_FRESH_ITEM_COUNT) {
@@ -11500,8 +11600,25 @@
 			if (existing && settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
 			return existing ?? snapshot;
 		}
-		if (await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)) snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
+		snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
+		if (await didApplyAchievementAutomations(snapshot, settings, isUserRefresh)) {
+			snapshot = await refreshSnapshotAfterAutomation(snapshot, username);
+			snapshot = await enrichSnapshotWithRelayPosts(snapshot, username);
+		}
 		return saveAchievementSnapshot(snapshot);
+	}
+	async function ensureAchievementSnapshot(options = {}) {
+		const existing = await loadAchievementSnapshot();
+		const username = readUsernameFromDocument(document) ?? options.username ?? existing?.username;
+		const isForce = options.force === true;
+		const isUserRefresh = options.isUserRefresh === true;
+		const settings = await getAchievementSettings();
+		if (!isForce && existing && isSnapshotFresh$1(existing)) return reuseFreshAchievementSnapshot(existing, username, settings, isUserRefresh);
+		if (isForce && existing && isForceWithinCooldown(existing)) {
+			if (settings.runAutomatically) await didApplyAchievementAutomations(existing, settings, isUserRefresh);
+			return existing;
+		}
+		return scrapeAndEnrichAchievements(username, settings, isUserRefresh, existing);
 	}
 	function linkUsername(snapshot) {
 		try {
@@ -11573,12 +11690,23 @@
 		todo.openHrefLabel = options.canAutomate ? `${achievement.hrefLabel ?? "Open"} now` : achievement.hrefLabel ?? "Open";
 		if (options.canVisitInBackground) todo.visitInBackground = true;
 	}
-	function buildTodo(achievement, settings, username) {
+	function relayPostProgressHint(achievement, snapshot) {
+		if (achievement.group !== "relay-post") return;
+		const count = snapshot?.relayPostCount;
+		const target = relayPostTargetForId(achievement.id);
+		if (count === void 0 || target === void 0) return;
+		return {
+			text: `${achievement.title} (${String(count)}/${String(target)})`,
+			reason: `${achievement.hint} You've posted ${String(count)} so far.`
+		};
+	}
+	function buildTodo(achievement, settings, snapshot, username) {
 		const canAutomate = achievement.automation !== void 0 && isAchievementAutomationEnabled(settings, achievement.automation);
 		const canVisitInBackground = canAutomate && achievement.automation !== "profileCosmetics";
+		const relayProgress = relayPostProgressHint(achievement, snapshot);
 		const todo = {
-			text: achievement.title,
-			reasons: [{ text: achievement.hint }],
+			text: relayProgress?.text ?? achievement.title,
+			reasons: [{ text: relayProgress?.reason ?? achievement.hint }],
 			tone: achievement.kind === "inform" ? "muted" : "default",
 			urgency: {
 				kind: achievement.kind === "inform" ? "info" : "action",
@@ -11591,6 +11719,10 @@
 			canVisitInBackground,
 			...username !== void 0 && { username }
 		});
+		if (achievement.group === "relay-post" && snapshot?.userId !== void 0) {
+			todo.openHref = relayPostsUserPath(snapshot.userId);
+			todo.openHrefLabel = "Open your Relay posts";
+		}
 		return todo;
 	}
 	function progressNeededTodo(snapshot) {
@@ -11652,7 +11784,7 @@
 				pushCapped(infos, aboutMeWaitingTodo(next), MAX_INFORM_TODOS);
 				continue;
 			}
-			const todo = buildTodo(next, settings, linkUsername(snapshot));
+			const todo = buildTodo(next, settings, snapshot, linkUsername(snapshot));
 			if (next.kind === "inform") {
 				pushCapped(infos, todo, MAX_INFORM_TODOS);
 				continue;

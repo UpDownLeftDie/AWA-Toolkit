@@ -2,6 +2,11 @@ import type { ActionTodo } from "../artifacts/plan/types";
 import { readPageUsername } from "../pageGlobals";
 import { ACHIEVEMENTS, type AchievementDefinition } from "./data";
 import {
+  RELAY_POST_GROUP,
+  relayPostTargetForId,
+  relayPostsUserPath,
+} from "./relayProgress";
+import {
   resolveAchievementsUrl,
   type AchievementSnapshot,
 } from "./scraper";
@@ -180,9 +185,28 @@ function attachTodoHref(
   }
 }
 
+function relayPostProgressHint(
+  achievement: AchievementDefinition,
+  snapshot: AchievementSnapshot | undefined,
+): { text: string; reason: string } | undefined {
+  if (achievement.group !== RELAY_POST_GROUP) {
+    return undefined;
+  }
+  const count = snapshot?.relayPostCount;
+  const target = relayPostTargetForId(achievement.id);
+  if (count === undefined || target === undefined) {
+    return undefined;
+  }
+  return {
+    text: `${achievement.title} (${String(count)}/${String(target)})`,
+    reason: `${achievement.hint} You've posted ${String(count)} so far.`,
+  };
+}
+
 function buildTodo(
   achievement: AchievementDefinition,
   settings: AchievementSettings,
+  snapshot?: AchievementSnapshot,
   username?: string,
 ): ActionTodo {
   const canAutomate =
@@ -190,9 +214,10 @@ function buildTodo(
     isAchievementAutomationEnabled(settings, achievement.automation);
   const canVisitInBackground =
     canAutomate && achievement.automation !== "profileCosmetics";
+  const relayProgress = relayPostProgressHint(achievement, snapshot);
   const todo: ActionTodo = {
-    text: achievement.title,
-    reasons: [{ text: achievement.hint }],
+    text: relayProgress?.text ?? achievement.title,
+    reasons: [{ text: relayProgress?.reason ?? achievement.hint }],
     tone: achievement.kind === "inform" ? "muted" : "default",
     urgency: {
       kind: achievement.kind === "inform" ? "info" : "action",
@@ -205,6 +230,14 @@ function buildTodo(
     canVisitInBackground,
     ...(username !== undefined && { username }),
   });
+  // Prefer the user's posts list when we know their id (accurate count source).
+  if (
+    achievement.group === RELAY_POST_GROUP &&
+    snapshot?.userId !== undefined
+  ) {
+    todo.openHref = relayPostsUserPath(snapshot.userId);
+    todo.openHrefLabel = "Open your Relay posts";
+  }
   return todo;
 }
 
@@ -299,7 +332,12 @@ export function buildAchievementTodos(
       pushCapped(infos, aboutMeWaitingTodo(next), MAX_INFORM_TODOS);
       continue;
     }
-    const todo = buildTodo(next, settings, linkUsername(snapshot));
+    const todo = buildTodo(
+      next,
+      settings,
+      snapshot,
+      linkUsername(snapshot),
+    );
     if (next.kind === "inform") {
       pushCapped(infos, todo, MAX_INFORM_TODOS);
       continue;
