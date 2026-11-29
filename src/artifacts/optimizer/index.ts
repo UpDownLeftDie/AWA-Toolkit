@@ -1,5 +1,8 @@
 import { battlePassClaimableArp } from '../siteState';
+import type { OwnedArtifact } from '../scraper';
+import { COOLDOWN_MS } from '../settings';
 import {
+  comboEquipWaitMs,
   combinationsWithPinned,
   currentLoadout,
   isSameLoadout,
@@ -9,6 +12,7 @@ import {
 } from './context';
 import { collectNotes } from './notes';
 import {
+  allArpEquipWaitMs,
   findBestAllArpCombo,
   findBestCombo,
   findBestMarketDiscountCombo,
@@ -23,14 +27,98 @@ import {
   suggestUpgrades,
 } from './search';
 import {
+  resolveActivePolicy,
+  selectBestUnderPolicy,
+} from './policies';
+import {
   isAllArpLockWorthBattlePassBoost,
   scoreCombo,
 } from './scoring';
 import type { OptimizerContext, OptimizerResult, ScoredCombo } from './types';
-import {
-  resolveActivePolicy,
-  selectBestUnderPolicy,
-} from './policies';
+
+/**
+When the recommended set is non-All-ARP%, the plan wears that first then
+All-ARP% after +24h — match that start time for the worth check.
+*/
+function dedicatedBattlePassAllArpWaitMs(
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+  best: ScoredCombo | undefined,
+  allArpArtifacts: OwnedArtifact[],
+  nowMs: number,
+): number {
+  const directWait =
+    allArpEquipWaitMs(
+      owned,
+      context.settings,
+      context.snapshot.slotLocks,
+      nowMs,
+    ) ?? 0;
+  if (
+    !best ||
+    best.allArpPct > 0 ||
+    isSameLoadout(best.artifacts, allArpArtifacts)
+  ) {
+    return directWait;
+  }
+  return (
+    comboEquipWaitMs(
+      best.artifacts,
+      owned,
+      context.settings,
+      context.snapshot.slotLocks,
+      nowMs,
+    ) + COOLDOWN_MS
+  );
+}
+
+/**
+Dedicated 24h All-ARP% lock for ready BP boosts — false when piggyback exists
+or lifetime ARP net is not strictly positive (fewer switches on ties).
+
+Lock cost is the full wear-window ARP of All-ARP% vs the best flat set (not
+only forced midnights). With dailies capped, flats can still beat All-ARP%
+on calendar/quest value in-window — that must count.
+*/
+function isDedicatedBattlePassAllArpWorthIt(
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+  best: ScoredCombo | undefined,
+  allArpLoadout: ScoredCombo | undefined,
+  hasPiggybackAllArp: boolean,
+  nowMs: number,
+): boolean {
+  const readyBoosts = battlePassClaimableArp(context.siteState.battlePass);
+  const artifacts = allArpLoadout?.artifacts;
+  const allArpPct = allArpLoadout?.allArpPct ?? 0;
+  if (!artifacts || allArpPct <= 0 || readyBoosts <= 0) {
+    return false;
+  }
+  if (hasPiggybackAllArp) {
+    return false;
+  }
+  const waitMs = dedicatedBattlePassAllArpWaitMs(
+    owned,
+    context,
+    best,
+    artifacts,
+    nowMs,
+  );
+  const flatArtifacts =
+    best && best.allArpPct <= 0 ? best.artifacts : undefined;
+  // While deferring, scoreCombo excludes BP claims — so window delta is
+  // activities only; boost extra is added in isAllArpLockWorthBattlePassBoost.
+  const allArpWindow = scoreCombo(artifacts, context, waitMs).weeklyArp;
+  const flatWindow = flatArtifacts
+    ? scoreCombo(flatArtifacts, context, waitMs).weeklyArp
+    : allArpWindow;
+  const lockNetVsFlat = allArpWindow - flatWindow;
+  return isAllArpLockWorthBattlePassBoost(
+    allArpPct,
+    readyBoosts,
+    lockNetVsFlat,
+  );
+}
 
 function withPreloadNextUtcDay(
   result: OptimizerResult,
@@ -124,10 +212,13 @@ export function optimize(context: OptimizerContext): OptimizerResult {
   const deferredAllArp = resolveDeferredAllArp(owned, context);
   const deferredSteam = resolveDeferredSteam(owned, context, best);
   const shouldDeferBattlePassClaims = shouldDeferBattlePassForContext(context);
-  const isDedicatedLockWorthIt = isAllArpLockWorthBattlePassBoost(
+  const isDedicatedLockWorthIt = isDedicatedBattlePassAllArpWorthIt(
+    owned,
+    context,
     best,
     allArpLoadout,
-    battlePassClaimableArp(context.siteState.battlePass),
+    deferredAllArp !== undefined,
+    now,
   );
 
   const notes = collectNotes(owned, equipped, best, context, discountCombo);

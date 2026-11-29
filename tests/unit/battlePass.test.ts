@@ -429,6 +429,61 @@ describe('scrapeBattlePassFromDocument', () => {
     expect(state?.readyClaims?.[0]?.claimPath).toBe('/battle-pass/claim/99');
   });
 
+  it('counts locked and claimed ARP Boosts on the personal track', () => {
+    const readyTitle = element('h3', 'bp-popup__title', { text: 'ARP Boost' });
+    const readyButton = element('button', 'bp-popup__claim-btn', {
+      text: 'CLAIM',
+    });
+    const readyPopup = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '10' },
+      children: [readyTitle, readyButton],
+    });
+    const claimedTitle = element('h3', 'bp-popup__title', {
+      text: 'ARP Boost',
+    });
+    const claimed = element('div', 'bp-popup__claimed', { text: 'COMPLETE' });
+    const claimedPopup = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '20' },
+      children: [claimedTitle, claimed],
+    });
+    const lockedTitle = element('h3', 'bp-popup__title', { text: 'ARP Boost' });
+    const lockedPopup = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '30' },
+      children: [lockedTitle],
+    });
+    const lockedTitle2 = element('h3', 'bp-popup__title', {
+      text: '50 ARP Mega Boost',
+    });
+    const lockedPopup2 = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '31' },
+      children: [lockedTitle2],
+    });
+    const cosmeticTitle = element('h3', 'bp-popup__title', {
+      text: 'Some Border',
+    });
+    const cosmeticPopup = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '40' },
+      children: [cosmeticTitle],
+    });
+    const state = scrapeBattlePassFromDocument(
+      asDocument(
+        element('div', 'bp-landing bp-landing--personal', {
+          children: [
+            readyPopup,
+            claimedPopup,
+            lockedPopup,
+            lockedPopup2,
+            cosmeticPopup,
+          ],
+        }),
+      ),
+      '/control-center/battle-pass/3',
+    );
+    expect(state?.readyToClaimArp).toBe(1);
+    expect(state?.claimedArpBoosts).toBe(1);
+    expect(state?.lockedArpBoosts).toBe(2);
+  });
+
   it('counts ARP Mega Boost as ARP, not a cosmetic', () => {
     const flatTitle = element('h3', 'bp-popup__title', { text: '25 ARP' });
     const flatButton = element('button', 'bp-popup__claim-btn', {

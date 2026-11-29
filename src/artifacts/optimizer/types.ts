@@ -132,8 +132,9 @@ export interface OptimizerResult {
   deferBattlePassClaims?: boolean;
   /**
   A dedicated 24h All-ARP% lock would net more lifetime ARP from ready BP
-  boosts than it costs vs the recommended set. Used to offer that swap;
-  claims still wait even when this is false (All-ARP% may go on later).
+  boosts than wearing the best flat set for that window. False when a
+  piggyback All-ARP% window already exists, or when totals tie (fewer
+  switches). Claims still wait when this is false.
   */
   worthDedicatedAllArpForBattlePass?: boolean;
   /**

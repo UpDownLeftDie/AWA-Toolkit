@@ -382,6 +382,38 @@ export function findBestCombo(
 }
 
 /**
+Lifetime ARP net of wearing All-ARP% vs the best flat set during a 24h lock
+starting after `waitMs` (community lumps in-window + forced daily deltas).
+Does not include Battle Pass boost extras — callers add those.
+
+Positive → All-ARP% wins the lock window; negative → flats win; 0 → tie.
+*/
+export function allArpLockNetVsFlat(
+  allArpArtifacts: OwnedArtifact[],
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+  waitMs: number,
+): number {
+  const allArpBonuses = collectBonuses(allArpArtifacts);
+  const alternative = bestFlatBonusesForLock(owned, context, waitMs);
+  if (!alternative) {
+    // No flat alternative — lock has no opportunity cost vs another set.
+    return 0;
+  }
+  const lump = communityEventArpInSwapWindow(context.siteState, waitMs);
+  const lumpExtra = lump * allArpBonuses.allArpPct;
+  const forcedDelta = forcedDailyArpDelta(
+    context.siteState,
+    waitMs,
+    allArpBonuses,
+    alternative,
+    utcDailyEndBufferMs(context.settings),
+    resolveNow(context),
+  );
+  return lumpExtra + forcedDelta;
+}
+
+/**
 True when an All-ARP% lock starting at `waitMs` nets more lifetime ARP than
 keeping the best flat set.
 
@@ -396,22 +428,7 @@ export function isAllArpWorthTheLock(
   context: OptimizerContext,
   waitMs: number,
 ): boolean {
-  const allArpBonuses = collectBonuses(allArpArtifacts);
-  const alternative = bestFlatBonusesForLock(owned, context, waitMs);
-  if (!alternative) {
-    return true;
-  }
-  const lump = communityEventArpInSwapWindow(context.siteState, waitMs);
-  const lumpExtra = lump * allArpBonuses.allArpPct;
-  const forcedDelta = forcedDailyArpDelta(
-    context.siteState,
-    waitMs,
-    allArpBonuses,
-    alternative,
-    utcDailyEndBufferMs(context.settings),
-    resolveNow(context),
-  );
-  return lumpExtra + forcedDelta > 0;
+  return allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) > 0;
 }
 
 function bestFlatBonusesForLock(
@@ -948,3 +965,4 @@ export {
   shouldWaitForAllArpBeforeBattlePass,
   unconstrainedAllArpCombo,
 } from './allArp';
+

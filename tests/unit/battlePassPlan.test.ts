@@ -122,6 +122,15 @@ describe('Battle Pass action-plan order', () => {
           todo.kind === 'caution' && /don't claim.*arp boost/i.test(todo.text),
       ),
     ).toBe(true);
+    // 1 ready boost alone should not force a dedicated All-ARP% lock when
+    // flats win the 24h window — caution stays muted / hold-for-piggyback.
+    const caution = todos.find(
+      (todo) =>
+        todo.kind === 'caution' && /don't claim.*arp boost/i.test(todo.text),
+    );
+    expect(caution?.reasons?.map((reason) => reason.text).join(' ')).toMatch(
+      /claim after all-arp%|not worth it/i,
+    );
   });
 
   it('claims ARP Boosts without All-ARP% only when the season ends first', () => {

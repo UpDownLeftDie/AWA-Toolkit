@@ -674,6 +674,7 @@ export {
   applyBattlePassEndFromDocument,
   applyBattlePassStartHintFromDocument,
   battlePassClaimableArp,
+  battlePassLockedArpBoosts,
   battlePassReadyNonArp,
   shouldShowBattlePassClaimAll,
   shouldSkipArpInBattlePassClaimAll,

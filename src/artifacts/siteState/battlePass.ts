@@ -36,6 +36,14 @@ export interface BattlePassState {
   */
   readyToClaimArp: number;
   /**
+  ARP Boost popups still locked on the personal track (not claimable yet).
+  */
+  lockedArpBoosts?: number;
+  /**
+  ARP Boost popups already marked claimed / COMPLETE.
+  */
+  claimedArpBoosts?: number;
+  /**
   Ready CLAIM targets scraped from the track (form action + csrf for POSTs).
   */
   readyClaims?: BattlePassReadyClaim[];
@@ -193,24 +201,25 @@ async function newestLiveSeasonId(
   startId: number,
   isLiveSeason: (seasonId: number) => Promise<boolean>,
 ): Promise<number | undefined> {
-  let newest: number | undefined;
   const lastId = startId + BATTLE_PASS_SEASON_LOOKAHEAD;
-  for (let seasonId = startId; seasonId <= lastId; seasonId += 1) {
-    let isLive: boolean;
+  let newest: number | undefined;
+  const scan = async (seasonId: number): Promise<number | undefined> => {
+    if (seasonId > lastId) {
+      return newest;
+    }
     try {
-      isLive = await isLiveSeason(seasonId);
+      const isLive = await isLiveSeason(seasonId);
+      if (isLive) {
+        newest = seasonId;
+      } else if (newest !== undefined) {
+        return newest;
+      }
     } catch {
       return newest;
     }
-    if (!isLive) {
-      if (newest !== undefined) {
-        return newest;
-      }
-      continue;
-    }
-    newest = seasonId;
-  }
-  return newest;
+    return scan(seasonId + 1);
+  };
+  return scan(startId);
 }
 
 /**
@@ -429,10 +438,13 @@ export function scrapeBattlePassFromDocument(
 
   const readyClaims = listReadyClaimsFromDocument(document_);
   const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
+  const arpTrack = countBattlePassArpTrack(document_);
 
   const state: BattlePassState = {
     readyToClaim,
     readyToClaimArp,
+    lockedArpBoosts: arpTrack.lockedArp,
+    claimedArpBoosts: arpTrack.claimedArp,
     url,
     scrapedAt: new Date().toISOString(),
   };
@@ -712,6 +724,35 @@ function countBattlePassClaims(document_: Document): {
   return { readyToClaim: legacy, readyToClaimArp: legacy };
 }
 
+/**
+ARP Boost popups on the personal track: ready (CLAIM), claimed (COMPLETE),
+or still locked. Popup-level — one milestone per card.
+*/
+function countBattlePassArpTrack(document_: Document): {
+  readyArp: number;
+  claimedArp: number;
+  lockedArp: number;
+} {
+  let readyArp = 0;
+  let claimedArp = 0;
+  let lockedArp = 0;
+  for (const node of document_.querySelectorAll(
+    '.bp-popup[data-milestone-id]',
+  )) {
+    if (!(node instanceof HTMLElement) || !isArpClaimPopup(node)) {
+      continue;
+    }
+    if (node.querySelector('.bp-popup__claim-btn')) {
+      readyArp += 1;
+    } else if (node.querySelector('.bp-popup__claimed')) {
+      claimedArp += 1;
+    } else {
+      lockedArp += 1;
+    }
+  }
+  return { readyArp, claimedArp, lockedArp };
+}
+
 function isBattlePassArpRewardTitle(title: string): boolean {
   const trimmed = title.trim();
   // "ARP Boost", "50 ARP Mega Boost" (word between ARP and Boost).
@@ -814,14 +855,21 @@ triggered a site-side bug for other users.
 */
 const CLAIM_QUEUE_GAP_MS = 1500;
 
-async function waitWhile(
+function waitWhile(
   isWaiting: () => boolean,
   timeoutMs: number,
 ): Promise<void> {
   const startedAt = Date.now();
-  while (isWaiting() && Date.now() - startedAt < timeoutMs) {
-    await delay(100);
-  }
+  return new Promise((resolve) => {
+    const poll = (): void => {
+      if (!isWaiting() || Date.now() - startedAt >= timeoutMs) {
+        resolve();
+        return;
+      }
+      setTimeout(poll, 100);
+    };
+    poll();
+  });
 }
 
 interface BattlePassClaimEndpoint {
@@ -1062,7 +1110,14 @@ function endpointFromJquery(
 async function endpointFromPageScripts(
   document_: Document,
 ): Promise<BattlePassClaimEndpoint | undefined> {
-  for (const href of pageScriptUrls(document_)) {
+  const hrefs = pageScriptUrls(document_);
+  const search = async (
+    index: number,
+  ): Promise<BattlePassClaimEndpoint | undefined> => {
+    const href = hrefs[index];
+    if (href === undefined) {
+      return undefined;
+    }
     try {
       const response = await fetch(href);
       const text = await response.text();
@@ -1079,8 +1134,9 @@ async function endpointFromPageScripts(
     } catch {
       // Same-origin script fetch can fail on hashed chunks; keep looking.
     }
-  }
-  return undefined;
+    return search(index + 1);
+  };
+  return search(0);
 }
 
 async function fetchBattlePassDocument(
@@ -1198,8 +1254,7 @@ async function claimReadyViaApi(
 ): Promise<{ claimed: number; postedPaths: Set<string> }> {
   const seen = new Set<string>();
   const postedPaths = new Set<string>();
-  let claimed = 0;
-  let hasPosted = false;
+  const queue: { path: string; claim: BattlePassReadyClaim }[] = [];
   for (const claim of uniqueReadyClaims(claims)) {
     const path = claimPostPath(claim, endpoint);
     const key = claimKey(claim);
@@ -1207,21 +1262,24 @@ async function claimReadyViaApi(
       continue;
     }
     seen.add(key);
-    if (hasPosted) {
+    queue.push({ path, claim });
+  }
+  const postAt = async (index: number, claimed: number): Promise<number> => {
+    const item = queue[index];
+    if (!item) {
+      return claimed;
+    }
+    if (index > 0) {
       await delay(CLAIM_QUEUE_GAP_MS);
     }
-    hasPosted = true;
     const result = await claimBattlePassReward(
-      path,
-      resolveClaimBody(endpoint, claim),
+      item.path,
+      resolveClaimBody(endpoint, item.claim),
     );
-    postedPaths.add(path);
-    if (!result.ok) {
-      continue;
-    }
-    claimed += 1;
-  }
-  return { claimed, postedPaths };
+    postedPaths.add(item.path);
+    return postAt(index + 1, result.ok ? claimed + 1 : claimed);
+  };
+  return { claimed: await postAt(0, 0), postedPaths };
 }
 
 function claimsFromLiveButtons(
@@ -1241,25 +1299,27 @@ async function clickRemainingClaimButtons(
 ): Promise<number> {
   const attempted = new WeakSet<HTMLElement>();
   const skipPaths = options.skipPaths ?? new Set<string>();
-  let claimed = 0;
-  let hasClicked = false;
-  while (claimed < 40) {
+  const clickNext = async (
+    claimed: number,
+    hasClicked: boolean,
+  ): Promise<number> => {
+    if (claimed >= 40) {
+      return claimed;
+    }
     const next = listBattlePassClaimButtons({
       document: document_,
       ...(options.shouldSkipArpBoosts !== undefined && {
         shouldSkipArpBoosts: options.shouldSkipArpBoosts,
       }),
-    }).find(
-      (item) => {
-        if (!item.button.isConnected || attempted.has(item.button)) {
-          return false;
-        }
-        const path = claimButtonIdentity(item.button, item.popup);
-        return !path || !skipPaths.has(path);
-      },
-    );
+    }).find((item) => {
+      if (!item.button.isConnected || attempted.has(item.button)) {
+        return false;
+      }
+      const path = claimButtonIdentity(item.button, item.popup);
+      return !path || !skipPaths.has(path);
+    });
     if (!next) {
-      break;
+      return claimed;
     }
     attempted.add(next.button);
     const { button, popup } = next;
@@ -1270,44 +1330,46 @@ async function clickRemainingClaimButtons(
     if (hasClicked) {
       await delay(CLAIM_QUEUE_GAP_MS);
     }
-    hasClicked = true;
     if (button.offsetParent === null) {
       popup.click();
       await delay(250);
     }
     button.click();
     await waitWhile(() => button.isConnected && popup.contains(button), 4000);
-    if (!button.isConnected || !popup.contains(button)) {
-      claimed += 1;
-    }
-  }
-  return claimed;
+    const didClaim = !button.isConnected || !popup.contains(button);
+    return clickNext(didClaim ? claimed + 1 : claimed, true);
+  };
+  return clickNext(0, false);
 }
 
-async function waitForBattlePassClaimButtons(
+function waitForBattlePassClaimButtons(
   document_: Document,
   options: { shouldSkipArpBoosts?: boolean } = {},
   timeoutMs = 8000,
 ): Promise<number> {
   const startedAt = Date.now();
-  while (Date.now() - startedAt < timeoutMs) {
-    const count = listBattlePassClaimButtons({
+  const countButtons = (): number =>
+    listBattlePassClaimButtons({
       document: document_,
       ...(options.shouldSkipArpBoosts !== undefined && {
         shouldSkipArpBoosts: options.shouldSkipArpBoosts,
       }),
     }).length;
-    if (count > 0) {
-      return count;
-    }
-    await delay(250);
-  }
-  return listBattlePassClaimButtons({
-    document: document_,
-    ...(options.shouldSkipArpBoosts !== undefined && {
-      shouldSkipArpBoosts: options.shouldSkipArpBoosts,
-    }),
-  }).length;
+  return new Promise((resolve) => {
+    const poll = (): void => {
+      const count = countButtons();
+      if (count > 0) {
+        resolve(count);
+        return;
+      }
+      if (Date.now() - startedAt >= timeoutMs) {
+        resolve(countButtons());
+        return;
+      }
+      setTimeout(poll, 250);
+    };
+    poll();
+  });
 }
 
 function startPostBody(target: BattlePassStartTarget): Record<string, unknown> {
@@ -1503,6 +1565,15 @@ export function battlePassClaimableArp(
   battlePass: BattlePassState | undefined,
 ): number {
   return battlePass?.readyToClaimArp ?? 0;
+}
+
+/**
+ARP Boosts still locked on the track (not yet claimable).
+*/
+export function battlePassLockedArpBoosts(
+  battlePass: BattlePassState | undefined,
+): number {
+  return battlePass?.lockedArpBoosts ?? 0;
 }
 
 export function battlePassReadyNonArp(

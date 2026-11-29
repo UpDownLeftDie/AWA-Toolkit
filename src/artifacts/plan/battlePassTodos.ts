@@ -1,5 +1,6 @@
 import {
   battlePassClaimableArp,
+  battlePassLockedArpBoosts,
   battlePassReadyNonArp,
   battlePassRemainingMs,
   breakDownCommunityEventPending,
@@ -53,10 +54,30 @@ function battlePassClaimCountLabel(readyAll: number, readyArp: number): string {
   return `${String(readyAll)} Battle Pass rewards (${boosts})`;
 }
 
-function holdArpBoostReason(readyArp: number): string {
+function holdArpBoostReason(readyArp: number, lockedArp = 0): string {
   const arpLabel =
     readyArp === 1 ? '1 ARP Boost' : `${String(readyArp)} ARP Boosts`;
-  return `Does not claim ${arpLabel} — those wait for All-ARP%`;
+  const lockedPart =
+    lockedArp > 0 ? ` · ${String(lockedArp)} still locked on track` : '';
+  return `Does not claim ${arpLabel} — those wait for All-ARP%${lockedPart}`;
+}
+
+function battlePassArpHoldCautionText(
+  readyArp: number,
+  lockedArp: number,
+): string {
+  const readyLabel =
+    readyArp === 1 ? '1 ready' : `${String(readyArp)} ready`;
+  if (lockedArp > 0) {
+    return `Don't claim Battle Pass ARP Boost yet (${readyLabel} · ${String(lockedArp)} locked)`;
+  }
+  return `Don't claim Battle Pass ARP Boost yet (${readyLabel})`;
+}
+
+function battlePassArpHoldCautionReason(hasScheduledAllArp: boolean): string {
+  return hasScheduledAllArp
+    ? 'Claim after All-ARP% is on'
+    : 'All-ARP% lock not worth it vs current set — claim when All-ARP% is already on';
 }
 
 function nonArpBattlePassClaimLabel(nonArp: number): string {
@@ -72,14 +93,18 @@ function pushHeldArpBattlePassTodos(
   hasScheduledAllArp: boolean,
   allArpReadyAtMs = 0,
 ): void {
+  const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
   const nonArp = battlePassReadyNonArp(siteState.battlePass);
   if (nonArp > 0) {
     const reasons: ActionTodoReason[] = [
-      { text: holdArpBoostReason(readyArp) },
+      { text: holdArpBoostReason(readyArp, lockedArp) },
     ];
     if (!hasScheduledAllArp) {
       reasons.push({
-        text: 'More boosts may unlock — claim those when All-ARP% is already on',
+        text:
+          lockedArp > 0
+            ? 'Claim ARP Boosts when All-ARP% is already on (lock not worth dedicating)'
+            : 'More boosts may unlock — claim those when All-ARP% is already on',
       });
     }
     todos.push({
@@ -493,15 +518,14 @@ export function pushAllArpGuardTodos(
     battlePassClaimableArp(siteState.battlePass) > 0
   ) {
     const arpReady = battlePassClaimableArp(siteState.battlePass);
+    const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
     todos.push({
       kind: 'caution',
       tone: hasScheduledAllArp ? 'warn' : 'muted',
-      text: `Don't claim Battle Pass ARP Boost yet (${String(arpReady)} ready)`,
+      text: battlePassArpHoldCautionText(arpReady, lockedArp),
       reasons: [
         {
-          text: hasScheduledAllArp
-            ? 'Claim after All-ARP% is on'
-            : 'More boosts may unlock — claim when All-ARP% is already on',
+          text: battlePassArpHoldCautionReason(hasScheduledAllArp),
         },
       ],
     });

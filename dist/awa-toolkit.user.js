@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.6.3
+// @version      2.6.4
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -3180,22 +3180,19 @@
 		});
 	}
 	async function newestLiveSeasonId(startId, isLiveSeason) {
-		let newest;
 		const lastId = startId + BATTLE_PASS_SEASON_LOOKAHEAD;
-		for (let seasonId = startId; seasonId <= lastId; seasonId += 1) {
-			let isLive;
+		let newest;
+		const scan = async (seasonId) => {
+			if (seasonId > lastId) return newest;
 			try {
-				isLive = await isLiveSeason(seasonId);
+				if (await isLiveSeason(seasonId)) newest = seasonId;
+				else if (newest !== void 0) return newest;
 			} catch {
 				return newest;
 			}
-			if (!isLive) {
-				if (newest !== void 0) return newest;
-				continue;
-			}
-			newest = seasonId;
-		}
-		return newest;
+			return scan(seasonId + 1);
+		};
+		return scan(startId);
 	}
 	async function discoverBattlePassPath(options = {}) {
 		const shouldRememberPath = options.isLiveSeason === void 0;
@@ -3288,9 +3285,12 @@
 		if (!hasBattlePassClaimUi(document_)) return;
 		const readyClaims = listReadyClaimsFromDocument(document_);
 		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
+		const arpTrack = countBattlePassArpTrack(document_);
 		const state = {
 			readyToClaim,
 			readyToClaimArp,
+			lockedArpBoosts: arpTrack.lockedArp,
+			claimedArpBoosts: arpTrack.claimedArp,
 			url,
 			scrapedAt: new Date().toISOString()
 		};
@@ -3420,6 +3420,22 @@
 			readyToClaimArp: legacy
 		};
 	}
+	function countBattlePassArpTrack(document_) {
+		let readyArp = 0;
+		let claimedArp = 0;
+		let lockedArp = 0;
+		for (const node of document_.querySelectorAll(".bp-popup[data-milestone-id]")) {
+			if (!(node instanceof HTMLElement) || !isArpClaimPopup(node)) continue;
+			if (node.querySelector(".bp-popup__claim-btn")) readyArp += 1;
+			else if (node.querySelector(".bp-popup__claimed")) claimedArp += 1;
+			else lockedArp += 1;
+		}
+		return {
+			readyArp,
+			claimedArp,
+			lockedArp
+		};
+	}
 	function isBattlePassArpRewardTitle(title) {
 		const trimmed = title.trim();
 		if (/ARP\s*(?:Mega\s*)?Boost/i.test(trimmed)) return true;
@@ -3477,9 +3493,18 @@
 		});
 	}
 	var CLAIM_QUEUE_GAP_MS = 1500;
-	async function waitWhile(isWaiting, timeoutMs) {
+	function waitWhile(isWaiting, timeoutMs) {
 		const startedAt = Date.now();
-		while (isWaiting() && Date.now() - startedAt < timeoutMs) await delay$3(100);
+		return new Promise((resolve) => {
+			const poll = () => {
+				if (!isWaiting() || Date.now() - startedAt >= timeoutMs) {
+					resolve();
+					return;
+				}
+				setTimeout(poll, 100);
+			};
+			poll();
+		});
 	}
 	var claimEndpointCache = {};
 	function jsonishId(value) {
@@ -3605,12 +3630,19 @@
 		}
 	}
 	async function endpointFromPageScripts(document_) {
-		for (const href of pageScriptUrls(document_)) try {
-			const text = await (await fetch(href)).text();
-			const handlerAt = text.search(/bp-popup__claim-btn|claim-btn/i);
-			const fromFile = handlerAt >= 0 ? endpointFromScripts(text.slice(Math.max(0, handlerAt - 2e3), handlerAt + 4e3)) ?? endpointFromScripts(text) : endpointFromScripts(text);
-			if (fromFile) return fromFile;
-		} catch {}
+		const hrefs = pageScriptUrls(document_);
+		const search = async (index) => {
+			const href = hrefs[index];
+			if (href === void 0) return;
+			try {
+				const text = await (await fetch(href)).text();
+				const handlerAt = text.search(/bp-popup__claim-btn|claim-btn/i);
+				const fromFile = handlerAt >= 0 ? endpointFromScripts(text.slice(Math.max(0, handlerAt - 2e3), handlerAt + 4e3)) ?? endpointFromScripts(text) : endpointFromScripts(text);
+				if (fromFile) return fromFile;
+			} catch {}
+			return search(index + 1);
+		};
+		return search(0);
 	}
 	async function fetchBattlePassDocument(path) {
 		const resolved = path ?? await discoverBattlePassPath({ knownUrl: battlePassControlCenterPath(location.pathname) });
@@ -3665,22 +3697,27 @@
 	async function claimReadyViaApi(claims, endpoint) {
 		const seen = new Set();
 		const postedPaths = new Set();
-		let claimed = 0;
-		let hasPosted = false;
+		const queue = [];
 		for (const claim of uniqueReadyClaims(claims)) {
 			const path = claimPostPath(claim, endpoint);
 			const key = claimKey(claim);
 			if (!path || seen.has(key)) continue;
 			seen.add(key);
-			if (hasPosted) await delay$3(CLAIM_QUEUE_GAP_MS);
-			hasPosted = true;
-			const result = await claimBattlePassReward(path, resolveClaimBody(endpoint, claim));
-			postedPaths.add(path);
-			if (!result.ok) continue;
-			claimed += 1;
+			queue.push({
+				path,
+				claim
+			});
 		}
+		const postAt = async (index, claimed) => {
+			const item = queue[index];
+			if (!item) return claimed;
+			if (index > 0) await delay$3(CLAIM_QUEUE_GAP_MS);
+			const result = await claimBattlePassReward(item.path, resolveClaimBody(endpoint, item.claim));
+			postedPaths.add(item.path);
+			return postAt(index + 1, result.ok ? claimed + 1 : claimed);
+		};
 		return {
-			claimed,
+			claimed: await postAt(0, 0),
 			postedPaths
 		};
 	}
@@ -3690,9 +3727,8 @@
 	async function clickRemainingClaimButtons(document_, options = {}) {
 		const attempted = new WeakSet();
 		const skipPaths = options.skipPaths ?? new Set();
-		let claimed = 0;
-		let hasClicked = false;
-		while (claimed < 40) {
+		const clickNext = async (claimed, hasClicked) => {
+			if (claimed >= 40) return claimed;
 			const next = listBattlePassClaimButtons({
 				document: document_,
 				...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
@@ -3701,37 +3737,44 @@
 				const path = claimButtonIdentity(item.button, item.popup);
 				return !path || !skipPaths.has(path);
 			});
-			if (!next) break;
+			if (!next) return claimed;
 			attempted.add(next.button);
 			const { button, popup } = next;
 			const path = claimButtonIdentity(button, popup);
 			if (path) skipPaths.add(path);
 			if (hasClicked) await delay$3(CLAIM_QUEUE_GAP_MS);
-			hasClicked = true;
 			if (button.offsetParent === null) {
 				popup.click();
 				await delay$3(250);
 			}
 			button.click();
 			await waitWhile(() => button.isConnected && popup.contains(button), 4e3);
-			if (!button.isConnected || !popup.contains(button)) claimed += 1;
-		}
-		return claimed;
+			const didClaim = !button.isConnected || !popup.contains(button);
+			return clickNext(didClaim ? claimed + 1 : claimed, true);
+		};
+		return clickNext(0, false);
 	}
-	async function waitForBattlePassClaimButtons(document_, options = {}, timeoutMs = 8e3) {
+	function waitForBattlePassClaimButtons(document_, options = {}, timeoutMs = 8e3) {
 		const startedAt = Date.now();
-		while (Date.now() - startedAt < timeoutMs) {
-			const count = listBattlePassClaimButtons({
-				document: document_,
-				...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
-			}).length;
-			if (count > 0) return count;
-			await delay$3(250);
-		}
-		return listBattlePassClaimButtons({
+		const countButtons = () => listBattlePassClaimButtons({
 			document: document_,
 			...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
 		}).length;
+		return new Promise((resolve) => {
+			const poll = () => {
+				const count = countButtons();
+				if (count > 0) {
+					resolve(count);
+					return;
+				}
+				if (Date.now() - startedAt >= timeoutMs) {
+					resolve(countButtons());
+					return;
+				}
+				setTimeout(poll, 250);
+			};
+			poll();
+		});
 	}
 	function startPostBody(target) {
 		const body = { ...target.body };
@@ -3846,6 +3889,9 @@
 	}
 	function battlePassClaimableArp(battlePass) {
 		return battlePass?.readyToClaimArp ?? 0;
+	}
+	function battlePassLockedArpBoosts(battlePass) {
+		return battlePass?.lockedArpBoosts ?? 0;
 	}
 	function battlePassReadyNonArp(battlePass) {
 		const ready = battlePass?.readyToClaim ?? 0;
@@ -5599,11 +5645,14 @@
 			}
 		}
 	};
-	function isAllArpLockWorthBattlePassBoost(best, allArp, readyBoosts) {
-		if (!best || !allArp || allArp.allArpPct <= 0 || readyBoosts <= 0) return false;
-		const extraOnBoost = readyBoosts * 40 * (allArp.allArpPct - best.allArpPct);
-		if (extraOnBoost <= 0) return false;
-		return extraOnBoost > best.weeklyArp - allArp.weeklyArp;
+	function battlePassBoostAllArpExtra(readyBoosts, allArpPct) {
+		if (readyBoosts <= 0 || allArpPct <= 0) return 0;
+		return readyBoosts * 40 * allArpPct;
+	}
+	function isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, lockNetVsFlat, options = {}) {
+		if (options.hasPiggybackAllArp === true) return false;
+		if (allArpPct <= 0 || readyBoosts <= 0) return false;
+		return battlePassBoostAllArpExtra(readyBoosts, allArpPct) + lockNetVsFlat > 0;
 	}
 	function communityEventArpInSwapWindow(siteState, waitMs = 0) {
 		const event = siteState.communityEvent;
@@ -5899,11 +5948,14 @@
 		}
 		return best;
 	}
-	function isAllArpWorthTheLock(allArpArtifacts, owned, context, waitMs) {
+	function allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) {
 		const allArpBonuses = collectBonuses(allArpArtifacts);
 		const alternative = bestFlatBonusesForLock(owned, context, waitMs);
-		if (!alternative) return true;
-		return communityEventArpInSwapWindow(context.siteState, waitMs) * allArpBonuses.allArpPct + forcedDailyArpDelta(context.siteState, waitMs, allArpBonuses, alternative, utcDailyEndBufferMs(context.settings), resolveNow(context)) > 0;
+		if (!alternative) return 0;
+		return communityEventArpInSwapWindow(context.siteState, waitMs) * allArpBonuses.allArpPct + forcedDailyArpDelta(context.siteState, waitMs, allArpBonuses, alternative, utcDailyEndBufferMs(context.settings), resolveNow(context));
+	}
+	function isAllArpWorthTheLock(allArpArtifacts, owned, context, waitMs) {
+		return allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) > 0;
 	}
 	function bestFlatBonusesForLock(owned, context, waitMs) {
 		const size = Math.min(3, owned.length);
@@ -6421,6 +6473,22 @@
 			best: selectedBest
 		};
 	}
+	function dedicatedBattlePassAllArpWaitMs(owned, context, best, allArpArtifacts, nowMs) {
+		const directWait = allArpEquipWaitMs(owned, context.settings, context.snapshot.slotLocks, nowMs) ?? 0;
+		if (!best || best.allArpPct > 0 || isSameLoadout$1(best.artifacts, allArpArtifacts)) return directWait;
+		return comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, nowMs) + COOLDOWN_MS;
+	}
+	function isDedicatedBattlePassAllArpWorthIt(owned, context, best, allArpLoadout, hasPiggybackAllArp, nowMs) {
+		const readyBoosts = battlePassClaimableArp(context.siteState.battlePass);
+		const artifacts = allArpLoadout?.artifacts;
+		const allArpPct = allArpLoadout?.allArpPct ?? 0;
+		if (!artifacts || allArpPct <= 0 || readyBoosts <= 0) return false;
+		if (hasPiggybackAllArp) return false;
+		const waitMs = dedicatedBattlePassAllArpWaitMs(owned, context, best, artifacts, nowMs);
+		const flatArtifacts = best && best.allArpPct <= 0 ? best.artifacts : void 0;
+		const allArpWindow = scoreCombo(artifacts, context, waitMs).weeklyArp;
+		return isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, allArpWindow - (flatArtifacts ? scoreCombo(flatArtifacts, context, waitMs).weeklyArp : allArpWindow));
+	}
 	function withPreloadNextUtcDay(result, preloaded) {
 		const best = result.best;
 		if (!preloaded || !best || !isSameLoadout$1(best.artifacts, preloaded.artifacts)) return result;
@@ -6467,7 +6535,7 @@
 		const deferredAllArp = resolveDeferredAllArp(owned, context);
 		const deferredSteam = resolveDeferredSteam(owned, context, best);
 		const shouldDeferBattlePassClaims = shouldDeferBattlePassForContext(context);
-		const isDedicatedLockWorthIt = isAllArpLockWorthBattlePassBoost(best, allArpLoadout, battlePassClaimableArp(context.siteState.battlePass));
+		const isDedicatedLockWorthIt = isDedicatedBattlePassAllArpWorthIt(owned, context, best, allArpLoadout, deferredAllArp !== void 0, now);
 		const notes = collectNotes(owned, equipped, best, context, discountCombo);
 		const result = {
 			best,
@@ -7562,17 +7630,26 @@
 		const boosts = readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`;
 		return `${String(readyAll)} Battle Pass rewards (${boosts})`;
 	}
-	function holdArpBoostReason(readyArp) {
-		return `Does not claim ${readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`} — those wait for All-ARP%`;
+	function holdArpBoostReason(readyArp, lockedArp = 0) {
+		return `Does not claim ${readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`} — those wait for All-ARP%${lockedArp > 0 ? ` · ${String(lockedArp)} still locked on track` : ""}`;
+	}
+	function battlePassArpHoldCautionText(readyArp, lockedArp) {
+		const readyLabel = readyArp === 1 ? "1 ready" : `${String(readyArp)} ready`;
+		if (lockedArp > 0) return `Don't claim Battle Pass ARP Boost yet (${readyLabel} · ${String(lockedArp)} locked)`;
+		return `Don't claim Battle Pass ARP Boost yet (${readyLabel})`;
+	}
+	function battlePassArpHoldCautionReason(hasScheduledAllArp) {
+		return hasScheduledAllArp ? "Claim after All-ARP% is on" : "All-ARP% lock not worth it vs current set — claim when All-ARP% is already on";
 	}
 	function nonArpBattlePassClaimLabel(nonArp) {
 		return nonArp === 1 ? "1 cosmetic / fragment" : `${String(nonArp)} cosmetics / fragments`;
 	}
 	function pushHeldArpBattlePassTodos(todos, siteState, readyArp, hasScheduledAllArp, allArpReadyAtMs = 0) {
+		const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
 		const nonArp = battlePassReadyNonArp(siteState.battlePass);
 		if (nonArp > 0) {
-			const reasons = [{ text: holdArpBoostReason(readyArp) }];
-			if (!hasScheduledAllArp) reasons.push({ text: "More boosts may unlock — claim those when All-ARP% is already on" });
+			const reasons = [{ text: holdArpBoostReason(readyArp, lockedArp) }];
+			if (!hasScheduledAllArp) reasons.push({ text: lockedArp > 0 ? "Claim ARP Boosts when All-ARP% is already on (lock not worth dedicating)" : "More boosts may unlock — claim those when All-ARP% is already on" });
 			todos.push({
 				text: `Claim ${nonArpBattlePassClaimLabel(nonArp)} now (not ARP Boosts)`,
 				reasons,
@@ -7822,11 +7899,12 @@
 		const hasScheduledAllArp = options.hasScheduledAllArp === true || options.hasPlannedAllArp === true;
 		if (deferBattlePassClaims && battlePassClaimableArp(siteState.battlePass) > 0) {
 			const arpReady = battlePassClaimableArp(siteState.battlePass);
+			const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
 			todos.push({
 				kind: "caution",
 				tone: hasScheduledAllArp ? "warn" : "muted",
-				text: `Don't claim Battle Pass ARP Boost yet (${String(arpReady)} ready)`,
-				reasons: [{ text: hasScheduledAllArp ? "Claim after All-ARP% is on" : "More boosts may unlock — claim when All-ARP% is already on" }]
+				text: battlePassArpHoldCautionText(arpReady, lockedArp),
+				reasons: [{ text: battlePassArpHoldCautionReason(hasScheduledAllArp) }]
 			});
 		}
 		pushCommunityAllArpGuards(todos, siteState, isLocked, options.hasDeferredAllArp === true, options.allArpLoadout);

@@ -42,24 +42,43 @@ Base ARP per ready Battle Pass ARP Boost (pre All-ARP% multiplier).
 export const BATTLE_PASS_BOOST_ARP = 40;
 
 /**
-A dedicated 24h All-ARP% lock is only worth it when the extra multiplier on
-ready BP boosts beats the lock-window ARP lost vs the recommended set.
+Extra lifetime ARP from claiming `readyBoosts` under All-ARP% vs unboosted.
+*/
+export function battlePassBoostAllArpExtra(
+  readyBoosts: number,
+  allArpPct: number,
+): number {
+  if (readyBoosts <= 0 || allArpPct <= 0) {
+    return 0;
+  }
+  return readyBoosts * BATTLE_PASS_BOOST_ARP * allArpPct;
+}
+
+/**
+A dedicated 24h All-ARP% lock for ready BP boosts is only worth it when the
+boost multiplier extra plus the lock-window net (All-ARP% wear-window ARP
+minus best flat wear-window ARP) is strictly positive.
+
+`lockNetVsFlat` is typically negative when the recommended flat set earns
+more in-window than the All-ARP% set. Pass `hasPiggybackAllArp` when
+community/other already schedules All-ARP% — then dedicated BP lock loses.
+
+Equal totals → false (fewer switches tie-break).
 */
 export function isAllArpLockWorthBattlePassBoost(
-  best: ScoredCombo | undefined,
-  allArp: ScoredCombo | undefined,
+  allArpPct: number,
   readyBoosts: number,
+  lockNetVsFlat: number,
+  options: { hasPiggybackAllArp?: boolean } = {},
 ): boolean {
-  if (!best || !allArp || allArp.allArpPct <= 0 || readyBoosts <= 0) {
+  if (options.hasPiggybackAllArp === true) {
     return false;
   }
-  const extraOnBoost =
-    readyBoosts * BATTLE_PASS_BOOST_ARP * (allArp.allArpPct - best.allArpPct);
-  if (extraOnBoost <= 0) {
+  if (allArpPct <= 0 || readyBoosts <= 0) {
     return false;
   }
-  const lockCost = best.weeklyArp - allArp.weeklyArp;
-  return extraOnBoost > lockCost;
+  const extraOnBoosts = battlePassBoostAllArpExtra(readyBoosts, allArpPct);
+  return extraOnBoosts + lockNetVsFlat > 0;
 }
 
 /**
