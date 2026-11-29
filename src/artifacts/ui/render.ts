@@ -4,7 +4,7 @@ import {
   type AchievementSettings,
   type AutomationCooldowns,
 } from '../../achievements/settings';
-  import {
+import {
   renderAchievementAutoControls,
   renderAchievementHelperSwitch,
   renderAchievementsPanel,
@@ -282,8 +282,7 @@ export function renderCredits(options?: {
       : formatCreditDateTime(options.asceUpdatedAt);
 
   const sourceLinks = CREDIT_SOURCES.map((source) => {
-    const dateAccessed =
-      source.id === 'asce' ? asceStamp : source.dateAccessed;
+    const dateAccessed = source.id === 'asce' ? asceStamp : source.dateAccessed;
     return renderTextLink(source.label, source.url, dateAccessed);
   }).join(', ');
 
@@ -375,18 +374,21 @@ export function renderTwitchSettingsFieldsHtml(
   settings: ArtifactOptimizerSettings,
 ): string {
   return `
-      <div class="ao-heading">Preferred Twitch streamers</div>
-      <div class="ao-muted">One login per line. Live preferred channels always open first (top to bottom). Soft rules below run next; random is last.</div>
-      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join('\n'))}</textarea>
-      <div class="ao-heading">Never watch</div>
-      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
-      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Twitch account</div>
+      <div class="ao-muted">Needed for follows, stream titles, and title-match rules. Opens Twitch Device Code authorize once.</div>
+      ${renderTwitchAuthControlsHtml({ settings: true })}
       <div class="ao-heading">Open stream priority</div>
-      <div class="ao-muted">Reorder soft rules (↑↓). Preferred list stays first; Never watch always excludes; random always last.</div>
+      <div class="ao-muted">Reorder rules (↑↓). Never watch always excludes; random always last. Preferred uses the Preferred streams list below.</div>
       ${renderTwitchPickRuleList(settings.twitchPickRuleOrder)}
-      <div class="ao-heading">Prefer title pattern</div>
+      <div class="ao-heading">Preferred stream title pattern</div>
       <div class="ao-muted">Case-insensitive RegExp for title-match rules (needs Twitch connect for titles). Default <code>drops</code>. Blank skips those rules.</div>
       <input type="text" id="ao-twitch-title-pattern" class="ao-textarea" value="${escapeHtml(settings.twitchTitlePreferPattern)}" placeholder="drops"/>
+      <div class="ao-heading">Preferred streams</div>
+      <div class="ao-muted">One login per line. Used by the Preferred rule in Open stream priority (top to bottom when that rule runs).</div>
+      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Never watch streams</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join('\n'))}</textarea>
   `;
 }
 
@@ -840,9 +842,6 @@ export function renderResultBody(
           settings.manualFragments,
         )}" placeholder="auto"/>
       </div>
-      <div class="ao-heading">Twitch connect</div>
-      <div class="ao-muted">Optional. Restores stream titles on Quests / Twitch live / Control Center, prefers channels you follow, and caches Hive/Nexus team rosters. Opens Twitch Device Code authorize once. Same Open-stream options are also in the Twitch settings popup (⚙).</div>
-      ${renderTwitchAuthControlsHtml()}
       ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>

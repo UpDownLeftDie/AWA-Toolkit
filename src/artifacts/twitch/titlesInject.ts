@@ -1,4 +1,19 @@
+import {
+  loadAchievementSnapshot,
+  unearnedTwitchAchievementGroups,
+} from '../../achievements';
+import {
+  compileTwitchTitlePreferRegex,
+  getArtifactSettings,
+} from '../settings';
 import { findActivityCard } from '../siteState/shared';
+import {
+  compareTwitchPreferenceRanks,
+  twitchHeadingGroup,
+  twitchStreamPreferenceRank,
+  type TwitchPreferenceContext,
+  type TwitchStreamGroup,
+} from '../ui/twitchPick';
 import { ensureOptimizerStyles } from '../ui/styles';
 import { getValidAccessToken } from './auth';
 import {
@@ -21,6 +36,11 @@ While rows are still missing Helix title/game, re-enrich on this interval.
 Needed because a static list won't fire MutationObserver after a Helix miss.
 */
 const MISSING_HELIX_RETRY_MS = 3000;
+
+/**
+Suppress MutationObserver while we reorder rows (reordering is a DOM mutation).
+*/
+const domWriteGate: { quiet: boolean } = { quiet: false };
 
 function normalizedPath(): string {
   let path = location.pathname;
@@ -266,6 +286,146 @@ function collectQuestLoginsNeedingTitles(card: Element): string[] {
   return logins;
 }
 
+function rowHelixTitle(row: Element): string {
+  const marked = row.querySelector(`[${CSS.escape(TITLE_ATTR)}]`);
+  if (marked) {
+    return marked.textContent.replaceAll(/\s+/g, ' ').trim();
+  }
+  const details = row.querySelector('.quest-list__quest-details');
+  if (!details) {
+    return '';
+  }
+  for (const small of details.querySelectorAll(':scope > .small')) {
+    if (small.hasAttribute(GAME_ATTR)) {
+      continue;
+    }
+    return small.textContent.replaceAll(/\s+/g, ' ').trim();
+  }
+  return '';
+}
+
+function rowDisplayName(row: Element, login: string): string {
+  const details = row.querySelector('.quest-list__quest-details');
+  const nameText =
+    [...(details?.children ?? [])].find(
+      (child) => !child.classList.contains('small'),
+    )?.textContent ??
+    row.querySelector('img')?.getAttribute('alt') ??
+    login;
+  return nameText.replaceAll(/\s+/g, ' ').trim() || login;
+}
+
+function didSortRowsByPreference(
+  rows: Element[],
+  group: TwitchStreamGroup,
+  context: TwitchPreferenceContext,
+): boolean {
+  if (rows.length < 2) {
+    return false;
+  }
+  const ranked = rows.map((row, index) => {
+    const href =
+      row.querySelector('a[href*="twitch.tv"]')?.getAttribute('href') ?? '';
+    const login = loginFromHref(href) ?? `unknown-${String(index)}`;
+    const rank = twitchStreamPreferenceRank(
+      {
+        login,
+        displayName: rowDisplayName(row, login),
+        title: rowHelixTitle(row),
+        group,
+      },
+      context,
+    );
+    return { row, index, tier: rank.tier, order: rank.order };
+  });
+  ranked.sort(compareTwitchPreferenceRanks);
+  let isChanged = false;
+  for (const [index, item] of ranked.entries()) {
+    if (item.row !== rows[index]) {
+      isChanged = true;
+      break;
+    }
+  }
+  if (!isChanged) {
+    return false;
+  }
+  const anchor = rows[0]?.previousElementSibling;
+  let reference: Element | null | undefined = anchor;
+  for (const item of ranked) {
+    if (reference) {
+      reference.after(item.row);
+    } else {
+      item.row.parentElement?.append(item.row);
+    }
+    reference = item.row;
+  }
+  return true;
+}
+
+/**
+Reorder stream rows within each heading section by Open-stream preferences.
+Section order (special event → Arena → Hive → Partners, etc.) is preserved.
+*/
+function sortHeadingRowSections(
+  root: ParentNode,
+  context: TwitchPreferenceContext,
+): void {
+  const nodes = [
+    ...root.querySelectorAll('.card-table-heading, .card-table-row'),
+  ];
+  let sectionRows: Element[] = [];
+  let sectionGroup: TwitchStreamGroup = 'partner';
+
+  const flush = (): void => {
+    if (sectionRows.length === 0) {
+      return;
+    }
+    didSortRowsByPreference(sectionRows, sectionGroup, context);
+    sectionRows = [];
+  };
+
+  for (const node of nodes) {
+    if (node.classList.contains('card-table-heading')) {
+      flush();
+      // Unknown headings (special events) are their own section; don't inherit
+      // the previous section's 2× group for ranking.
+      sectionGroup = twitchHeadingGroup(node.textContent) ?? 'partner';
+      continue;
+    }
+    sectionRows.push(node);
+  }
+  flush();
+}
+
+function sortQuestCardByPreference(
+  card: Element,
+  context: TwitchPreferenceContext,
+): void {
+  const body = card.querySelector('.user-profile__card-body') ?? card;
+  sortHeadingRowSections(body, context);
+}
+
+async function preferenceContextForSort(
+  followed: ReadonlySet<string>,
+): Promise<TwitchPreferenceContext> {
+  const [settings, achievementSnapshot] = await Promise.all([
+    getArtifactSettings(),
+    loadAchievementSnapshot(),
+  ]);
+  const titlePreferRegex = compileTwitchTitlePreferRegex(
+    settings.twitchTitlePreferPattern,
+  );
+  return {
+    preferredLogins: settings.preferredTwitchStreamers,
+    blockedLogins: settings.blockedTwitchStreamers,
+    followedLogins: followed,
+    ruleOrder: settings.twitchPickRuleOrder,
+    unearnedAchievementGroups:
+      unearnedTwitchAchievementGroups(achievementSnapshot),
+    ...(titlePreferRegex && { titlePreferRegex }),
+  };
+}
+
 async function enrichQuestCard(
   card: Element,
   followed: ReadonlySet<string>,
@@ -299,6 +459,13 @@ async function enrichQuestCard(
       applyFollowingBadge(nameHost, followed.has(login));
     }
   }
+
+  domWriteGate.quiet = true;
+  try {
+    sortQuestCardByPreference(card, await preferenceContextForSort(followed));
+  } finally {
+    domWriteGate.quiet = false;
+  }
 }
 
 function collectLiveLoginsNeedingTitles(root: Element): string[] {
@@ -319,6 +486,23 @@ function collectLiveLoginsNeedingTitles(root: Element): string[] {
     logins.push(login);
   }
   return logins;
+}
+
+function sortLivePageByPreference(
+  root: Element,
+  context: TwitchPreferenceContext,
+): void {
+  // Live page often reuses the same heading/row table as Quests.
+  if (root.querySelector('.card-table-heading')) {
+    sortHeadingRowSections(root, context);
+    return;
+  }
+
+  // Flat media list — sort as one Partners-like bucket (preferred/followed/title).
+  const media = [...root.querySelectorAll('.media')].filter((element) =>
+    element.querySelector('a[href*="twitch.tv"]'),
+  );
+  didSortRowsByPreference(media, 'partner', context);
 }
 
 async function enrichLivePage(
@@ -352,6 +536,13 @@ async function enrichLivePage(
     if (nameHost) {
       applyFollowingBadge(nameHost, followed.has(login));
     }
+  }
+
+  domWriteGate.quiet = true;
+  try {
+    sortLivePageByPreference(root, await preferenceContextForSort(followed));
+  } finally {
+    domWriteGate.quiet = false;
   }
 }
 
@@ -478,6 +669,9 @@ export function initTwitchQuestTitleInject(): void {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = (): void => {
+    if (domWriteGate.quiet) {
+      return;
+    }
     if (timer !== undefined) {
       clearTimeout(timer);
     }

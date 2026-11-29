@@ -81,13 +81,17 @@ export interface TwitchAuthBindOptions {
 
 function authControls(root: TwitchAuthPaintRoot): {
   status: HTMLElement | undefined;
+  identity: HTMLElement | undefined;
   connect: HTMLButtonElement | undefined;
   disconnect: HTMLButtonElement | undefined;
   refresh: HTMLButtonElement | undefined;
 } {
+  const status =
+    root.querySelector<HTMLElement>('#ao-twitch-auth-status') ?? undefined;
   return {
-    status:
-      root.querySelector<HTMLElement>('#ao-twitch-auth-status') ?? undefined,
+    status,
+    identity:
+      status?.closest<HTMLElement>('.ao-twitch-auth-identity') ?? undefined,
     connect:
       root.querySelector<HTMLButtonElement>('#ao-twitch-connect') ?? undefined,
     disconnect:
@@ -98,47 +102,134 @@ function authControls(root: TwitchAuthPaintRoot): {
   };
 }
 
-export async function paintTwitchAuthStatus(
+function authRowElement(root: TwitchAuthPaintRoot): Element | undefined {
+  return root.querySelector('#ao-twitch-auth-row') ?? undefined;
+}
+
+function isCompactAuthRow(root: TwitchAuthPaintRoot): boolean {
+  return (
+    authRowElement(root)?.classList.contains('ao-twitch-auth-compact') === true
+  );
+}
+
+function isSettingsAuthRow(root: TwitchAuthPaintRoot): boolean {
+  return (
+    authRowElement(root)?.classList.contains('ao-twitch-auth-settings') === true
+  );
+}
+
+function connectedStatusLabel(
+  login: string,
+  isCompact: boolean,
+  isSettings: boolean,
+): string {
+  if (isCompact) {
+    return `Twitch: ${login}`;
+  }
+  if (isSettings) {
+    return `Connected as: ${login}`;
+  }
+  return `Twitch account: ${login}`;
+}
+
+function paintConnectedAuth(
   root: TwitchAuthPaintRoot,
-): Promise<void> {
-  const { status, connect, disconnect, refresh } = authControls(root);
+  login: string,
+  controls: ReturnType<typeof authControls>,
+): void {
+  const { status, identity, connect, disconnect, refresh } = controls;
   if (!status || !connect || !disconnect) {
     return;
   }
-  const auth = await getTwitchAuthStatus();
-  const isCompact =
-    root
-      .querySelector('#ao-twitch-auth-row')
-      ?.classList.contains('ao-twitch-auth-compact') === true;
-  if (auth.connected) {
-    status.hidden = false;
-    // Helix login from Device Code — Twitch account for follows/titles, not AWA.
-    status.textContent = isCompact
-      ? `Twitch: ${auth.login}`
-      : `Twitch account: ${auth.login}`;
-    status.title =
-      'Twitch login used for follows, titles, and Open stream — not your AWA username';
-    status.classList.remove('ao-muted');
-    connect.hidden = true;
-    disconnect.hidden = false;
-    if (refresh) {
-      refresh.hidden = false;
-      syncRefreshButtonCooldown(root);
-    }
+  status.hidden = false;
+  if (identity) {
+    identity.hidden = false;
+  }
+  // Helix login from Device Code — Twitch account for follows/titles, not AWA.
+  status.textContent = connectedStatusLabel(
+    login,
+    isCompactAuthRow(root),
+    isSettingsAuthRow(root),
+  );
+  status.title =
+    'Twitch login used for follows, titles, and Open stream — not your AWA username';
+  status.classList.remove('ao-muted', 'ao-twitch-auth-disconnected');
+  status.classList.add('ao-twitch-auth-connected');
+  connect.hidden = true;
+  disconnect.hidden = false;
+  if (!refresh) {
     return;
   }
-  status.textContent = isCompact ? '' : 'Not connected';
+  refresh.hidden = false;
+  syncRefreshButtonCooldown(root);
+}
+
+function paintDisconnectedAuth(
+  root: TwitchAuthPaintRoot,
+  controls: ReturnType<typeof authControls>,
+): void {
+  const { status, identity, connect, disconnect, refresh } = controls;
+  if (!status || !connect || !disconnect) {
+    return;
+  }
+  const isCompact = isCompactAuthRow(root);
+  if (isCompact) {
+    status.textContent = '';
+    status.hidden = true;
+    // Hide the empty identity pill — status + refresh are both hidden.
+    if (identity) {
+      identity.hidden = true;
+    }
+  } else {
+    status.textContent = 'Not connected';
+    status.hidden = false;
+    if (identity) {
+      identity.hidden = false;
+    }
+  }
   status.removeAttribute('title');
-  status.classList.add('ao-muted');
-  status.hidden = isCompact;
+  status.classList.add('ao-muted', 'ao-twitch-auth-disconnected');
+  status.classList.remove('ao-twitch-auth-connected');
   connect.hidden = false;
   disconnect.hidden = true;
   if (!refresh) {
     return;
   }
-
   refresh.hidden = true;
   refresh.disabled = true;
+}
+
+export async function paintTwitchAuthStatus(
+  root: TwitchAuthPaintRoot,
+): Promise<void> {
+  const controls = authControls(root);
+  if (!controls.status || !controls.connect || !controls.disconnect) {
+    return;
+  }
+  const auth = await getTwitchAuthStatus();
+  if (auth.connected) {
+    paintConnectedAuth(root, auth.login, controls);
+    return;
+  }
+  paintDisconnectedAuth(root, controls);
+}
+
+/**
+Repaint every mounted Twitch auth row (page bar, Advanced, settings popup).
+*/
+export async function paintAllTwitchAuthStatuses(): Promise<void> {
+  const rows = [...document.querySelectorAll('.ao-twitch-auth-mount')];
+  const roots = new Set<ParentNode>();
+  for (const row of rows) {
+    const host =
+      row.closest(
+        '#ao-twitch-page-auth, #ao-twitch-settings, details.ao-advanced',
+      ) ??
+      row.parentElement ??
+      row;
+    roots.add(host);
+  }
+  await Promise.all([...roots].map((mount) => paintTwitchAuthStatus(mount)));
 }
 
 export async function handleTwitchConnect(
@@ -156,8 +247,8 @@ export async function handleTwitchConnect(
     showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
     const session = await pollTwitchDeviceToken(device);
     void refreshAwaTwitchTeamRosters();
-    showAoToast(`Connected as ${session.login}`);
-    await paintTwitchAuthStatus(root);
+    showAoToast(`Connected as: ${session.login}`);
+    await paintAllTwitchAuthStatuses();
     options.onConnected?.();
   } catch (error) {
     console.warn('[AWA Toolkit] Twitch connect failed', error);
@@ -167,22 +258,18 @@ export async function handleTwitchConnect(
         : 'Twitch connect failed. Try again.',
       'Twitch connect',
     );
-    await paintTwitchAuthStatus(root);
+    await paintAllTwitchAuthStatuses();
   } finally {
     if (connect) {
       connect.disabled = false;
-      const isCompact =
-        root
-          .querySelector('#ao-twitch-auth-row')
-          ?.classList.contains('ao-twitch-auth-compact') === true;
-      connect.textContent = isCompact ? 'Connect' : 'Connect Twitch';
+      connect.textContent = isCompactAuthRow(root)
+        ? 'Connect'
+        : 'Connect Twitch';
     }
   }
 }
 
-export async function handleTwitchDisconnect(
-  root: TwitchAuthPaintRoot,
-): Promise<void> {
+export async function handleTwitchDisconnect(): Promise<void> {
   const didConfirm = await didConfirmAoDialog(
     'Disconnect Twitch? Stream titles and follow priority will stop until you connect again.',
     { title: 'Disconnect Twitch?', confirmLabel: 'Disconnect' },
@@ -193,7 +280,7 @@ export async function handleTwitchDisconnect(
   await clearTwitchAuthSession();
   await clearTwitchFollowsCache();
   showAoToast('Twitch disconnected');
-  await paintTwitchAuthStatus(root);
+  await paintAllTwitchAuthStatuses();
 }
 
 function minutesLabel(ms: number): string {
@@ -276,7 +363,7 @@ export function bindTwitchAuthControls(
     void handleTwitchConnect(root, options);
   });
   root.querySelector('#ao-twitch-disconnect')?.addEventListener('click', () => {
-    void handleTwitchDisconnect(root);
+    void handleTwitchDisconnect();
   });
   root.querySelector('#ao-twitch-refresh')?.addEventListener('click', () => {
     void handleTwitchCacheRefresh(root, options);
@@ -298,11 +385,11 @@ function settingsButtonHtml(): string {
 }
 
 export function renderTwitchAuthControlsHtml(
-  options: { compact?: boolean } = {},
+  options: { compact?: boolean; settings?: boolean } = {},
 ): string {
   if (options.compact === true) {
     return `
-      <span id="ao-twitch-auth-row" class="ao-twitch-auth-compact">
+      <span id="ao-twitch-auth-row" class="ao-twitch-auth-mount ao-twitch-auth-compact">
         <span class="ao-twitch-auth-identity">
           <span id="ao-twitch-auth-status" class="ao-muted">Twitch:…</span>
           ${refreshButtonHtml()}
@@ -313,8 +400,20 @@ export function renderTwitchAuthControlsHtml(
       </span>
     `;
   }
+  if (options.settings === true) {
+    // No gear (already in settings) — status + Connect/Disconnect only.
+    return `
+      <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row ao-twitch-auth-settings" id="ao-twitch-auth-row">
+        <span class="ao-twitch-auth-identity ao-twitch-auth-identity-wide">
+          <span id="ao-twitch-auth-status" class="ao-muted">Checking Twitch…</span>
+        </span>
+        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
+        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+      </div>
+    `;
+  }
   return `
-    <div class="ao-row ao-twitch-auth-row" id="ao-twitch-auth-row">
+    <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row" id="ao-twitch-auth-row">
       <span class="ao-twitch-auth-identity">
         <span id="ao-twitch-auth-status" class="ao-muted">Checking…</span>
         ${refreshButtonHtml()}

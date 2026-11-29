@@ -399,6 +399,9 @@ function buildOptimizerCss(): string {
         background: rgba(0, 0, 0, 0.28);
         color: #c8c8c8;
       }
+      #ao-twitch-page-auth .ao-twitch-auth-identity[hidden] {
+        display: none !important;
+      }
       #ao-twitch-page-auth #ao-twitch-auth-status {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -792,8 +795,26 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
       background: rgba(0, 0, 0, 0.28);
       color: #c8c8c8 !important;
     }
+    .ao-twitch-auth-identity[hidden] {
+      display: none !important;
+    }
+    .ao-twitch-auth-identity-wide {
+      flex: 1 1 auto;
+      padding: 6px 12px;
+      font-size: 13px !important;
+      font-weight: 600;
+    }
     .ao-twitch-auth-identity #ao-twitch-auth-status {
       color: inherit !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status.ao-twitch-auth-connected {
+      color: #9ad8c4 !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status.ao-twitch-auth-disconnected {
+      color: #f0c674 !important;
+    }
+    .ao-twitch-auth-settings {
+      margin: 4px 0 10px;
     }
     button.ao-twitch-auth-icon {
       width: 24px;

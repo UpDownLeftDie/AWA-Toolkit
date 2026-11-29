@@ -46,6 +46,10 @@ export {
   type AchievementSettings,
 } from "./settings";
 export {
+  unearnedTwitchAchievementGroups,
+  type TwitchAchievementStreamGroup,
+} from "./twitchWatchGroups";
+export {
   bindAchievementAutomationSwitches,
   bindAchievementHelperSwitch,
   bindAchievementOpenButtons,

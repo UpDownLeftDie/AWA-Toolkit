@@ -26,9 +26,10 @@ Default Open-stream title prefer pattern (case-insensitive RegExp source).
 export const DEFAULT_TWITCH_TITLE_PREFER_PATTERN = 'drops';
 
 /**
-Reorderable Open-stream soft rules (after preferred list, before random).
+Reorderable Open-stream soft rules (before random). Never-watch always excludes.
 */
 export const TWITCH_PICK_RULES = [
+  'preferred',
   'followed',
   'doubleArpTitle',
   'doubleArp',
@@ -38,13 +39,15 @@ export const TWITCH_PICK_RULES = [
 export type TwitchPickRule = (typeof TWITCH_PICK_RULES)[number];
 
 /**
-Default soft-rule order: followed → 2×+title → 2× → title.
+Default soft-rule order: preferred → followed → 2×+title → 2× → title.
+Both 2× rules prefer Hive/Nexus with unearned watch achievements when available.
 */
 export const DEFAULT_TWITCH_PICK_RULE_ORDER: readonly TwitchPickRule[] = [
   ...TWITCH_PICK_RULES,
 ];
 
 export const TWITCH_PICK_RULE_LABELS: Record<TwitchPickRule, string> = {
+  preferred: 'Preferred list (top to bottom)',
   followed: 'Followed (needs Connect)',
   doubleArpTitle: '2× ARP + title match',
   doubleArp: '2× ARP (Featured / Hive / Nexus)',
@@ -108,7 +111,7 @@ export interface ArtifactOptimizerSettings {
   */
   marketplaceDiscountPriorityPending: boolean;
   /**
-  Twitch logins to open first when picking a Watch Twitch stream (list order).
+  Twitch logins for the Preferred soft rule (list order when that rule runs).
   */
   preferredTwitchStreamers: string[];
   /**
@@ -121,7 +124,7 @@ export interface ArtifactOptimizerSettings {
   */
   twitchTitlePreferPattern: string;
   /**
-  Soft Open-stream rule order after preferred / never-watch. Random is always last.
+  Soft Open-stream rule order. Never-watch always excludes; random is always last.
   */
   twitchPickRuleOrder: TwitchPickRule[];
   /**
@@ -330,7 +333,10 @@ function applyParsedSettings(
   if (Array.isArray(parsed.slotCooldowns)) {
     settings.slotCooldowns = parsed.slotCooldowns;
   }
-  applyVaultDiscountDismissedCycle(settings, parsed.vaultDiscountDismissedCycle);
+  applyVaultDiscountDismissedCycle(
+    settings,
+    parsed.vaultDiscountDismissedCycle,
+  );
   if (typeof parsed.marketplaceDiscountPriorityPending === 'boolean') {
     settings.marketplaceDiscountPriorityPending =
       parsed.marketplaceDiscountPriorityPending;
@@ -437,11 +443,11 @@ function isTwitchPickRule(value: unknown): value is TwitchPickRule {
 }
 
 /**
-Keep each soft rule once, in the given order, then append any missing defaults.
+Keep each soft rule once, in the given order, then fill missing defaults.
+`preferred` is prepended when missing so older saves keep preferred-first
+behavior.
 */
-export function normalizeTwitchPickRuleOrder(
-  value: unknown,
-): TwitchPickRule[] {
+export function normalizeTwitchPickRuleOrder(value: unknown): TwitchPickRule[] {
   const ordered: TwitchPickRule[] = [];
   const seen = new Set<TwitchPickRule>();
   if (Array.isArray(value)) {
@@ -457,13 +463,20 @@ export function normalizeTwitchPickRuleOrder(
     if (seen.has(rule)) {
       continue;
     }
+    seen.add(rule);
+    if (rule === 'preferred') {
+      ordered.unshift(rule);
+      continue;
+    }
     ordered.push(rule);
   }
   return ordered;
 }
 
 export function clampUtcDailyEndBufferHours(hours: number): number {
-  return Number.isFinite(hours) ? Math.min(MAX_UTC_DAILY_END_BUFFER_HOURS, Math.max(0, hours)) : DEFAULT_UTC_DAILY_END_BUFFER_HOURS;
+  return Number.isFinite(hours)
+    ? Math.min(MAX_UTC_DAILY_END_BUFFER_HOURS, Math.max(0, hours))
+    : DEFAULT_UTC_DAILY_END_BUFFER_HOURS;
 }
 
 export function utcDailyEndBufferMs(
@@ -556,9 +569,7 @@ export function isShowroomSlotLocked(
     equippedSlotLocked?: boolean;
   } = {},
 ): boolean {
-  return (
-    options.equippedSlotLocked ?? options.slotLocks?.[position] === true
-  );
+  return options.equippedSlotLocked ?? options.slotLocks?.[position] === true;
 }
 
 /**
@@ -574,7 +585,9 @@ export function showroomCooldownRemainingMs(
     now?: number;
   } = {},
 ): number {
-  return isShowroomSlotLocked(position, options) ? cooldownRemainingMs(settings, position, options.now) : 0;
+  return isShowroomSlotLocked(position, options)
+    ? cooldownRemainingMs(settings, position, options.now)
+    : 0;
 }
 
 export function cooldownRemainingMs(
@@ -587,7 +600,9 @@ export function cooldownRemainingMs(
     return 0;
   }
   const changedAt = Date.parse(entry.changedAt);
-  return Number.isNaN(changedAt) ? 0 : Math.max(0, COOLDOWN_MS - (now - changedAt));
+  return Number.isNaN(changedAt)
+    ? 0
+    : Math.max(0, COOLDOWN_MS - (now - changedAt));
 }
 
 /**

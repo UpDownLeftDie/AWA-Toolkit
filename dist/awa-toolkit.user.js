@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.7.2
+// @version      2.7.3
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -46,7 +46,7 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var settingsPopup_Bjr55YAt_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_CA_l35me_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -67,7 +67,7 @@
     <div class="ao-dialog-scrim" data-ao-twitch-settings="cancel"></div>
     <div class="ao-dialog">
       <div class="ao-dialog-title">Twitch settings</div>
-      <div class="ao-muted">Open stream picker options. Connect / Disconnect stays on the page bar.</div>
+      <div class="ao-muted">Open stream picker options and Twitch login for follows / titles.</div>
       ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-dialog-actions">
         <button type="button" class="ao-secondary" data-ao-twitch-settings="cancel">Cancel</button>
@@ -101,12 +101,13 @@
 			})();
 		});
 		document.body.append(root);
+		bindTwitchAuthControls(root);
 		bindTwitchPickRuleControls(root);
-		root.querySelector("#ao-preferred-twitch")?.focus();
+		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_Bjr55YAt = __esmMin((() => {
-		init_panels_f0HxTaMd();
+	var init_settingsPopup_CA_l35me = __esmMin((() => {
+		init_panels_CMkzShsS();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -1837,6 +1838,11 @@
 		}
 		for (const rule of DEFAULT_TWITCH_PICK_RULE_ORDER) {
 			if (seen.has(rule)) continue;
+			seen.add(rule);
+			if (rule === "preferred") {
+				ordered.unshift(rule);
+				continue;
+			}
 			ordered.push(rule);
 		}
 		return ordered;
@@ -7764,6 +7770,9 @@
         background: rgba(0, 0, 0, 0.28);
         color: #c8c8c8;
       }
+      #ao-twitch-page-auth .ao-twitch-auth-identity[hidden] {
+        display: none !important;
+      }
       #ao-twitch-page-auth #ao-twitch-auth-status {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -8138,8 +8147,26 @@
       background: rgba(0, 0, 0, 0.28);
       color: #c8c8c8 !important;
     }
+    .ao-twitch-auth-identity[hidden] {
+      display: none !important;
+    }
+    .ao-twitch-auth-identity-wide {
+      flex: 1 1 auto;
+      padding: 6px 12px;
+      font-size: 13px !important;
+      font-weight: 600;
+    }
     .ao-twitch-auth-identity #ao-twitch-auth-status {
       color: inherit !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status.ao-twitch-auth-connected {
+      color: #9ad8c4 !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status.ao-twitch-auth-disconnected {
+      color: #f0c674 !important;
+    }
+    .ao-twitch-auth-settings {
+      margin: 4px 0 10px;
     }
     button.ao-twitch-auth-icon {
       width: 24px;
@@ -12900,40 +12927,83 @@
 		}, Math.min(remaining, 1e3));
 	}
 	function authControls(root) {
+		const status = root.querySelector("#ao-twitch-auth-status") ?? void 0;
 		return {
-			status: root.querySelector("#ao-twitch-auth-status") ?? void 0,
+			status,
+			identity: status?.closest(".ao-twitch-auth-identity") ?? void 0,
 			connect: root.querySelector("#ao-twitch-connect") ?? void 0,
 			disconnect: root.querySelector("#ao-twitch-disconnect") ?? void 0,
 			refresh: root.querySelector("#ao-twitch-refresh") ?? void 0
 		};
 	}
-	async function paintTwitchAuthStatus(root) {
-		const { status, connect, disconnect, refresh } = authControls(root);
+	function authRowElement(root) {
+		return root.querySelector("#ao-twitch-auth-row") ?? void 0;
+	}
+	function isCompactAuthRow(root) {
+		return authRowElement(root)?.classList.contains("ao-twitch-auth-compact") === true;
+	}
+	function isSettingsAuthRow(root) {
+		return authRowElement(root)?.classList.contains("ao-twitch-auth-settings") === true;
+	}
+	function connectedStatusLabel(login, isCompact, isSettings) {
+		if (isCompact) return `Twitch: ${login}`;
+		if (isSettings) return `Connected as: ${login}`;
+		return `Twitch account: ${login}`;
+	}
+	function paintConnectedAuth(root, login, controls) {
+		const { status, identity, connect, disconnect, refresh } = controls;
 		if (!status || !connect || !disconnect) return;
-		const auth = await getTwitchAuthStatus();
-		const isCompact = root.querySelector("#ao-twitch-auth-row")?.classList.contains("ao-twitch-auth-compact") === true;
-		if (auth.connected) {
+		status.hidden = false;
+		if (identity) identity.hidden = false;
+		status.textContent = connectedStatusLabel(login, isCompactAuthRow(root), isSettingsAuthRow(root));
+		status.title = "Twitch login used for follows, titles, and Open stream — not your AWA username";
+		status.classList.remove("ao-muted", "ao-twitch-auth-disconnected");
+		status.classList.add("ao-twitch-auth-connected");
+		connect.hidden = true;
+		disconnect.hidden = false;
+		if (!refresh) return;
+		refresh.hidden = false;
+		syncRefreshButtonCooldown(root);
+	}
+	function paintDisconnectedAuth(root, controls) {
+		const { status, identity, connect, disconnect, refresh } = controls;
+		if (!status || !connect || !disconnect) return;
+		if (isCompactAuthRow(root)) {
+			status.textContent = "";
+			status.hidden = true;
+			if (identity) identity.hidden = true;
+		} else {
+			status.textContent = "Not connected";
 			status.hidden = false;
-			status.textContent = isCompact ? `Twitch: ${auth.login}` : `Twitch account: ${auth.login}`;
-			status.title = "Twitch login used for follows, titles, and Open stream — not your AWA username";
-			status.classList.remove("ao-muted");
-			connect.hidden = true;
-			disconnect.hidden = false;
-			if (refresh) {
-				refresh.hidden = false;
-				syncRefreshButtonCooldown(root);
-			}
-			return;
+			if (identity) identity.hidden = false;
 		}
-		status.textContent = isCompact ? "" : "Not connected";
 		status.removeAttribute("title");
-		status.classList.add("ao-muted");
-		status.hidden = isCompact;
+		status.classList.add("ao-muted", "ao-twitch-auth-disconnected");
+		status.classList.remove("ao-twitch-auth-connected");
 		connect.hidden = false;
 		disconnect.hidden = true;
 		if (!refresh) return;
 		refresh.hidden = true;
 		refresh.disabled = true;
+	}
+	async function paintTwitchAuthStatus(root) {
+		const controls = authControls(root);
+		if (!controls.status || !controls.connect || !controls.disconnect) return;
+		const auth = await getTwitchAuthStatus();
+		if (auth.connected) {
+			paintConnectedAuth(root, auth.login, controls);
+			return;
+		}
+		paintDisconnectedAuth(root, controls);
+	}
+	async function paintAllTwitchAuthStatuses() {
+		const rows = [...document.querySelectorAll(".ao-twitch-auth-mount")];
+		const roots = new Set();
+		for (const row of rows) {
+			const host = row.closest("#ao-twitch-page-auth, #ao-twitch-settings, details.ao-advanced") ?? row.parentElement ?? row;
+			roots.add(host);
+		}
+		await Promise.all([...roots].map((mount) => paintTwitchAuthStatus(mount)));
 	}
 	async function handleTwitchConnect(root, options = {}) {
 		const connect = root.querySelector("#ao-twitch-connect");
@@ -12947,21 +13017,21 @@
 			showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
 			const session = await pollTwitchDeviceToken(device);
 			refreshAwaTwitchTeamRosters();
-			showAoToast(`Connected as ${session.login}`);
-			await paintTwitchAuthStatus(root);
+			showAoToast(`Connected as: ${session.login}`);
+			await paintAllTwitchAuthStatuses();
 			options.onConnected?.();
 		} catch (error) {
 			console.warn("[AWA Toolkit] Twitch connect failed", error);
 			await showAoAlert(error instanceof Error ? error.message : "Twitch connect failed. Try again.", "Twitch connect");
-			await paintTwitchAuthStatus(root);
+			await paintAllTwitchAuthStatuses();
 		} finally {
 			if (connect) {
 				connect.disabled = false;
-				connect.textContent = root.querySelector("#ao-twitch-auth-row")?.classList.contains("ao-twitch-auth-compact") === true ? "Connect" : "Connect Twitch";
+				connect.textContent = isCompactAuthRow(root) ? "Connect" : "Connect Twitch";
 			}
 		}
 	}
-	async function handleTwitchDisconnect(root) {
+	async function handleTwitchDisconnect() {
 		if (!await didConfirmAoDialog("Disconnect Twitch? Stream titles and follow priority will stop until you connect again.", {
 			title: "Disconnect Twitch?",
 			confirmLabel: "Disconnect"
@@ -12969,7 +13039,7 @@
 		await clearTwitchAuthSession();
 		await clearTwitchFollowsCache();
 		showAoToast("Twitch disconnected");
-		await paintTwitchAuthStatus(root);
+		await paintAllTwitchAuthStatuses();
 	}
 	function minutesLabel(ms) {
 		const minutes = Math.round(ms / 6e4);
@@ -13015,13 +13085,13 @@
 			handleTwitchConnect(root, options);
 		});
 		root.querySelector("#ao-twitch-disconnect")?.addEventListener("click", () => {
-			handleTwitchDisconnect(root);
+			handleTwitchDisconnect();
 		});
 		root.querySelector("#ao-twitch-refresh")?.addEventListener("click", () => {
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_Bjr55YAt(), settingsPopup_Bjr55YAt_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_CA_l35me(), settingsPopup_CA_l35me_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -13034,7 +13104,7 @@
 	}
 	function renderTwitchAuthControlsHtml(options = {}) {
 		if (options.compact === true) return `
-      <span id="ao-twitch-auth-row" class="ao-twitch-auth-compact">
+      <span id="ao-twitch-auth-row" class="ao-twitch-auth-mount ao-twitch-auth-compact">
         <span class="ao-twitch-auth-identity">
           <span id="ao-twitch-auth-status" class="ao-muted">Twitch:…</span>
           ${refreshButtonHtml()}
@@ -13044,8 +13114,17 @@
         <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
       </span>
     `;
+		if (options.settings === true) return `
+      <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row ao-twitch-auth-settings" id="ao-twitch-auth-row">
+        <span class="ao-twitch-auth-identity ao-twitch-auth-identity-wide">
+          <span id="ao-twitch-auth-status" class="ao-muted">Checking Twitch…</span>
+        </span>
+        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
+        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+      </div>
+    `;
 		return `
-    <div class="ao-row ao-twitch-auth-row" id="ao-twitch-auth-row">
+    <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row" id="ao-twitch-auth-row">
       <span class="ao-twitch-auth-identity">
         <span id="ao-twitch-auth-status" class="ao-muted">Checking…</span>
         ${refreshButtonHtml()}
@@ -13055,6 +13134,296 @@
       <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
     </div>
   `;
+	}
+	function hasCategoryKnownUnearned(snapshot, category) {
+		return ACHIEVEMENTS.some((achievement) => achievement.category === category && snapshot.items[achievement.id]?.isEarned === false);
+	}
+	function unearnedTwitchAchievementGroups(snapshot) {
+		const groups = new Set();
+		if (!snapshot) return groups;
+		for (const [category, group] of Object.entries(CATEGORY_TO_GROUP)) if (hasCategoryKnownUnearned(snapshot, category)) groups.add(group);
+		return groups;
+	}
+	function twitchLoginFromHref(href) {
+		try {
+			const url = new URL(href, location.origin);
+			if (!TWITCH_HOST$1.test(url.hostname)) return;
+			const login = url.pathname.replace(/^\//, "").split("/", 1)[0];
+			return login ? login.toLowerCase() : void 0;
+		} catch {
+			return;
+		}
+	}
+	function headingGroup(text) {
+		const label = text.replaceAll(/\s+/g, " ").trim();
+		if (/^featured\b/i.test(label) || /^arena streamers\b/i.test(label)) return "featured";
+		if (/^hive\b/i.test(label)) return "hive";
+		if (/^nexus\b/i.test(label)) return "nexus";
+		return /^partners?\b/i.test(label) ? "partner" : void 0;
+	}
+	function twitchWatchUrl(href, login) {
+		try {
+			const url = new URL(href, location.origin);
+			if (TWITCH_HOST$1.test(url.hostname)) return url.href;
+		} catch {}
+		return `https://www.twitch.tv/${login}`;
+	}
+	function streamFromRow(row, group) {
+		const link = row.querySelector("a[href*=\"twitch.tv\"]");
+		const href = link?.getAttribute("href") ?? "";
+		const login = twitchLoginFromHref(href);
+		if (!login) return;
+		const details = row.querySelector(".quest-list__quest-details");
+		const nameText = [...details?.children ?? []].find((child) => !child.classList.contains("small"))?.textContent ?? row.querySelector("img")?.getAttribute("alt") ?? link?.textContent;
+		const title = details?.querySelector(".small")?.textContent.replaceAll(/\s+/g, " ").trim() ?? "";
+		const displayName = nameText?.replaceAll(/\s+/g, " ").trim() ?? login;
+		const resolvedGroup = group === "partner" && (row.classList.contains("speed-boost") || row.querySelector(".featured") !== null) ? "featured" : group;
+		return {
+			login,
+			displayName,
+			title,
+			url: twitchWatchUrl(href, login),
+			group: resolvedGroup
+		};
+	}
+	function scrapeLiveTwitchStreams(document_) {
+		const card = findActivityCard(document_, /^Watch Twitch$/i);
+		if (!card) return [];
+		const body = card.querySelector(".user-profile__card-body") ?? card;
+		const streams = [];
+		const seen = new Set();
+		let group = "partner";
+		for (const node of body.querySelectorAll(".card-table-heading, .card-table-row")) {
+			if (node.classList.contains("card-table-heading")) {
+				group = headingGroup(node.textContent) ?? group;
+				continue;
+			}
+			const stream = streamFromRow(node, group);
+			if (!stream || seen.has(stream.login)) continue;
+			seen.add(stream.login);
+			streams.push(stream);
+		}
+		return streams;
+	}
+	function pickRandom(items) {
+		if (items.length === 0) return;
+		const bytes = new Uint32Array(1);
+		crypto.getRandomValues(bytes);
+		return items[(bytes[0] ?? 0) % items.length];
+	}
+	function isDoubleArp(stream) {
+		return DOUBLE_ARP_GROUPS.has(stream.group);
+	}
+	function isLoginMatch(stream, login) {
+		return stream.login === login || stream.displayName.replaceAll(/\s+/g, "").toLowerCase() === login;
+	}
+	function isBlockedStream(stream, blockedLogins) {
+		return blockedLogins.some((login) => isLoginMatch(stream, login));
+	}
+	function isUnearnedAchievementGroup(group, unearnedGroups) {
+		return (group === "hive" || group === "nexus") && unearnedGroups.has(group);
+	}
+	function preferredListIndex(stream, preferredLogins) {
+		return preferredLogins.findIndex((login) => isLoginMatch(stream, login));
+	}
+	function doesStreamMatchRule(rule, stream, preferredLogins, followedLogins, titleMatches) {
+		if (rule === "preferred") return preferredListIndex(stream, preferredLogins) !== -1;
+		if (rule === "followed") return followedLogins.has(stream.login);
+		if (rule === "doubleArpTitle") return Boolean(titleMatches?.(stream) && DOUBLE_ARP_GROUPS.has(stream.group));
+		if (rule === "doubleArp") return DOUBLE_ARP_GROUPS.has(stream.group);
+		return Boolean(titleMatches?.(stream));
+	}
+	function softRuleTiebreakOrder(stream, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups, options) {
+		const isUnearnedPreferred = options.doesScoreUnearned && isUnearnedAchievementGroup(stream.group, unearnedAchievementGroups);
+		const doesMatchTitle = Boolean(titleMatches?.(stream));
+		const preferredIndex = preferredListIndex(stream, preferredLogins);
+		const isFollowed = followedLogins.has(stream.login);
+		return (isUnearnedPreferred ? 0 : 1e5) + (doesMatchTitle ? 0 : 1e4) + (preferredIndex === -1 ? 1e3 : preferredIndex) + (isFollowed ? 0 : 1);
+	}
+	function softRuleOrder(rule, ruleIndex, stream, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups) {
+		return ruleIndex * 1e6 + softRuleTiebreakOrder(stream, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups, { doesScoreUnearned: rule === "doubleArp" || rule === "doubleArpTitle" });
+	}
+	function twitchStreamPreferenceRank(stream, context) {
+		if (context.blockedLogins.some((login) => isLoginMatch(stream, login))) return {
+			tier: 2,
+			order: 0
+		};
+		const preferRegex = context.titlePreferRegex;
+		const titleMatches = preferRegex ? (candidate) => preferRegex.test(candidate.title) : void 0;
+		for (const [index, rule] of context.ruleOrder.entries()) if (doesStreamMatchRule(rule, stream, context.preferredLogins, context.followedLogins, titleMatches)) return {
+			tier: 0,
+			order: softRuleOrder(rule, index, stream, context.preferredLogins, context.followedLogins, titleMatches, context.unearnedAchievementGroups)
+		};
+		return {
+			tier: 1,
+			order: 0
+		};
+	}
+	function compareTwitchPreferenceRanks(left, right) {
+		if (left.tier !== right.tier) return left.tier - right.tier;
+		if (left.order !== right.order) return left.order - right.order;
+		return left.index - right.index;
+	}
+	function twitchHeadingGroup(text) {
+		return headingGroup(text);
+	}
+	function pickFromPool(streams, reason, isMatch) {
+		const stream = pickRandom(streams.filter((candidate) => isMatch(candidate)));
+		return stream ? {
+			stream,
+			reason
+		} : void 0;
+	}
+	function pickPreferred(candidates, preferredLogins) {
+		for (const preferred of preferredLogins) {
+			const stream = candidates.find((candidate) => isLoginMatch(candidate, preferred));
+			if (stream) return {
+				stream,
+				reason: "preferred"
+			};
+		}
+	}
+	function narrowBySoftTiebreakers(pool, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups, options) {
+		let current = [...pool];
+		if (options.doesPreferUnearned && unearnedAchievementGroups.size > 0) {
+			const unearned = current.filter((stream) => isUnearnedAchievementGroup(stream.group, unearnedAchievementGroups));
+			if (unearned.length > 0) current = unearned;
+		}
+		if (titleMatches) {
+			const titled = current.filter((stream) => titleMatches(stream));
+			if (titled.length > 0) current = titled;
+		}
+		const preferred = current.filter((stream) => preferredListIndex(stream, preferredLogins) !== -1);
+		if (preferred.length > 0) return preferred.toSorted((left, right) => preferredListIndex(left, preferredLogins) - preferredListIndex(right, preferredLogins));
+		const followed = current.filter((stream) => followedLogins.has(stream.login));
+		return followed.length > 0 ? followed : current;
+	}
+	function pickDoubleArpPool(candidates, reason, isMatch, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups) {
+		const matched = candidates.filter((stream) => isMatch(stream));
+		if (matched.length === 0) return;
+		const pool = narrowBySoftTiebreakers(matched, preferredLogins, followedLogins, reason === "doubleArp" ? titleMatches : void 0, unearnedAchievementGroups, { doesPreferUnearned: true });
+		if (preferredLogins.length > 0) {
+			const preferred = pickPreferred(pool, preferredLogins);
+			if (preferred) return {
+				stream: preferred.stream,
+				reason
+			};
+		}
+		const stream = pickRandom(pool);
+		return stream ? {
+			stream,
+			reason
+		} : void 0;
+	}
+	function pickForRule(rule, candidates, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups) {
+		if (rule === "preferred") {
+			if (preferredLogins.length === 0) return;
+			return pickPreferred(candidates, preferredLogins);
+		}
+		if (rule === "followed") {
+			if (followedLogins.size === 0) return;
+			return pickFromPool(candidates, "followed", (stream) => followedLogins.has(stream.login));
+		}
+		if (rule === "doubleArpTitle") {
+			if (!titleMatches) return;
+			return pickDoubleArpPool(candidates, "doubleArpTitle", (stream) => isDoubleArp(stream) && titleMatches(stream), preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups);
+		}
+		if (rule === "doubleArp") return pickDoubleArpPool(candidates, "doubleArp", isDoubleArp, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups);
+		if (!titleMatches) return;
+		const titled = candidates.filter((stream) => titleMatches(stream));
+		if (titled.length === 0) return;
+		const pool = narrowBySoftTiebreakers(titled, preferredLogins, followedLogins, void 0, unearnedAchievementGroups, { doesPreferUnearned: false });
+		const preferred = pickPreferred(pool, preferredLogins);
+		if (preferred) return {
+			stream: preferred.stream,
+			reason: "title"
+		};
+		return pickFromPool(pool, "title", () => true);
+	}
+	function pickTwitchStream(streams, options = {}) {
+		const preferredLogins = options.preferredLogins ?? [];
+		const blockedLogins = options.blockedLogins ?? [];
+		const followedLogins = options.followedLogins ?? new Set();
+		const ruleOrder = options.ruleOrder ?? DEFAULT_TWITCH_PICK_RULE_ORDER;
+		const unearnedAchievementGroups = options.unearnedAchievementGroups ?? new Set();
+		const titlePreferRegex = options.titlePreferRegex;
+		const candidates = blockedLogins.length === 0 ? streams : streams.filter((stream) => !isBlockedStream(stream, blockedLogins));
+		if (candidates.length === 0) return;
+		const titleMatches = titlePreferRegex ? (stream) => titlePreferRegex.test(stream.title) : void 0;
+		for (const rule of ruleOrder) {
+			const pick = pickForRule(rule, candidates, preferredLogins, followedLogins, titleMatches, unearnedAchievementGroups);
+			if (pick) return pick;
+		}
+		return pickFromPool(candidates, "random", () => true);
+	}
+	function doubleArpGroupLabel(stream) {
+		if (stream.group === "featured") return "Featured";
+		return stream.group === "nexus" ? "Nexus" : "Hive";
+	}
+	function pickReasonLabel(pick, titlePattern) {
+		if (pick.reason === "preferred") return "preferred";
+		if (pick.reason === "followed") return "followed";
+		if (pick.reason === "doubleArpTitle") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, /${titlePattern}/i`;
+		if (pick.reason === "doubleArp") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP`;
+		if (pick.reason === "title") return `/${titlePattern}/i`;
+		return "random";
+	}
+	function isQuestsPage() {
+		let path = location.pathname;
+		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
+		return path.endsWith("/quests") && !path.includes("/steam/quests");
+	}
+	async function loadTwitchStreamsDocument() {
+		if (isQuestsPage()) return document;
+		try {
+			const response = await fetch(QUESTS_PATH, { headers: { Accept: "text/html" } });
+			return response.ok ? new DOMParser().parseFromString(await response.text(), "text/html") : void 0;
+		} catch (error) {
+			console.warn("[AWA Toolkit] Failed to fetch Twitch streams", error);
+			return;
+		}
+	}
+	async function handleOpenTwitchStream() {
+		const settings = await getArtifactSettings();
+		const questsDocument = await loadTwitchStreamsDocument();
+		if (!questsDocument) {
+			await showAoAlert("Could not load the Quests page to find live Twitch streams.");
+			return;
+		}
+		const scraped = scrapeLiveTwitchStreams(questsDocument);
+		const [titles, followedLogins, achievementSnapshot] = await Promise.all([
+			fetchTwitchStreamTitles(scraped.map((stream) => stream.login)),
+			getFollowedTwitchLogins(),
+			loadAchievementSnapshot()
+		]);
+		const streams = mergeStreamTitles(scraped, titles);
+		const titlePreferRegex = compileTwitchTitlePreferRegex(settings.twitchTitlePreferPattern);
+		const pick = pickTwitchStream(streams, {
+			preferredLogins: settings.preferredTwitchStreamers,
+			blockedLogins: settings.blockedTwitchStreamers,
+			followedLogins,
+			...titlePreferRegex && { titlePreferRegex },
+			ruleOrder: settings.twitchPickRuleOrder,
+			unearnedAchievementGroups: unearnedTwitchAchievementGroups(achievementSnapshot)
+		});
+		if (!pick) {
+			await showAoAlert(streams.length > 0 ? "Every listed live stream is on your Never watch list. Remove a block or wait for someone else to go live." : "No live participating Twitch streams were listed. Try again when someone is online.");
+			return;
+		}
+		showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick, settings.twitchTitlePreferPattern)})`);
+		await _GM.openInTab(pick.stream.url, { active: true });
+	}
+	function bindOpenTwitchButtons(root) {
+		for (const button of root.querySelectorAll(".ao-twitch-btn")) button.addEventListener("click", () => {
+			if (button.disabled) return;
+			button.disabled = true;
+			const previous = button.textContent;
+			button.textContent = "Picking…";
+			handleOpenTwitchStream().finally(() => {
+				button.disabled = false;
+				button.textContent = previous;
+			});
+		});
 	}
 	function normalizedPath() {
 		let path = location.pathname;
@@ -13070,7 +13439,7 @@
 	function loginFromHref(href) {
 		try {
 			const url = new URL(href, location.origin);
-			if (!TWITCH_HOST$1.test(url.hostname)) return;
+			if (!TWITCH_HOST.test(url.hostname)) return;
 			const login = url.pathname.replace(/^\//, "").split("/", 1)[0];
 			return login ? login.toLowerCase() : void 0;
 		} catch {
@@ -13203,6 +13572,86 @@
 		}
 		return logins;
 	}
+	function rowHelixTitle(row) {
+		const marked = row.querySelector(`[${CSS.escape(TITLE_ATTR)}]`);
+		if (marked) return marked.textContent.replaceAll(/\s+/g, " ").trim();
+		const details = row.querySelector(".quest-list__quest-details");
+		if (!details) return "";
+		for (const small of details.querySelectorAll(":scope > .small")) {
+			if (small.hasAttribute(GAME_ATTR)) continue;
+			return small.textContent.replaceAll(/\s+/g, " ").trim();
+		}
+		return "";
+	}
+	function rowDisplayName(row, login) {
+		return ([...row.querySelector(".quest-list__quest-details")?.children ?? []].find((child) => !child.classList.contains("small"))?.textContent ?? row.querySelector("img")?.getAttribute("alt") ?? login).replaceAll(/\s+/g, " ").trim() || login;
+	}
+	function didSortRowsByPreference(rows, group, context) {
+		if (rows.length < 2) return false;
+		const ranked = rows.map((row, index) => {
+			const login = loginFromHref(row.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "") ?? `unknown-${String(index)}`;
+			const rank = twitchStreamPreferenceRank({
+				login,
+				displayName: rowDisplayName(row, login),
+				title: rowHelixTitle(row),
+				group
+			}, context);
+			return {
+				row,
+				index,
+				tier: rank.tier,
+				order: rank.order
+			};
+		});
+		ranked.sort(compareTwitchPreferenceRanks);
+		let isChanged = false;
+		for (const [index, item] of ranked.entries()) if (item.row !== rows[index]) {
+			isChanged = true;
+			break;
+		}
+		if (!isChanged) return false;
+		let reference = rows[0]?.previousElementSibling;
+		for (const item of ranked) {
+			if (reference) reference.after(item.row);
+			else item.row.parentElement?.append(item.row);
+			reference = item.row;
+		}
+		return true;
+	}
+	function sortHeadingRowSections(root, context) {
+		const nodes = [...root.querySelectorAll(".card-table-heading, .card-table-row")];
+		let sectionRows = [];
+		let sectionGroup = "partner";
+		const flush = () => {
+			if (sectionRows.length === 0) return;
+			didSortRowsByPreference(sectionRows, sectionGroup, context);
+			sectionRows = [];
+		};
+		for (const node of nodes) {
+			if (node.classList.contains("card-table-heading")) {
+				flush();
+				sectionGroup = twitchHeadingGroup(node.textContent) ?? "partner";
+				continue;
+			}
+			sectionRows.push(node);
+		}
+		flush();
+	}
+	function sortQuestCardByPreference(card, context) {
+		sortHeadingRowSections(card.querySelector(".user-profile__card-body") ?? card, context);
+	}
+	async function preferenceContextForSort(followed) {
+		const [settings, achievementSnapshot] = await Promise.all([getArtifactSettings(), loadAchievementSnapshot()]);
+		const titlePreferRegex = compileTwitchTitlePreferRegex(settings.twitchTitlePreferPattern);
+		return {
+			preferredLogins: settings.preferredTwitchStreamers,
+			blockedLogins: settings.blockedTwitchStreamers,
+			followedLogins: followed,
+			ruleOrder: settings.twitchPickRuleOrder,
+			unearnedAchievementGroups: unearnedTwitchAchievementGroups(achievementSnapshot),
+			...titlePreferRegex && { titlePreferRegex }
+		};
+	}
 	async function enrichQuestCard(card, followed) {
 		const body = card.querySelector(".user-profile__card-body") ?? card;
 		if (collectLoginsFromQuestCard(card).length === 0) return;
@@ -13217,6 +13666,12 @@
 			const nameHost = questRowNameHost(row);
 			if (nameHost) applyFollowingBadge(nameHost, followed.has(login));
 		}
+		domWriteGate.quiet = true;
+		try {
+			sortQuestCardByPreference(card, await preferenceContextForSort(followed));
+		} finally {
+			domWriteGate.quiet = false;
+		}
 	}
 	function collectLiveLoginsNeedingTitles(root) {
 		const logins = [];
@@ -13230,6 +13685,13 @@
 		}
 		return logins;
 	}
+	function sortLivePageByPreference(root, context) {
+		if (root.querySelector(".card-table-heading")) {
+			sortHeadingRowSections(root, context);
+			return;
+		}
+		didSortRowsByPreference([...root.querySelectorAll(".media")].filter((element) => element.querySelector("a[href*=\"twitch.tv\"]")), "partner", context);
+	}
 	async function enrichLivePage(root, followed) {
 		if (collectLoginsFromLivePage(root).length === 0) return;
 		const needingTitles = collectLiveLoginsNeedingTitles(root);
@@ -13242,6 +13704,12 @@
 			if (info && body) applyHelixInfo(body, info);
 			const nameHost = liveMediaNameHost(media);
 			if (nameHost) applyFollowingBadge(nameHost, followed.has(login));
+		}
+		domWriteGate.quiet = true;
+		try {
+			sortLivePageByPreference(root, await preferenceContextForSort(followed));
+		} finally {
+			domWriteGate.quiet = false;
 		}
 	}
 	function ensurePageAuthBar(place) {
@@ -13317,6 +13785,7 @@
 		if (!isTwitchStreamsSurface()) return;
 		let timer;
 		const schedule = () => {
+			if (domWriteGate.quiet) return;
 			if (timer !== void 0) clearTimeout(timer);
 			timer = setTimeout(() => {
 				timer = void 0;
@@ -13805,18 +14274,21 @@
 	}
 	function renderTwitchSettingsFieldsHtml(settings) {
 		return `
-      <div class="ao-heading">Preferred Twitch streamers</div>
-      <div class="ao-muted">One login per line. Live preferred channels always open first (top to bottom). Soft rules below run next; random is last.</div>
-      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join("\n"))}</textarea>
-      <div class="ao-heading">Never watch</div>
-      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
-      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Twitch account</div>
+      <div class="ao-muted">Needed for follows, stream titles, and title-match rules. Opens Twitch Device Code authorize once.</div>
+      ${renderTwitchAuthControlsHtml({ settings: true })}
       <div class="ao-heading">Open stream priority</div>
-      <div class="ao-muted">Reorder soft rules (↑↓). Preferred list stays first; Never watch always excludes; random always last.</div>
+      <div class="ao-muted">Reorder rules (↑↓). Never watch always excludes; random always last. Preferred uses the Preferred streams list below.</div>
       ${renderTwitchPickRuleList(settings.twitchPickRuleOrder)}
-      <div class="ao-heading">Prefer title pattern</div>
+      <div class="ao-heading">Preferred stream title pattern</div>
       <div class="ao-muted">Case-insensitive RegExp for title-match rules (needs Twitch connect for titles). Default <code>drops</code>. Blank skips those rules.</div>
       <input type="text" id="ao-twitch-title-pattern" class="ao-textarea" value="${escapeHtml(settings.twitchTitlePreferPattern)}" placeholder="drops"/>
+      <div class="ao-heading">Preferred streams</div>
+      <div class="ao-muted">One login per line. Used by the Preferred rule in Open stream priority (top to bottom when that rule runs).</div>
+      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Never watch streams</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join("\n"))}</textarea>
   `;
 	}
 	async function applyVaultDiscountDismiss(cycleId) {
@@ -14081,9 +14553,6 @@
         Manual fragment override (blank = scraped):
         <input type="number" id="ao-manual-frags" min="0" step="1" value="${String(settings.manualFragments)}" placeholder="auto"/>
       </div>
-      <div class="ao-heading">Twitch connect</div>
-      <div class="ao-muted">Optional. Restores stream titles on Quests / Twitch live / Control Center, prefers channels you follow, and caches Hive/Nexus team rosters. Opens Twitch Device Code authorize once. Same Open-stream options are also in the Twitch settings popup (⚙).</div>
-      ${renderTwitchAuthControlsHtml()}
       ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>
@@ -14108,177 +14577,6 @@
       </div>
     </details>
   `;
-	}
-	function twitchLoginFromHref(href) {
-		try {
-			const url = new URL(href, location.origin);
-			if (!TWITCH_HOST.test(url.hostname)) return;
-			const login = url.pathname.replace(/^\//, "").split("/", 1)[0];
-			return login ? login.toLowerCase() : void 0;
-		} catch {
-			return;
-		}
-	}
-	function headingGroup(text) {
-		const label = text.replaceAll(/\s+/g, " ").trim();
-		if (/^featured\b/i.test(label) || /^arena streamers\b/i.test(label)) return "featured";
-		if (/^hive\b/i.test(label)) return "hive";
-		if (/^nexus\b/i.test(label)) return "nexus";
-		return /^partners?\b/i.test(label) ? "partner" : void 0;
-	}
-	function twitchWatchUrl(href, login) {
-		try {
-			const url = new URL(href, location.origin);
-			if (TWITCH_HOST.test(url.hostname)) return url.href;
-		} catch {}
-		return `https://www.twitch.tv/${login}`;
-	}
-	function streamFromRow(row, group) {
-		const link = row.querySelector("a[href*=\"twitch.tv\"]");
-		const href = link?.getAttribute("href") ?? "";
-		const login = twitchLoginFromHref(href);
-		if (!login) return;
-		const details = row.querySelector(".quest-list__quest-details");
-		const nameText = [...details?.children ?? []].find((child) => !child.classList.contains("small"))?.textContent ?? row.querySelector("img")?.getAttribute("alt") ?? link?.textContent;
-		const title = details?.querySelector(".small")?.textContent.replaceAll(/\s+/g, " ").trim() ?? "";
-		const displayName = nameText?.replaceAll(/\s+/g, " ").trim() ?? login;
-		const resolvedGroup = group === "partner" && (row.classList.contains("speed-boost") || row.querySelector(".featured") !== null) ? "featured" : group;
-		return {
-			login,
-			displayName,
-			title,
-			url: twitchWatchUrl(href, login),
-			group: resolvedGroup
-		};
-	}
-	function scrapeLiveTwitchStreams(document_) {
-		const card = findActivityCard(document_, /^Watch Twitch$/i);
-		if (!card) return [];
-		const body = card.querySelector(".user-profile__card-body") ?? card;
-		const streams = [];
-		const seen = new Set();
-		let group = "partner";
-		for (const node of body.querySelectorAll(".card-table-heading, .card-table-row")) {
-			if (node.classList.contains("card-table-heading")) {
-				group = headingGroup(node.textContent) ?? group;
-				continue;
-			}
-			const stream = streamFromRow(node, group);
-			if (!stream || seen.has(stream.login)) continue;
-			seen.add(stream.login);
-			streams.push(stream);
-		}
-		return streams;
-	}
-	function pickRandom(items) {
-		if (items.length === 0) return;
-		const bytes = new Uint32Array(1);
-		crypto.getRandomValues(bytes);
-		return items[(bytes[0] ?? 0) % items.length];
-	}
-	function isDoubleArp(stream) {
-		return DOUBLE_ARP_GROUPS.has(stream.group);
-	}
-	function isLoginMatch(stream, login) {
-		return stream.login === login || stream.displayName.replaceAll(/\s+/g, "").toLowerCase() === login;
-	}
-	function isBlockedStream(stream, blockedLogins) {
-		return blockedLogins.some((login) => isLoginMatch(stream, login));
-	}
-	function pickFromPool(streams, reason, isMatch) {
-		const stream = pickRandom(streams.filter((candidate) => isMatch(candidate)));
-		return stream ? {
-			stream,
-			reason
-		} : void 0;
-	}
-	function pickForRule(rule, candidates, followedLogins, titleMatches) {
-		if (rule === "followed") {
-			if (followedLogins.size === 0) return;
-			return pickFromPool(candidates, "followed", (stream) => followedLogins.has(stream.login));
-		}
-		if (rule === "doubleArpTitle") {
-			if (!titleMatches) return;
-			return pickFromPool(candidates, "doubleArpTitle", (stream) => isDoubleArp(stream) && titleMatches(stream));
-		}
-		if (rule === "doubleArp") return pickFromPool(candidates, "doubleArp", isDoubleArp);
-		if (!titleMatches) return;
-		return pickFromPool(candidates, "title", titleMatches);
-	}
-	function pickTwitchStream(streams, preferredLogins, blockedLogins, followedLogins, titlePreferRegex, ruleOrder = DEFAULT_TWITCH_PICK_RULE_ORDER) {
-		const candidates = blockedLogins.length === 0 ? streams : streams.filter((stream) => !isBlockedStream(stream, blockedLogins));
-		if (candidates.length === 0) return;
-		for (const preferred of preferredLogins) {
-			const stream = candidates.find((candidate) => isLoginMatch(candidate, preferred));
-			if (stream) return {
-				stream,
-				reason: "preferred"
-			};
-		}
-		const titleMatches = titlePreferRegex ? (stream) => titlePreferRegex.test(stream.title) : void 0;
-		for (const rule of ruleOrder) {
-			const pick = pickForRule(rule, candidates, followedLogins, titleMatches);
-			if (pick) return pick;
-		}
-		return pickFromPool(candidates, "random", () => true);
-	}
-	function doubleArpGroupLabel(stream) {
-		if (stream.group === "featured") return "Featured";
-		return stream.group === "nexus" ? "Nexus" : "Hive";
-	}
-	function pickReasonLabel(pick, titlePattern) {
-		if (pick.reason === "preferred") return "preferred";
-		if (pick.reason === "followed") return "followed";
-		if (pick.reason === "doubleArpTitle") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, /${titlePattern}/i`;
-		if (pick.reason === "doubleArp") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP`;
-		if (pick.reason === "title") return `/${titlePattern}/i`;
-		return "random";
-	}
-	function isQuestsPage() {
-		let path = location.pathname;
-		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
-		return path.endsWith("/quests") && !path.includes("/steam/quests");
-	}
-	async function loadTwitchStreamsDocument() {
-		if (isQuestsPage()) return document;
-		try {
-			const response = await fetch(QUESTS_PATH, { headers: { Accept: "text/html" } });
-			return response.ok ? new DOMParser().parseFromString(await response.text(), "text/html") : void 0;
-		} catch (error) {
-			console.warn("[AWA Toolkit] Failed to fetch Twitch streams", error);
-			return;
-		}
-	}
-	async function handleOpenTwitchStream() {
-		const settings = await getArtifactSettings();
-		const questsDocument = await loadTwitchStreamsDocument();
-		if (!questsDocument) {
-			await showAoAlert("Could not load the Quests page to find live Twitch streams.");
-			return;
-		}
-		const scraped = scrapeLiveTwitchStreams(questsDocument);
-		const [titles, followedLogins] = await Promise.all([fetchTwitchStreamTitles(scraped.map((stream) => stream.login)), getFollowedTwitchLogins()]);
-		const streams = mergeStreamTitles(scraped, titles);
-		const titlePreferRegex = compileTwitchTitlePreferRegex(settings.twitchTitlePreferPattern);
-		const pick = pickTwitchStream(streams, settings.preferredTwitchStreamers, settings.blockedTwitchStreamers, followedLogins, titlePreferRegex, settings.twitchPickRuleOrder);
-		if (!pick) {
-			await showAoAlert(streams.length > 0 ? "Every listed live stream is on your Never watch list. Remove a block or wait for someone else to go live." : "No live participating Twitch streams were listed. Try again when someone is online.");
-			return;
-		}
-		showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick, settings.twitchTitlePreferPattern)})`);
-		await _GM.openInTab(pick.stream.url, { active: true });
-	}
-	function bindOpenTwitchButtons(root) {
-		for (const button of root.querySelectorAll(".ao-twitch-btn")) button.addEventListener("click", () => {
-			if (button.disabled) return;
-			button.disabled = true;
-			const previous = button.textContent;
-			button.textContent = "Picking…";
-			handleOpenTwitchStream().finally(() => {
-				button.disabled = false;
-				button.textContent = previous;
-			});
-		});
 	}
 	function readActivitiesFromForm(root, current) {
 		const activities = { ...current };
@@ -15616,8 +15914,8 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_f0HxTaMd = __esmMin((() => {
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_CMkzShsS = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -16321,6 +16619,7 @@
 		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR$1;
 		DEFAULT_TWITCH_TITLE_PREFER_PATTERN = "drops";
 		TWITCH_PICK_RULES = [
+			"preferred",
 			"followed",
 			"doubleArpTitle",
 			"doubleArp",
@@ -16328,6 +16627,7 @@
 		];
 		DEFAULT_TWITCH_PICK_RULE_ORDER = [...TWITCH_PICK_RULES];
 		TWITCH_PICK_RULE_LABELS = {
+			preferred: "Preferred list (top to bottom)",
 			followed: "Followed (needs Connect)",
 			doubleArpTitle: "2× ARP + title match",
 			doubleArp: "2× ARP (Featured / Hive / Nexus)",
@@ -17850,12 +18150,24 @@
 			lastAt: 0,
 			timer: void 0
 		};
+		CATEGORY_TO_GROUP = {
+			twitchHive: "hive",
+			twitchNexus: "nexus"
+		};
+		QUESTS_PATH = "/quests";
+		TWITCH_HOST$1 = /(^|\.)twitch\.tv$/i;
+		DOUBLE_ARP_GROUPS = new Set([
+			"featured",
+			"hive",
+			"nexus"
+		]);
 		TITLE_ATTR = "data-ao-twitch-title";
 		GAME_ATTR = "data-ao-twitch-game";
 		FOLLOWING_ATTR = "data-ao-twitch-following";
 		AUTH_HOST_ID = "ao-twitch-page-auth";
-		TWITCH_HOST$1 = /(^|\.)twitch\.tv$/i;
+		TWITCH_HOST = /(^|\.)twitch\.tv$/i;
 		MISSING_HELIX_RETRY_MS = 3e3;
+		domWriteGate = { quiet: false };
 		missingInfoRetry = { timer: void 0 };
 		BP_CLAIM_ALL_PENDING_KEY = "ao-bp-claim-all";
 		BP_CLAIM_SKIP_ARP_VALUE = "skip-arp";
@@ -17881,19 +18193,12 @@
 			weekendQuests: "Weekend quests",
 			battlePassClaims: "Battle Pass claims"
 		};
-		QUESTS_PATH = "/quests";
-		TWITCH_HOST = /(^|\.)twitch\.tv$/i;
-		DOUBLE_ARP_GROUPS = new Set([
-			"featured",
-			"hive",
-			"nexus"
-		]);
 		DEFAULT_INLINE_PANEL_IDS = {
 			equipId: "ao-inline-equip",
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_f0HxTaMd();
+	init_panels_CMkzShsS();
 	var defaultSettings = {
 		higherTier: "hide",
 		autoSyncTier: true,

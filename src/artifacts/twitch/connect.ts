@@ -23,7 +23,7 @@ export async function paintTwitchAuthUi(ui: TwitchAuthUi): Promise<void> {
   }
   const auth = await getTwitchAuthStatus();
   if (auth.connected) {
-    status.textContent = `Connected as ${auth.login}`;
+    status.textContent = `Connected as: ${auth.login}`;
     connect.hidden = true;
     disconnect.hidden = false;
     return;
@@ -48,7 +48,7 @@ export async function runTwitchConnect(
     showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
     const session = await pollTwitchDeviceToken(device);
     void refreshAwaTwitchTeamRosters();
-    showAoToast(`Connected as ${session.login}`);
+    showAoToast(`Connected as: ${session.login}`);
     await paintTwitchAuthUi(ui);
     await onConnected?.();
   } catch (error) {

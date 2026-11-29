@@ -9,6 +9,7 @@ import {
   ensureOptimizerStyles,
   TWITCH_SETTINGS_ID,
 } from '../ui/styles';
+import { bindTwitchAuthControls } from './connectUi';
 
 const popupState: {
   keyListener?: (event: KeyboardEvent) => void;
@@ -42,7 +43,7 @@ export async function openTwitchSettingsPopup(): Promise<void> {
     <div class="ao-dialog-scrim" data-ao-twitch-settings="cancel"></div>
     <div class="ao-dialog">
       <div class="ao-dialog-title">Twitch settings</div>
-      <div class="ao-muted">Open stream picker options. Connect / Disconnect stays on the page bar.</div>
+      <div class="ao-muted">Open stream picker options and Twitch login for follows / titles.</div>
       ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-dialog-actions">
         <button type="button" class="ao-secondary" data-ao-twitch-settings="cancel">Cancel</button>
@@ -90,8 +91,7 @@ export async function openTwitchSettingsPopup(): Promise<void> {
   });
 
   document.body.append(root);
+  bindTwitchAuthControls(root);
   bindTwitchPickRuleControls(root);
-  root
-    .querySelector<HTMLTextAreaElement>('#ao-preferred-twitch')
-    ?.focus();
+  root.querySelector<HTMLButtonElement>('#ao-twitch-connect')?.focus();
 }
