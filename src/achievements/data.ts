@@ -35,6 +35,7 @@ export const ACHIEVEMENT_AUTOMATION_KEYS = [
   'watchVideos',
   'readArticles',
   'gameVault',
+  'relayPosts',
 ] as const;
 
 export type AchievementAutomationKey =
@@ -63,6 +64,10 @@ export const ACHIEVEMENT_AUTOMATION_COPY: Record<
   gameVault: {
     title: 'Enter Game Vault',
     hint: 'Loads the Game Vault page in the background when Enter Game-Vault is still unearned.',
+  },
+  relayPosts: {
+    title: 'Post & delete Relays',
+    hint: 'Creates Relay posts then deletes them (~65s between creates) until the highest post-count achievement is earned. Stops only if a delete fails while the post still exists.',
   },
 };
 
@@ -421,6 +426,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
     aliases: ['Post a Relay'],
+    automation: 'relayPosts',
   }),
   define('Post 10 Relays', 'relay', {
     group: 'relay-post',
@@ -428,6 +434,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'Post 10 Relays.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayPosts',
   }),
   define('Post 50 relays', 'relay', {
     group: 'relay-post',
@@ -435,6 +442,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     hint: 'Post 50 Relays.',
     href: RELAY_PATH,
     hrefLabel: 'Open Relay',
+    automation: 'relayPosts',
   }),
   define('Comment on a relay', 'relay', {
     group: 'relay-comment',

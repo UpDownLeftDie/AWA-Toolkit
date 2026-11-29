@@ -21,7 +21,9 @@ import {
 } from "./scraper";
 import {
   areAchievementAutomationsEnabled,
+  getAchievementSettings,
   saveAchievementSettings,
+  saveAutomationCooldowns,
   type AchievementSettings,
   type AutomationCooldowns,
 } from "./settings";
@@ -90,7 +92,7 @@ export function renderAchievementAutoControls(
   const master = renderSwitch({
     id: "ao-ach-run-automatically",
     title: "Run automatically",
-    hint: "On each Refresh, do the safe background actions for achievements: visit FAQ/Hive, save your About Me, rotate your border, open video pages, open news posts, and enter Game Vault when those are still unearned. Does not post Relays or spend ARP.",
+    hint: "On each Refresh, do background achievement actions: visit FAQ/Hive, save About Me, rotate border/avatar, open videos/news, enter Game Vault, and create→delete Relay posts (seconds apart) until post-count achievements are earned. Does not spend ARP.",
     isChecked: isAutoOn,
   });
   if (options.masterOnly === true) {
@@ -128,6 +130,33 @@ export function renderAchievementsPanel(options: {
       ${contents}
     </div>
   `;
+}
+
+/**
+Live-update any mounted Achievements panel (e.g. mid relay create→delete loop).
+*/
+export async function refreshAchievementsProgressUi(
+  snapshot: AchievementSnapshot,
+): Promise<void> {
+  const roots = document.querySelectorAll('[id="ao-achievements"]');
+  if (roots.length === 0) {
+    return;
+  }
+  const settings = await getAchievementSettings();
+  const html = renderAchievementsPanel({
+    snapshot,
+    settings,
+    isEnabled: true,
+  });
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+  const next = template.content.firstElementChild;
+  if (!next) {
+    return;
+  }
+  for (const root of roots) {
+    root.replaceWith(next.cloneNode(true));
+  }
 }
 
 /**
@@ -257,15 +286,12 @@ export function bindAchievementAutomationSwitches(
           return;
         }
         await saveArtifactSettings({ achievementsEnabled: true });
+        const enabledAutomations = Object.fromEntries(
+          ACHIEVEMENT_AUTOMATION_KEYS.map((key) => [key, true]),
+        );
         await saveAchievementSettings({
           runAutomatically: true,
-          automations: {
-            visitPages: true,
-            profileCosmetics: true,
-            watchVideos: true,
-            readArticles: true,
-            gameVault: true,
-          },
+          automations: enabledAutomations,
         });
         syncAchievementAutoEnabled(root, true);
         for (const key of ACHIEVEMENT_AUTOMATION_KEYS) {
@@ -299,4 +325,12 @@ async function saveAutomation(
   await saveAchievementSettings({
     automations: { [key]: isEnabled },
   });
+  // Turning the relay toggle off clears a stuck-delete abort so the next
+  // enable can retry (pending delete id is still resumed first).
+  if (key === "relayPosts" && !isEnabled) {
+    await saveAutomationCooldowns({
+      relayPostsAbortedAt: "",
+      relayPostsAbortReason: "",
+    });
+  }
 }

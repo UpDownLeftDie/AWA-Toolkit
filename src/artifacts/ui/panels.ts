@@ -1410,8 +1410,9 @@ function paintAchievementsPanel(
     injectAchievementsPanel({ force: true }),
   );
   bindAchievementHelperSwitch(tree, () => repaintAchievementsPanelSettings());
+  // Turning automations on should start work immediately (same as Refresh).
   bindAchievementAutomationSwitches(tree, () =>
-    repaintAchievementsPanelSettings(),
+    injectAchievementsPanel({ force: true }),
   );
 }
 

@@ -169,13 +169,21 @@ export async function didConfirmAoDialog(
 }
 
 export function showAoToast(message: string): void {
+  // Automations can run before <body> exists (document-start / early hydrate).
+  // Never throw — a missing toast must not abort gather/automation.
+  // querySelector: DOM typings treat document.body as always present.
+  const host = document.querySelector('body');
+  if (!host) {
+    console.log('[AWA Toolkit]', message);
+    return;
+  }
   ensureOptimizerStyles();
   document.querySelector(`#${TOAST_ID}`)?.remove();
   const toast = document.createElement('div');
   toast.id = TOAST_ID;
   toast.setAttribute('role', 'status');
   toast.textContent = message;
-  document.body.append(toast);
+  host.append(toast);
   setTimeout(() => {
     toast.remove();
   }, TOAST_MS);

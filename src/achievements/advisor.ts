@@ -137,7 +137,14 @@ function isSatisfiedForCurrentInterval(
   if (key === "watchVideos") {
     return cooldowns.watchVideosDate === today;
   }
-  return (key === "readArticles" ? cooldowns.readArticlesDate : cooldowns.gameVaultDate) === today;
+  if (key === "readArticles") {
+    return cooldowns.readArticlesDate === today;
+  }
+  if (key === "gameVault") {
+    return cooldowns.gameVaultDate === today;
+  }
+  // relayPosts: no daily hide — stop when the highest tier is earned (or aborted).
+  return false;
 }
 
 function resolveAchievementHref(
@@ -200,9 +207,14 @@ function relayPostProgressHint(
   const { count, isEstimate } = effectiveRelayPostCount(
     snapshot.relayPostCount,
     snapshot.items,
+    snapshot.relayPostCreditedCount,
   );
-  // No live scrape and no earned relay-post floor → nothing to show.
-  if (snapshot.relayPostCount === undefined && count <= 0) {
+  // No live scrape, credited mark, or earned floor → nothing to show.
+  if (
+    snapshot.relayPostCount === undefined &&
+    snapshot.relayPostCreditedCount === undefined &&
+    count <= 0
+  ) {
     return undefined;
   }
   const countLabel = isEstimate ? `~${String(count)}` : String(count);

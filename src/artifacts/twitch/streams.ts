@@ -289,12 +289,13 @@ async function refreshTitleCache(
   accessToken: string,
   logins: readonly string[],
 ): Promise<void> {
+  const batches: string[][] = [];
   for (let offset = 0; offset < logins.length; offset += BATCH_SIZE) {
-    await fetchAndCacheTitleBatch(
-      accessToken,
-      logins.slice(offset, offset + BATCH_SIZE),
-    );
+    batches.push(logins.slice(offset, offset + BATCH_SIZE));
   }
+  await Promise.all(
+    batches.map((batch) => fetchAndCacheTitleBatch(accessToken, batch)),
+  );
   schedulePersistTitleCache();
 }
 

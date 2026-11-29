@@ -14,11 +14,24 @@ import {
 } from './data';
 import {
   countRelayPostsFromDocument,
+  effectiveRelayPostCount,
+  highestRelayPostThreshold,
+  isRelayPostTargetReached,
   memberProfilePath,
   readRelayUserIdFromDocument,
   relayPostsUserPath,
   withRelayPostCount,
+  withRelayPostCreditedCount,
 } from './relayProgress';
+import {
+  createRelayPost,
+  deleteRelayPostAndVerify,
+  fetchRelayCreateForm,
+  RelayCreateRateLimitedError,
+  relayPostContentForNumber,
+  RELAY_CREATE_COOLDOWN_MS,
+  RELAY_STEP_DELAY_MS,
+} from './relayMutate';
 import {
   getAchievementSettings,
   isAchievementAutomationEnabled,
@@ -28,6 +41,7 @@ import {
   utcMonthString,
   type AchievementSettings,
 } from './settings';
+import { refreshAchievementsProgressUi } from './ui';
 
 const SNAPSHOT_KEY = 'achievementSnapshot';
 /**
@@ -79,6 +93,11 @@ export interface AchievementSnapshot {
   Live Relay posts counted from `.relay__post-card` on the user's posts page.
   */
   relayPostCount?: number;
+  /**
+  High-water mark of credited posts from create→delete automation (and earned
+  floors). Survives live scrapes that under-count after deletes.
+  */
+  relayPostCreditedCount?: number;
 }
 
 interface AvatarSelection {
@@ -598,6 +617,13 @@ export function mergeAchievementSnapshots(
     if (incoming.relayPostCount !== undefined) {
       thin.relayPostCount = incoming.relayPostCount;
     }
+    const thinCredited = Math.max(
+      incoming.relayPostCreditedCount ?? 0,
+      existing.relayPostCreditedCount ?? 0,
+    );
+    if (thinCredited > 0) {
+      thin.relayPostCreditedCount = thinCredited;
+    }
     return thin;
   }
   const items: Record<string, AchievementProgress> = { ...existing.items };
@@ -631,6 +657,13 @@ export function mergeAchievementSnapshots(
   const relayPostCount = incoming.relayPostCount ?? existing.relayPostCount;
   if (relayPostCount !== undefined) {
     merged.relayPostCount = relayPostCount;
+  }
+  const relayPostCreditedCount = Math.max(
+    incoming.relayPostCreditedCount ?? 0,
+    existing.relayPostCreditedCount ?? 0,
+  );
+  if (relayPostCreditedCount > 0) {
+    merged.relayPostCreditedCount = relayPostCreditedCount;
   }
   return merged;
 }
@@ -853,7 +886,12 @@ block Refresh for minutes.
 */
 async function visitPathsWithBudget(paths: string[]): Promise<void> {
   const deadline = Date.now() + AUTOMATION_BATCH_BUDGET_MS;
-  for (const path of paths) {
+
+  async function visitNext(index: number): Promise<void> {
+    const path = paths[index];
+    if (path === undefined) {
+      return;
+    }
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       console.warn(
@@ -863,7 +901,10 @@ async function visitPathsWithBudget(paths: string[]): Promise<void> {
     }
     const timeoutMs = Math.min(AUTOMATION_VISIT_TIMEOUT_MS, remaining);
     await raceWithTimeout(visitPath(path), timeoutMs);
+    await visitNext(index + 1);
   }
+
+  await visitNext(0);
 }
 
 function parsePersonalizationItemIds(
@@ -1140,6 +1181,375 @@ Prevent concurrent gather/ensure paths from stacking cosmetics toasts.
 const profileCosmeticsLock = { isRunning: false };
 
 /**
+Prevent stacked Refresh from starting a second relay create/delete loop.
+*/
+const relayPostsLock = { isRunning: false };
+
+function delayRelayStep(ms = RELAY_STEP_DELAY_MS): Promise<void> {
+  return delay(ms);
+}
+
+async function clearRelayPendingDelete(): Promise<void> {
+  await saveAutomationCooldowns({
+    relayPendingDeleteId: '',
+  });
+}
+
+async function abortRelayPosts(reason: string): Promise<void> {
+  console.warn('[Achievements] relayPosts aborted', reason);
+  await saveAutomationCooldowns({
+    relayPostsAbortedAt: new Date().toISOString(),
+    relayPostsAbortReason: reason,
+  });
+  showAoToast(`Relay post automation stopped: ${reason}`);
+}
+
+async function clearRelayPostsAbort(): Promise<void> {
+  await saveAutomationCooldowns({
+    relayPostsAbortedAt: '',
+    relayPostsAbortReason: '',
+  });
+}
+
+async function syncRelayProgressSnapshot(
+  snapshot: AchievementSnapshot,
+  username: string | undefined,
+): Promise<AchievementSnapshot> {
+  const refreshed = await refreshSnapshotAfterAutomation(snapshot, username);
+  // Keep automation high-water mark across the achievements re-scrape.
+  const withCredit: AchievementSnapshot = {
+    ...refreshed,
+    ...(snapshot.relayPostCreditedCount !== undefined && {
+      relayPostCreditedCount: Math.max(
+        refreshed.relayPostCreditedCount ?? 0,
+        snapshot.relayPostCreditedCount,
+      ),
+    }),
+  };
+  return enrichSnapshotWithRelayPosts(withCredit, username);
+}
+
+async function publishRelayProgress(
+  snapshot: AchievementSnapshot,
+  progress: number,
+  target: number,
+): Promise<AchievementSnapshot> {
+  const next = withRelayPostCreditedCount(snapshot, progress);
+  await saveAchievementSnapshot(next);
+  await refreshAchievementsProgressUi(next);
+  console.log('[Achievements] relayPosts progress', {
+    progress,
+    target,
+    credited: next.relayPostCreditedCount,
+  });
+  return next;
+}
+
+/**
+Resume a pending delete, or report stuck. Never creates while pending.
+*/
+async function resolvePendingRelayDelete(
+  pendingId: string,
+): Promise<'gone' | 'stuck'> {
+  const { isGone } = await deleteRelayPostAndVerify(pendingId, {
+    delay: delayRelayStep,
+  });
+  if (!isGone) {
+    await abortRelayPosts(
+      `could not delete relay ${pendingId} (post still exists)`,
+    );
+    return 'stuck';
+  }
+  await clearRelayPendingDelete();
+  await clearRelayPostsAbort();
+  return 'gone';
+}
+
+async function waitForRelayCreateCooldown(): Promise<void> {
+  const cooldowns = await loadAutomationCooldowns();
+  const lastMs = cooldowns.relayLastCreateAt
+    ? Date.parse(cooldowns.relayLastCreateAt)
+    : Number.NaN;
+  if (Number.isNaN(lastMs)) {
+    return;
+  }
+  const waitMs = Math.max(0, lastMs + RELAY_CREATE_COOLDOWN_MS - Date.now());
+  if (waitMs <= 0) {
+    return;
+  }
+  console.log('[Achievements] relayPosts waiting for create cooldown', {
+    waitMs,
+  });
+  showAoToast(
+    `Relay posts: waiting ${String(Math.ceil(waitMs / 1000))}s before next create…`,
+  );
+  await delay(waitMs);
+}
+
+/**
+AWA rate-limits creates (~60s). Never abort on that — wait and retry so a
+Refresh / navigation mid-cooldown can pick up again.
+*/
+async function createRelayPostWithCooldown(
+  postNumber: number,
+): Promise<string> {
+  async function attemptCreate(attempt: number): Promise<string> {
+    await waitForRelayCreateCooldown();
+    const form = await fetchRelayCreateForm();
+    if (!form) {
+      throw new Error('could not scrape Relay create form / CSRF token');
+    }
+    try {
+      const postId = await createRelayPost(
+        form,
+        relayPostContentForNumber(postNumber),
+      );
+      await saveAutomationCooldowns({
+        relayLastCreateAt: new Date().toISOString(),
+      });
+      return postId;
+    } catch (error) {
+      if (!(error instanceof RelayCreateRateLimitedError)) {
+        throw error;
+      }
+      console.warn(
+        '[Achievements] relayPosts create rate-limited; will retry',
+        {
+          attempt,
+          postNumber,
+        },
+      );
+      // Push cooldown forward so the next wait is a full window.
+      await saveAutomationCooldowns({
+        relayLastCreateAt: new Date().toISOString(),
+      });
+      showAoToast(
+        `Relay posts: rate-limited on #${String(postNumber)}, retrying after cooldown…`,
+      );
+      return await attemptCreate(attempt + 1);
+    }
+  }
+
+  return attemptCreate(1);
+}
+
+/**
+Prior aborts from rate-limit / missing post id are recoverable after Refresh.
+Stuck deletes (post still exists) stay aborted.
+*/
+function isRecoverableRelayAbort(reason: string | undefined): boolean {
+  if (!reason) {
+    return false;
+  }
+  return /rate-limited|my-feed|missing post id/i.test(reason);
+}
+
+/**
+Create → delay → delete → verify. Persists pending id before delete.
+`postNumber` is the 1-based credited index this create represents.
+*/
+async function runOneRelayCreateDeleteCycle(
+  postNumber: number,
+): Promise<'ok' | 'stuck' | 'error'> {
+  let postId: string;
+  try {
+    postId = await createRelayPostWithCooldown(postNumber);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await abortRelayPosts(`create failed: ${message}`);
+    return 'error';
+  }
+  await saveAutomationCooldowns({ relayPendingDeleteId: postId });
+  console.log('[Achievements] relayPosts pending delete', {
+    postId,
+    postNumber,
+  });
+  await delayRelayStep();
+  let verified: { isGone: boolean };
+  try {
+    verified = await deleteRelayPostAndVerify(postId, {
+      delay: delayRelayStep,
+      // Just created — never skip delete APIs on a transient "not found".
+      shouldForceDelete: true,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await abortRelayPosts(`delete failed for ${postId}: ${message}`);
+    return 'error';
+  }
+  if (!verified.isGone) {
+    await abortRelayPosts(
+      `could not delete relay ${postId} (post still exists)`,
+    );
+    return 'stuck';
+  }
+  await clearRelayPendingDelete();
+  showAoToast(`Deleted Relay post #${String(postNumber)}`);
+  return 'ok';
+}
+
+function relayProgressValue(snapshot: AchievementSnapshot): number {
+  return effectiveRelayPostCount(
+    snapshot.relayPostCount,
+    snapshot.items,
+    snapshot.relayPostCreditedCount,
+  ).count;
+}
+
+async function bumpRelayProgressAfterCycle(
+  working: AchievementSnapshot,
+  username: string | undefined,
+  baseline: number,
+  successfulCycles: number,
+  target: number,
+): Promise<AchievementSnapshot> {
+  const synced = await syncRelayProgressSnapshot(working, username);
+  return publishRelayProgress(
+    synced,
+    Math.max(baseline + successfulCycles, relayProgressValue(synced)),
+    target,
+  );
+}
+
+async function didRunRelayCreateDeleteLoop(
+  snapshot: AchievementSnapshot,
+  pendingDeleteId: string | undefined,
+): Promise<boolean> {
+  let working = snapshot;
+  const username = readUsernameFromDocument(document) ?? snapshot.username;
+  const baseline = relayProgressValue(working);
+  let successfulCycles = 0;
+  const target = highestRelayPostThreshold();
+  let didApply = false;
+  showAoToast(
+    `Relay posts: creating toward ${String(target)} (deletes after each)…`,
+  );
+
+  if (pendingDeleteId) {
+    const pendingResult = await resolvePendingRelayDelete(pendingDeleteId);
+    if (pendingResult === 'stuck') {
+      return false;
+    }
+    didApply = true;
+    successfulCycles += 1;
+    working = await bumpRelayProgressAfterCycle(
+      working,
+      username,
+      baseline,
+      successfulCycles,
+      target,
+    );
+    await delayRelayStep();
+  }
+
+  async function didReachRelayTarget(): Promise<boolean> {
+    const progress = Math.max(
+      relayProgressValue(working),
+      baseline + successfulCycles,
+    );
+    if (
+      isRelayPostTargetReached(
+        working.relayPostCount,
+        working.items,
+        working.relayPostCreditedCount,
+      ) ||
+      progress >= target
+    ) {
+      return true;
+    }
+
+    const cycle = await runOneRelayCreateDeleteCycle(progress + 1);
+    if (cycle !== 'ok') {
+      return false;
+    }
+    didApply = true;
+    successfulCycles += 1;
+    working = await bumpRelayProgressAfterCycle(
+      working,
+      username,
+      baseline,
+      successfulCycles,
+      target,
+    );
+    await delayRelayStep();
+    const didReachNext = await didReachRelayTarget();
+    return didReachNext;
+  }
+
+  const didReachTarget = await didReachRelayTarget();
+
+  if (didReachTarget && didApply) {
+    showAoToast(`Relay posts caught up (~${String(target)} credited).`);
+  }
+  return didApply;
+}
+
+async function didApplyRelayPostsAutomation(
+  snapshot: AchievementSnapshot,
+  settings: AchievementSettings,
+): Promise<boolean> {
+  if (!isAchievementAutomationEnabled(settings, 'relayPosts')) {
+    return false;
+  }
+  if (relayPostsLock.isRunning) {
+    console.log('[Achievements] relayPosts already running; skip');
+    return false;
+  }
+
+  let cooldowns = await loadAutomationCooldowns();
+  if (
+    cooldowns.relayPostsAbortedAt &&
+    isRecoverableRelayAbort(cooldowns.relayPostsAbortReason)
+  ) {
+    console.log(
+      '[Achievements] relayPosts clearing recoverable abort',
+      cooldowns.relayPostsAbortReason,
+    );
+    await clearRelayPostsAbort();
+    cooldowns = await loadAutomationCooldowns();
+  }
+  if (cooldowns.relayPostsAbortedAt) {
+    // Still try to clear a pending delete; do not create more while aborted.
+    if (cooldowns.relayPendingDeleteId) {
+      relayPostsLock.isRunning = true;
+      try {
+        const result = await resolvePendingRelayDelete(
+          cooldowns.relayPendingDeleteId,
+        );
+        return result === 'gone';
+      } finally {
+        relayPostsLock.isRunning = false;
+      }
+    }
+    console.warn(
+      '[Achievements] relayPosts aborted; toggle off/on after fixing delete',
+      cooldowns.relayPostsAbortReason,
+    );
+    return false;
+  }
+
+  if (
+    isRelayPostTargetReached(
+      snapshot.relayPostCount,
+      snapshot.items,
+      snapshot.relayPostCreditedCount,
+    )
+  ) {
+    return false;
+  }
+
+  relayPostsLock.isRunning = true;
+  try {
+    return await didRunRelayCreateDeleteLoop(
+      snapshot,
+      cooldowns.relayPendingDeleteId,
+    );
+  } finally {
+    relayPostsLock.isRunning = false;
+  }
+}
+
+/**
 AWA's `saved.border` / `saved.avatar` are often remapped product ids that are
 not in the gallery `data-id` list. Prefer a gallery id we previously saved;
 fall back to the saved id only when it appears in the gallery.
@@ -1249,8 +1659,8 @@ async function tryRotateGallerySlot(options: {
   selection: AvatarSelection;
   galleryId?: number;
 }> {
-  const { userId, slot, availableIds, lastGalleryId } = options;
-  let { workingSelection } = options;
+  const { userId, slot, availableIds, lastGalleryId, workingSelection } =
+    options;
   const beforeProductId = workingSelection[slot];
   const cursor = galleryRotationCursor(
     availableIds,
@@ -1264,7 +1674,22 @@ async function tryRotateGallerySlot(options: {
     lastGalleryId,
     candidates,
   });
-  for (const galleryId of candidates) {
+  async function tryCandidate(
+    index: number,
+  ): Promise<{
+    didChange: boolean;
+    detail: string;
+    selection: AvatarSelection;
+    galleryId?: number;
+  }> {
+    const galleryId = candidates[index];
+    if (galleryId === undefined) {
+      return {
+        didChange: false,
+        detail: `${slot} unchanged (tried ${String(candidates.length)} gallery ids; saved product ${beforeProductId ?? 'none'})`,
+        selection: workingSelection,
+      };
+    }
     try {
       const result = await saveVerifiedSlot({
         userId,
@@ -1281,16 +1706,15 @@ async function tryRotateGallerySlot(options: {
           'still',
           result.afterProductId ?? workingSelection[slot],
         );
-        continue;
+        return await tryCandidate(index + 1);
       }
-      workingSelection = {
-        ...workingSelection,
-        [slot]: result.afterProductId,
-      };
       return {
         didChange: true,
         detail: `${slot} ${beforeProductId ?? 'none'} → ${result.afterProductId} (gallery ${galleryId})`,
-        selection: workingSelection,
+        selection: {
+          ...workingSelection,
+          [slot]: result.afterProductId,
+        },
         galleryId,
       };
     } catch (error) {
@@ -1299,13 +1723,11 @@ async function tryRotateGallerySlot(options: {
         galleryId,
         error,
       );
+      return await tryCandidate(index + 1);
     }
   }
-  return {
-    didChange: false,
-    detail: `${slot} unchanged (tried ${String(candidates.length)} gallery ids; saved product ${beforeProductId ?? 'none'})`,
-    selection: workingSelection,
-  };
+
+  return tryCandidate(0);
 }
 
 async function saveCosmeticRotation(
@@ -1574,6 +1996,7 @@ async function didApplyAchievementAutomations(
     didApplyGameVaultAutomation(snapshot, settings),
     didApplyReadArticlesAutomation(snapshot, settings),
     didApplyWatchVideosAutomation(snapshot, settings),
+    didApplyRelayPostsAutomation(snapshot, settings),
   ]);
   return applied.some(Boolean);
 }

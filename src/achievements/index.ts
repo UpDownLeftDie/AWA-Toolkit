@@ -11,11 +11,21 @@ export {
 export {
   countRelayPostsFromDocument,
   effectiveRelayPostCount,
+  highestRelayPostThreshold,
+  isRelayPostTargetReached,
   RELAY_POST_GROUP,
   RELAY_POST_THRESHOLDS,
   relayPostCountFloorFromItems,
   withRelayPostCount,
+  withRelayPostCreditedCount,
 } from "./relayProgress";
+export {
+  parseDeleteToken,
+  parseRelayPostIdFromUrl,
+  scrapeRelayCreateForm,
+  RELAY_STEP_DELAY_MS,
+} from "./relayMutate";
+export { refreshAchievementsProgressUi } from "./ui";
 export {
   ACHIEVEMENT_STALE_MS,
   enrichSnapshotWithRelayPosts,

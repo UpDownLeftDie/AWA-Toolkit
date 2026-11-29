@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.7.0
+// @version      2.7.1
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -46,7 +46,7 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var settingsPopup_BAUZsU4F_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_CIHuTRvB_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -105,8 +105,8 @@
 		root.querySelector("#ao-preferred-twitch")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_BAUZsU4F = __esmMin((() => {
-		init_panels_BtZhVtBl();
+	var init_settingsPopup_CIHuTRvB = __esmMin((() => {
+		init_panels_DMsZEquU();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -8835,13 +8835,18 @@
 		});
 	}
 	function showAoToast(message) {
+		const host = document.querySelector("body");
+		if (!host) {
+			console.log("[AWA Toolkit]", message);
+			return;
+		}
 		ensureOptimizerStyles();
 		document.querySelector(`#${TOAST_ID}`)?.remove();
 		const toast = document.createElement("div");
 		toast.id = TOAST_ID;
 		toast.setAttribute("role", "status");
 		toast.textContent = message;
-		document.body.append(toast);
+		host.append(toast);
 		setTimeout(() => {
 			toast.remove();
 		}, TOAST_MS);
@@ -8914,19 +8919,30 @@
 	function relayPostTargetForId(id) {
 		return RELAY_POST_THRESHOLDS.find((row) => row.id === id)?.count;
 	}
+	function highestRelayPostThreshold() {
+		let max = 0;
+		for (const row of RELAY_POST_THRESHOLDS) max = Math.max(max, row.count);
+		return max;
+	}
 	function relayPostCountFloorFromItems(items) {
 		let floor = 0;
 		for (const row of RELAY_POST_THRESHOLDS) if (items[row.id]?.isEarned === true) floor = Math.max(floor, row.count);
 		return floor;
 	}
-	function effectiveRelayPostCount(scrapedCount, items) {
+	function effectiveRelayPostCount(scrapedCount, items, creditedCount = 0) {
 		const floor = relayPostCountFloorFromItems(items);
 		const live = scrapedCount ?? 0;
-		const count = Math.max(live, floor);
+		const count = Math.max(live, floor, creditedCount);
 		return {
 			count,
 			isEstimate: scrapedCount === void 0 || count > live
 		};
+	}
+	function isRelayPostTargetReached(scrapedCount, items, creditedCount = 0) {
+		const target = highestRelayPostThreshold();
+		const highest = RELAY_POST_THRESHOLDS.find((row) => row.count === target);
+		if (highest && items[highest.id]?.isEarned === true) return true;
+		return effectiveRelayPostCount(scrapedCount, items, creditedCount).count >= target;
 	}
 	function applyRelayPostCountToItems(items, postCount) {
 		const next = { ...items };
@@ -8943,23 +8959,242 @@
 		return next;
 	}
 	function withRelayPostCount(snapshot, postCount, userId) {
-		const items = applyRelayPostCountToItems(snapshot.items, postCount);
+		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, postCount, relayPostCountFloorFromItems(snapshot.items));
+		const items = applyRelayPostCountToItems(snapshot.items, credited);
 		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
 		const result = {
 			...snapshot,
 			items,
 			relayPostCount: postCount,
+			relayPostCreditedCount: credited,
 			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
 		};
 		if (userId !== void 0) result.userId = userId;
 		else if (snapshot.userId !== void 0) result.userId = snapshot.userId;
 		return result;
 	}
+	function withRelayPostCreditedCount(snapshot, creditedCount) {
+		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, creditedCount, relayPostCountFloorFromItems(snapshot.items), snapshot.relayPostCount ?? 0);
+		const items = applyRelayPostCountToItems(snapshot.items, credited);
+		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
+		return {
+			...snapshot,
+			items,
+			relayPostCreditedCount: credited,
+			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
+		};
+	}
+	function relayPostContentForNumber(postNumber) {
+		return `${RELAY_POST_CONTENT} #${String(postNumber)}`;
+	}
+	function relayDeleteTokenPath(postId) {
+		return `/relay/posts/delete-token/${postId}?_=${String(Date.now())}`;
+	}
+	function relayDeletePath(postId) {
+		return `/relay/posts/delete/${postId}`;
+	}
+	function relayPostPath(postId) {
+		return `/relay/${postId}`;
+	}
+	function parseRelayPostIdFromUrl(url) {
+		return /\/relay\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(url)?.[1];
+	}
+	function parseRelayPostIdFromHtml(html) {
+		const fromPath = parseRelayPostIdFromUrl(html);
+		if (fromPath) return fromPath;
+		return RELAY_POST_UUID.exec(html)?.[0];
+	}
+	function scrapeRelayCreateForm(document_) {
+		const form = document_.querySelector(`form[action*="/relay/posts/create"]`) ?? document_.querySelector("form[action$=\"/relay/posts/create\"]");
+		if (!form) return;
+		const token = form.querySelector("input[name=\"post[_token]\"]")?.value.trim();
+		if (!token) return;
+		const tagValue = form.querySelector("[name=\"post[tag]\"]")?.value.trim();
+		const tag = tagValue && tagValue.length > 0 ? tagValue : "7";
+		const actionAttribute = form.getAttribute("action")?.trim();
+		return {
+			action: actionAttribute && actionAttribute.length > 0 ? actionAttribute : RELAY_CREATE_PATH,
+			token,
+			tag
+		};
+	}
+	function buildRelayCreateFormData(form, content) {
+		const body = new FormData();
+		body.set("post[content]", content);
+		body.set("post[announcementTitle]", "");
+		body.set("post[embedUrl]", "");
+		body.set("post[images][0][image][fileObject]", new File([], ""));
+		body.set("post[images][0][imageAlt]", "");
+		body.set("post[tag]", form.tag);
+		body.set("post[_token]", form.token);
+		return body;
+	}
+	function tokenFromRecord(record) {
+		for (const key of [
+			"_token",
+			"token",
+			"csrf",
+			"csrfToken",
+			"csrf_token"
+		]) {
+			const value = record[key];
+			if (typeof value === "string" && value.trim().length > 0) return value.trim();
+		}
+	}
+	function tokenFromHtmlOrBare(trimmed) {
+		const inputMatch = /name=["']_token["'][^>]*value=["']([^"']+)["']/i.exec(trimmed) ?? /value=["']([^"']+)["'][^>]*name=["']_token["']/i.exec(trimmed);
+		if (inputMatch?.[1]) return inputMatch[1];
+		if (!trimmed.includes("<") && trimmed.length > 8) return trimmed;
+	}
+	function tokenFromParsedJson(parsed) {
+		if (typeof parsed !== "object" || !parsed) return;
+		const record = parsed;
+		const direct = tokenFromRecord(record);
+		if (direct) return direct;
+		if (typeof record.data === "object" && record.data) return tokenFromRecord(record.data);
+	}
+	function tokenFromStringPayload(payload) {
+		const trimmed = payload.trim();
+		if (trimmed.length === 0) return;
+		if (trimmed.startsWith("{") || trimmed.startsWith("[")) try {
+			const fromJson = tokenFromParsedJson(JSON.parse(trimmed));
+			if (fromJson) return fromJson;
+		} catch {}
+		return tokenFromHtmlOrBare(trimmed);
+	}
+	function parseDeleteToken(payload) {
+		if (typeof payload === "string") return tokenFromStringPayload(payload);
+		return tokenFromParsedJson(payload);
+	}
+	async function fetchRelayCreateForm(fetchImpl = fetch) {
+		const response = await fetchImpl(RELAY_PATH, { headers: { Accept: "text/html" } });
+		if (!response.ok) {
+			console.warn("[Achievements] relay create form fetch failed", response.status);
+			return;
+		}
+		return scrapeRelayCreateForm(new DOMParser().parseFromString(await response.text(), "text/html"));
+	}
+	function parseRelayPostIdFromCreateResponse(options) {
+		const fromLocation = options.locationHeader === void 0 || options.locationHeader === null ? void 0 : parseRelayPostIdFromUrl(options.locationHeader);
+		if (fromLocation) return fromLocation;
+		const fromUrl = parseRelayPostIdFromUrl(options.url);
+		if (fromUrl) return fromUrl;
+		if (/\/relay\/[0-9a-f-]{36}/i.test(options.url)) return parseRelayPostIdFromHtml(options.html);
+	}
+	async function createRelayPost(form, content = RELAY_POST_CONTENT, fetchImpl = fetch) {
+		const response = await fetchImpl(form.action, {
+			method: "POST",
+			headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" },
+			body: buildRelayCreateFormData(form, content)
+		});
+		const html = await response.text();
+		const postId = parseRelayPostIdFromCreateResponse({
+			url: response.url,
+			html,
+			locationHeader: response.headers.get("Location")
+		});
+		if (!postId) {
+			if (/\/relay\/my-feed/i.test(response.url)) throw new RelayCreateRateLimitedError(`createRelayPost rate-limited (status ${String(response.status)}, url ${response.url})`);
+			throw new Error(`createRelayPost: missing post id (status ${String(response.status)}, url ${response.url})`);
+		}
+		console.log("[Achievements] relay created", { postId });
+		return postId;
+	}
+	async function fetchRelayDeleteToken(postId, fetchImpl = fetch) {
+		const response = await fetchImpl(relayDeleteTokenPath(postId), {
+			method: "GET",
+			headers: {
+				Accept: "application/json, text/javascript, */*; q=0.01",
+				"X-Requested-With": "XMLHttpRequest"
+			}
+		});
+		const text = await response.text();
+		if (!response.ok) throw new Error(`delete-token failed: ${String(response.status)} ${text.slice(0, 120)}`);
+		const token = parseDeleteToken(text);
+		if (!token) throw new Error(`delete-token: could not parse _token (${text.slice(0, 160)})`);
+		console.log("[Achievements] relay delete-token ok", { postId });
+		return token;
+	}
+	async function deleteRelayPost(postId, token, fetchImpl = fetch) {
+		const body = new URLSearchParams({ _token: token });
+		const response = await fetchImpl(relayDeletePath(postId), {
+			method: "POST",
+			headers: {
+				Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+				"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+			},
+			body,
+			redirect: "manual"
+		});
+		if (response.ok || response.status === 0 || response.status >= 300 && response.status < 400) {
+			console.log("[Achievements] relay delete posted", {
+				postId,
+				status: response.status
+			});
+			return;
+		}
+		let detail = "";
+		try {
+			detail = (await response.text()).slice(0, 120);
+		} catch {}
+		throw new Error(`delete failed: ${String(response.status)} ${detail}`);
+	}
+	function doesRelayPostExistInHtml(html, postId) {
+		const needle = postId.toLowerCase();
+		const haystack = html.toLowerCase();
+		if (haystack.includes(`data-post-id="${needle}"`)) return true;
+		if (haystack.includes(`data-post-id='${needle}'`)) return true;
+		return haystack.includes(`/relay/${needle}`);
+	}
+	async function doesRelayPostStillExist(postId, fetchImpl = fetch) {
+		const response = await fetchImpl(relayPostPath(postId), { headers: { Accept: "text/html" } });
+		if (response.status === 404) return false;
+		if (!response.ok) return true;
+		if (!response.url.toLowerCase().includes(postId.toLowerCase())) return false;
+		return doesRelayPostExistInHtml(await response.text(), postId);
+	}
+	async function deleteRelayPostAndVerify(postId, options = {}) {
+		const fetchImpl = options.fetchImpl ?? fetch;
+		if (!(options.shouldForceDelete === true) && !await doesRelayPostStillExist(postId, fetchImpl)) {
+			console.log("[Achievements] relay already gone before delete", { postId });
+			return { isGone: true };
+		}
+		const delayMs = options.delayMs ?? 7e3;
+		const delay = options.delay ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+		const token = await fetchRelayDeleteToken(postId, fetchImpl);
+		await delay(delayMs);
+		await deleteRelayPost(postId, token, fetchImpl);
+		await delay(delayMs);
+		const doesStillExist = await doesRelayPostStillExist(postId, fetchImpl);
+		console.log("[Achievements] relay delete verify", {
+			postId,
+			isGone: !doesStillExist
+		});
+		return { isGone: !doesStillExist };
+	}
 	function utcDateString(now = new Date()) {
 		return now.toISOString().slice(0, 10);
 	}
 	function utcMonthString(now = new Date()) {
 		return now.toISOString().slice(0, 7);
+	}
+	function readOptionalString(record, key, options = {}) {
+		const value = record[key];
+		if (typeof value !== "string") return;
+		if (options.requireNonEmpty === true && value.length === 0) return;
+		return value;
+	}
+	function readOptionalFiniteNumber(record, key) {
+		const value = record[key];
+		return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+	}
+	function assignOptionalString(target, key, record, options = {}) {
+		const value = readOptionalString(record, key, options);
+		if (value !== void 0) target[key] = value;
+	}
+	function assignOptionalNumber(target, key, record) {
+		const value = readOptionalFiniteNumber(record, key);
+		if (value !== void 0) target[key] = value;
 	}
 	async function loadAutomationCooldowns() {
 		try {
@@ -8969,15 +9204,19 @@
 			if (typeof parsed !== "object" || !parsed) return {};
 			const p = parsed;
 			const result = {};
-			if (typeof p.borderRotatedDate === "string") result.borderRotatedDate = p.borderRotatedDate;
-			if (typeof p.borderGalleryId === "number" && Number.isFinite(p.borderGalleryId)) result.borderGalleryId = p.borderGalleryId;
-			if (typeof p.avatarRotatedDate === "string") result.avatarRotatedDate = p.avatarRotatedDate;
-			if (typeof p.avatarGalleryId === "number" && Number.isFinite(p.avatarGalleryId)) result.avatarGalleryId = p.avatarGalleryId;
-			if (typeof p.aboutMeSubmittedMonth === "string") result.aboutMeSubmittedMonth = p.aboutMeSubmittedMonth;
-			if (typeof p.visitPagesDate === "string") result.visitPagesDate = p.visitPagesDate;
-			if (typeof p.watchVideosDate === "string") result.watchVideosDate = p.watchVideosDate;
-			if (typeof p.readArticlesDate === "string") result.readArticlesDate = p.readArticlesDate;
-			if (typeof p.gameVaultDate === "string") result.gameVaultDate = p.gameVaultDate;
+			assignOptionalString(result, "borderRotatedDate", p);
+			assignOptionalNumber(result, "borderGalleryId", p);
+			assignOptionalString(result, "avatarRotatedDate", p);
+			assignOptionalNumber(result, "avatarGalleryId", p);
+			assignOptionalString(result, "aboutMeSubmittedMonth", p);
+			assignOptionalString(result, "visitPagesDate", p);
+			assignOptionalString(result, "watchVideosDate", p);
+			assignOptionalString(result, "readArticlesDate", p);
+			assignOptionalString(result, "gameVaultDate", p);
+			assignOptionalString(result, "relayPendingDeleteId", p, { requireNonEmpty: true });
+			assignOptionalString(result, "relayPostsAbortedAt", p, { requireNonEmpty: true });
+			assignOptionalString(result, "relayPostsAbortReason", p, { requireNonEmpty: true });
+			assignOptionalString(result, "relayLastCreateAt", p, { requireNonEmpty: true });
 			return result;
 		} catch {
 			return {};
@@ -9299,6 +9538,8 @@
 			};
 			if (incoming.userId !== void 0) thin.userId = incoming.userId;
 			if (incoming.relayPostCount !== void 0) thin.relayPostCount = incoming.relayPostCount;
+			const thinCredited = Math.max(incoming.relayPostCreditedCount ?? 0, existing.relayPostCreditedCount ?? 0);
+			if (thinCredited > 0) thin.relayPostCreditedCount = thinCredited;
 			return thin;
 		}
 		const items = { ...existing.items };
@@ -9322,6 +9563,8 @@
 		if (userId !== void 0) merged.userId = userId;
 		const relayPostCount = incoming.relayPostCount ?? existing.relayPostCount;
 		if (relayPostCount !== void 0) merged.relayPostCount = relayPostCount;
+		const relayPostCreditedCount = Math.max(incoming.relayPostCreditedCount ?? 0, existing.relayPostCreditedCount ?? 0);
+		if (relayPostCreditedCount > 0) merged.relayPostCreditedCount = relayPostCreditedCount;
 		return merged;
 	}
 	async function saveAchievementSnapshot(snapshot) {
@@ -9448,7 +9691,9 @@
 	}
 	async function visitPathsWithBudget(paths) {
 		const deadline = Date.now() + AUTOMATION_BATCH_BUDGET_MS;
-		for (const path of paths) {
+		async function visitNext(index) {
+			const path = paths[index];
+			if (path === void 0) return;
 			const remaining = deadline - Date.now();
 			if (remaining <= 0) {
 				console.warn("[Achievements] automation budget exceeded; skipping remaining visits");
@@ -9456,7 +9701,9 @@
 			}
 			const timeoutMs = Math.min(AUTOMATION_VISIT_TIMEOUT_MS, remaining);
 			await raceWithTimeout(visitPath(path), timeoutMs);
+			await visitNext(index + 1);
 		}
+		await visitNext(0);
 	}
 	function parsePersonalizationItemIds(document_, type) {
 		const ids = new Set();
@@ -9595,6 +9842,190 @@
 		if (cooldowns.borderRotatedDate !== today) return true;
 		return isForce && requiresExtraBorderVariety(snapshot);
 	}
+	function delayRelayStep(ms = RELAY_STEP_DELAY_MS) {
+		return delay$2(ms);
+	}
+	async function clearRelayPendingDelete() {
+		await saveAutomationCooldowns({ relayPendingDeleteId: "" });
+	}
+	async function abortRelayPosts(reason) {
+		console.warn("[Achievements] relayPosts aborted", reason);
+		await saveAutomationCooldowns({
+			relayPostsAbortedAt: new Date().toISOString(),
+			relayPostsAbortReason: reason
+		});
+		showAoToast(`Relay post automation stopped: ${reason}`);
+	}
+	async function clearRelayPostsAbort() {
+		await saveAutomationCooldowns({
+			relayPostsAbortedAt: "",
+			relayPostsAbortReason: ""
+		});
+	}
+	async function syncRelayProgressSnapshot(snapshot, username) {
+		const refreshed = await refreshSnapshotAfterAutomation(snapshot, username);
+		return enrichSnapshotWithRelayPosts({
+			...refreshed,
+			...snapshot.relayPostCreditedCount !== void 0 && { relayPostCreditedCount: Math.max(refreshed.relayPostCreditedCount ?? 0, snapshot.relayPostCreditedCount) }
+		}, username);
+	}
+	async function publishRelayProgress(snapshot, progress, target) {
+		const next = withRelayPostCreditedCount(snapshot, progress);
+		await saveAchievementSnapshot(next);
+		await refreshAchievementsProgressUi(next);
+		console.log("[Achievements] relayPosts progress", {
+			progress,
+			target,
+			credited: next.relayPostCreditedCount
+		});
+		return next;
+	}
+	async function resolvePendingRelayDelete(pendingId) {
+		const { isGone } = await deleteRelayPostAndVerify(pendingId, { delay: delayRelayStep });
+		if (!isGone) {
+			await abortRelayPosts(`could not delete relay ${pendingId} (post still exists)`);
+			return "stuck";
+		}
+		await clearRelayPendingDelete();
+		await clearRelayPostsAbort();
+		return "gone";
+	}
+	async function waitForRelayCreateCooldown() {
+		const cooldowns = await loadAutomationCooldowns();
+		const lastMs = cooldowns.relayLastCreateAt ? Date.parse(cooldowns.relayLastCreateAt) : NaN;
+		if (Number.isNaN(lastMs)) return;
+		const waitMs = Math.max(0, lastMs + RELAY_CREATE_COOLDOWN_MS - Date.now());
+		if (waitMs <= 0) return;
+		console.log("[Achievements] relayPosts waiting for create cooldown", { waitMs });
+		showAoToast(`Relay posts: waiting ${String(Math.ceil(waitMs / 1e3))}s before next create…`);
+		await delay$2(waitMs);
+	}
+	async function createRelayPostWithCooldown(postNumber) {
+		async function attemptCreate(attempt) {
+			await waitForRelayCreateCooldown();
+			const form = await fetchRelayCreateForm();
+			if (!form) throw new Error("could not scrape Relay create form / CSRF token");
+			try {
+				const postId = await createRelayPost(form, relayPostContentForNumber(postNumber));
+				await saveAutomationCooldowns({ relayLastCreateAt: new Date().toISOString() });
+				return postId;
+			} catch (error) {
+				if (!(error instanceof RelayCreateRateLimitedError)) throw error;
+				console.warn("[Achievements] relayPosts create rate-limited; will retry", {
+					attempt,
+					postNumber
+				});
+				await saveAutomationCooldowns({ relayLastCreateAt: new Date().toISOString() });
+				showAoToast(`Relay posts: rate-limited on #${String(postNumber)}, retrying after cooldown…`);
+				return await attemptCreate(attempt + 1);
+			}
+		}
+		return attemptCreate(1);
+	}
+	function isRecoverableRelayAbort(reason) {
+		if (!reason) return false;
+		return /rate-limited|my-feed|missing post id/i.test(reason);
+	}
+	async function runOneRelayCreateDeleteCycle(postNumber) {
+		let postId;
+		try {
+			postId = await createRelayPostWithCooldown(postNumber);
+		} catch (error) {
+			await abortRelayPosts(`create failed: ${error instanceof Error ? error.message : String(error)}`);
+			return "error";
+		}
+		await saveAutomationCooldowns({ relayPendingDeleteId: postId });
+		console.log("[Achievements] relayPosts pending delete", {
+			postId,
+			postNumber
+		});
+		await delayRelayStep();
+		let verified;
+		try {
+			verified = await deleteRelayPostAndVerify(postId, {
+				delay: delayRelayStep,
+				shouldForceDelete: true
+			});
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			await abortRelayPosts(`delete failed for ${postId}: ${message}`);
+			return "error";
+		}
+		if (!verified.isGone) {
+			await abortRelayPosts(`could not delete relay ${postId} (post still exists)`);
+			return "stuck";
+		}
+		await clearRelayPendingDelete();
+		showAoToast(`Deleted Relay post #${String(postNumber)}`);
+		return "ok";
+	}
+	function relayProgressValue(snapshot) {
+		return effectiveRelayPostCount(snapshot.relayPostCount, snapshot.items, snapshot.relayPostCreditedCount).count;
+	}
+	async function bumpRelayProgressAfterCycle(working, username, baseline, successfulCycles, target) {
+		const synced = await syncRelayProgressSnapshot(working, username);
+		return publishRelayProgress(synced, Math.max(baseline + successfulCycles, relayProgressValue(synced)), target);
+	}
+	async function didRunRelayCreateDeleteLoop(snapshot, pendingDeleteId) {
+		let working = snapshot;
+		const username = readUsernameFromDocument(document) ?? snapshot.username;
+		const baseline = relayProgressValue(working);
+		let successfulCycles = 0;
+		const target = highestRelayPostThreshold();
+		let didApply = false;
+		showAoToast(`Relay posts: creating toward ${String(target)} (deletes after each)…`);
+		if (pendingDeleteId) {
+			if (await resolvePendingRelayDelete(pendingDeleteId) === "stuck") return false;
+			didApply = true;
+			successfulCycles += 1;
+			working = await bumpRelayProgressAfterCycle(working, username, baseline, successfulCycles, target);
+			await delayRelayStep();
+		}
+		async function didReachRelayTarget() {
+			const progress = Math.max(relayProgressValue(working), baseline + successfulCycles);
+			if (isRelayPostTargetReached(working.relayPostCount, working.items, working.relayPostCreditedCount) || progress >= target) return true;
+			if (await runOneRelayCreateDeleteCycle(progress + 1) !== "ok") return false;
+			didApply = true;
+			successfulCycles += 1;
+			working = await bumpRelayProgressAfterCycle(working, username, baseline, successfulCycles, target);
+			await delayRelayStep();
+			return await didReachRelayTarget();
+		}
+		if (await didReachRelayTarget() && didApply) showAoToast(`Relay posts caught up (~${String(target)} credited).`);
+		return didApply;
+	}
+	async function didApplyRelayPostsAutomation(snapshot, settings) {
+		if (!isAchievementAutomationEnabled(settings, "relayPosts")) return false;
+		if (relayPostsLock.isRunning) {
+			console.log("[Achievements] relayPosts already running; skip");
+			return false;
+		}
+		let cooldowns = await loadAutomationCooldowns();
+		if (cooldowns.relayPostsAbortedAt && isRecoverableRelayAbort(cooldowns.relayPostsAbortReason)) {
+			console.log("[Achievements] relayPosts clearing recoverable abort", cooldowns.relayPostsAbortReason);
+			await clearRelayPostsAbort();
+			cooldowns = await loadAutomationCooldowns();
+		}
+		if (cooldowns.relayPostsAbortedAt) {
+			if (cooldowns.relayPendingDeleteId) {
+				relayPostsLock.isRunning = true;
+				try {
+					return await resolvePendingRelayDelete(cooldowns.relayPendingDeleteId) === "gone";
+				} finally {
+					relayPostsLock.isRunning = false;
+				}
+			}
+			console.warn("[Achievements] relayPosts aborted; toggle off/on after fixing delete", cooldowns.relayPostsAbortReason);
+			return false;
+		}
+		if (isRelayPostTargetReached(snapshot.relayPostCount, snapshot.items, snapshot.relayPostCreditedCount)) return false;
+		relayPostsLock.isRunning = true;
+		try {
+			return await didRunRelayCreateDeleteLoop(snapshot, cooldowns.relayPendingDeleteId);
+		} finally {
+			relayPostsLock.isRunning = false;
+		}
+	}
 	function galleryRotationCursor(availableIds, savedProductId, lastGalleryId) {
 		if (lastGalleryId !== void 0 && availableIds.includes(lastGalleryId)) return lastGalleryId;
 		if (savedProductId !== void 0 && availableIds.includes(savedProductId)) return savedProductId;
@@ -9636,8 +10067,7 @@
 		};
 	}
 	async function tryRotateGallerySlot(options) {
-		const { userId, slot, availableIds, lastGalleryId } = options;
-		let { workingSelection } = options;
+		const { userId, slot, availableIds, lastGalleryId, workingSelection } = options;
 		const beforeProductId = workingSelection[slot];
 		const cursor = galleryRotationCursor(availableIds, beforeProductId, lastGalleryId);
 		const candidates = galleryCandidatesAfter(availableIds, cursor);
@@ -9647,37 +10077,41 @@
 			lastGalleryId,
 			candidates
 		});
-		for (const galleryId of candidates) try {
-			const result = await saveVerifiedSlot({
-				userId,
-				base: workingSelection,
-				slot,
-				galleryId,
-				beforeProductId: workingSelection[slot],
-				availableIds
-			});
-			if (!result.didChange) {
-				console.warn(`[Achievements] profileCosmetics: ${slot} gallery id did not stick`, galleryId, "still", result.afterProductId ?? workingSelection[slot]);
-				continue;
+		async function tryCandidate(index) {
+			const galleryId = candidates[index];
+			if (galleryId === void 0) return {
+				didChange: false,
+				detail: `${slot} unchanged (tried ${String(candidates.length)} gallery ids; saved product ${beforeProductId ?? "none"})`,
+				selection: workingSelection
+			};
+			try {
+				const result = await saveVerifiedSlot({
+					userId,
+					base: workingSelection,
+					slot,
+					galleryId,
+					beforeProductId: workingSelection[slot],
+					availableIds
+				});
+				if (!result.didChange) {
+					console.warn(`[Achievements] profileCosmetics: ${slot} gallery id did not stick`, galleryId, "still", result.afterProductId ?? workingSelection[slot]);
+					return await tryCandidate(index + 1);
+				}
+				return {
+					didChange: true,
+					detail: `${slot} ${beforeProductId ?? "none"} → ${result.afterProductId} (gallery ${galleryId})`,
+					selection: {
+						...workingSelection,
+						[slot]: result.afterProductId
+					},
+					galleryId
+				};
+			} catch (error) {
+				console.warn(`[Achievements] profileCosmetics: ${slot} save error`, galleryId, error);
+				return await tryCandidate(index + 1);
 			}
-			workingSelection = {
-				...workingSelection,
-				[slot]: result.afterProductId
-			};
-			return {
-				didChange: true,
-				detail: `${slot} ${beforeProductId ?? "none"} → ${result.afterProductId} (gallery ${galleryId})`,
-				selection: workingSelection,
-				galleryId
-			};
-		} catch (error) {
-			console.warn(`[Achievements] profileCosmetics: ${slot} save error`, galleryId, error);
 		}
-		return {
-			didChange: false,
-			detail: `${slot} unchanged (tried ${String(candidates.length)} gallery ids; saved product ${beforeProductId ?? "none"})`,
-			selection: workingSelection
-		};
+		return tryCandidate(0);
 	}
 	async function saveCosmeticRotation(snapshot, state, cooldowns, today, isForce) {
 		if (state.userId === void 0) return {
@@ -9824,7 +10258,8 @@
 			didApplyProfileCosmeticsAutomation(snapshot, settings, isForce),
 			didApplyGameVaultAutomation(snapshot, settings),
 			didApplyReadArticlesAutomation(snapshot, settings),
-			didApplyWatchVideosAutomation(snapshot, settings)
+			didApplyWatchVideosAutomation(snapshot, settings),
+			didApplyRelayPostsAutomation(snapshot, settings)
 		])).some(Boolean);
 	}
 	async function runAchievementAutomations(snapshot, settings, options = {}) {
@@ -9974,7 +10409,9 @@
 		}
 		if (key === "visitPages") return cooldowns.visitPagesDate === today;
 		if (key === "watchVideos") return cooldowns.watchVideosDate === today;
-		return (key === "readArticles" ? cooldowns.readArticlesDate : cooldowns.gameVaultDate) === today;
+		if (key === "readArticles") return cooldowns.readArticlesDate === today;
+		if (key === "gameVault") return cooldowns.gameVaultDate === today;
+		return false;
 	}
 	function resolveAchievementHref(href, username) {
 		return username && href.includes("{username}") ? href.split("{username}").join(encodeURIComponent(username)) : href;
@@ -9997,8 +10434,8 @@
 		if (!snapshot || achievement.group !== "relay-post") return;
 		const target = relayPostTargetForId(achievement.id);
 		if (target === void 0) return;
-		const { count, isEstimate } = effectiveRelayPostCount(snapshot.relayPostCount, snapshot.items);
-		if (snapshot.relayPostCount === void 0 && count <= 0) return;
+		const { count, isEstimate } = effectiveRelayPostCount(snapshot.relayPostCount, snapshot.items, snapshot.relayPostCreditedCount);
+		if (snapshot.relayPostCount === void 0 && snapshot.relayPostCreditedCount === void 0 && count <= 0) return;
 		const countLabel = isEstimate ? `~${String(count)}` : String(count);
 		const reasonExtra = isEstimate ? ` About ${String(count)} credited so far (live list can under-count after deletes).` : ` You've posted ${String(count)} so far.`;
 		return {
@@ -10146,7 +10583,7 @@
 		const master = renderSwitch({
 			id: "ao-ach-run-automatically",
 			title: "Run automatically",
-			hint: "On each Refresh, do the safe background actions for achievements: visit FAQ/Hive, save your About Me, rotate your border, open video pages, open news posts, and enter Game Vault when those are still unearned. Does not post Relays or spend ARP.",
+			hint: "On each Refresh, do background achievement actions: visit FAQ/Hive, save About Me, rotate border/avatar, open videos/news, enter Game Vault, and create→delete Relay posts (seconds apart) until post-count achievements are earned. Does not spend ARP.",
 			isChecked: isAutoOn
 		});
 		if (options.masterOnly === true) return master;
@@ -10168,6 +10605,20 @@
       ${contents}
     </div>
   `;
+	}
+	async function refreshAchievementsProgressUi(snapshot) {
+		const roots = document.querySelectorAll("[id=\"ao-achievements\"]");
+		if (roots.length === 0) return;
+		const html = renderAchievementsPanel({
+			snapshot,
+			settings: await getAchievementSettings(),
+			isEnabled: true
+		});
+		const template = document.createElement("template");
+		template.innerHTML = html.trim();
+		const next = template.content.firstElementChild;
+		if (!next) return;
+		for (const root of roots) root.replaceWith(next.cloneNode(true));
 	}
 	function renderAchievementsControlBlock(options) {
 		if (!options.isHelperEnabled) return "";
@@ -10235,13 +10686,7 @@
 				await saveArtifactSettings({ achievementsEnabled: true });
 				await saveAchievementSettings({
 					runAutomatically: true,
-					automations: {
-						visitPages: true,
-						profileCosmetics: true,
-						watchVideos: true,
-						readArticles: true,
-						gameVault: true
-					}
+					automations: Object.fromEntries(ACHIEVEMENT_AUTOMATION_KEYS.map((key) => [key, true]))
 				});
 				syncAchievementAutoEnabled(root, true);
 				for (const key of ACHIEVEMENT_AUTOMATION_KEYS) {
@@ -10259,6 +10704,10 @@
 	}
 	async function saveAutomation(key, isEnabled) {
 		await saveAchievementSettings({ automations: { [key]: isEnabled } });
+		if (key === "relayPosts" && !isEnabled) await saveAutomationCooldowns({
+			relayPostsAbortedAt: "",
+			relayPostsAbortReason: ""
+		});
 	}
 	function delay$1(ms) {
 		return new Promise((resolve) => {
@@ -11872,7 +12321,9 @@
 		for (const login of missing) if (!titleCache.entries.has(login)) titleCache.entries.delete(login);
 	}
 	async function refreshTitleCache(accessToken, logins) {
-		for (let offset = 0; offset < logins.length; offset += BATCH_SIZE) await fetchAndCacheTitleBatch(accessToken, logins.slice(offset, offset + BATCH_SIZE));
+		const batches = [];
+		for (let offset = 0; offset < logins.length; offset += BATCH_SIZE) batches.push(logins.slice(offset, offset + BATCH_SIZE));
+		await Promise.all(batches.map((batch) => fetchAndCacheTitleBatch(accessToken, batch)));
 		schedulePersistTitleCache();
 	}
 	async function fetchTwitchStreamTitles(logins) {
@@ -12126,7 +12577,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_BAUZsU4F(), settingsPopup_BAUZsU4F_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_CIHuTRvB(), settingsPopup_CIHuTRvB_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -12621,7 +13072,9 @@
 			return saveAchievementSnapshot(achievements);
 		}
 		const cached = await loadAchievementSnapshot();
-		if (options.isRemote || options.shouldForceSite || requiresAchievementHydrate(cached, true, options.shouldForceSite)) {
+		const isNeedsFetch = options.isRemote || options.shouldForceSite || requiresAchievementHydrate(cached, true, options.shouldForceSite);
+		const isNeedsAutomations = options.achievementSettings.runAutomatically && cached !== void 0;
+		if (isNeedsFetch || isNeedsAutomations) {
 			const ensureOptions = {
 				force: options.shouldForceSite || !cached || Object.keys(cached.items).length === 0,
 				isUserRefresh: options.shouldForceSite
@@ -14647,7 +15100,7 @@
 		});
 		bindAchievementOpenButtons(tree, () => injectAchievementsPanel({ force: true }));
 		bindAchievementHelperSwitch(tree, () => repaintAchievementsPanelSettings());
-		bindAchievementAutomationSwitches(tree, () => repaintAchievementsPanelSettings());
+		bindAchievementAutomationSwitches(tree, () => injectAchievementsPanel({ force: true }));
 	}
 	async function injectAchievementsPanel(options = {}) {
 		if (!isAchievementsPage()) return;
@@ -14711,8 +15164,8 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_ARTICLE_LIMIT, AUTOMATION_VIDEO_LIMIT, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_BtZhVtBl = __esmMin((() => {
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_ARTICLE_LIMIT, AUTOMATION_VIDEO_LIMIT, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_DMsZEquU = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -15923,7 +16376,8 @@
 			"profileCosmetics",
 			"watchVideos",
 			"readArticles",
-			"gameVault"
+			"gameVault",
+			"relayPosts"
 		];
 		ACHIEVEMENT_AUTOMATION_COPY = {
 			visitPages: {
@@ -15945,6 +16399,10 @@
 			gameVault: {
 				title: "Enter Game Vault",
 				hint: "Loads the Game Vault page in the background when Enter Game-Vault is still unearned."
+			},
+			relayPosts: {
+				title: "Post & delete Relays",
+				hint: "Creates Relay posts then deletes them (~65s between creates) until the highest post-count achievement is earned. Stops only if a delete fails while the post still exists."
 			}
 		};
 		FAQ_PATH = "/faq-contact";
@@ -16202,21 +16660,24 @@
 				hint: "Post one Relay (community post).",
 				href: RELAY_PATH,
 				hrefLabel: "Open Relay",
-				aliases: ["Post a Relay"]
+				aliases: ["Post a Relay"],
+				automation: "relayPosts"
 			}),
 			define("Post 10 Relays", "relay", {
 				group: "relay-post",
 				rank: 2,
 				hint: "Post 10 Relays.",
 				href: RELAY_PATH,
-				hrefLabel: "Open Relay"
+				hrefLabel: "Open Relay",
+				automation: "relayPosts"
 			}),
 			define("Post 50 relays", "relay", {
 				group: "relay-post",
 				rank: 3,
 				hint: "Post 50 Relays.",
 				href: RELAY_PATH,
-				hrefLabel: "Open Relay"
+				hrefLabel: "Open Relay",
+				automation: "relayPosts"
 			}),
 			define("Comment on a relay", "relay", {
 				group: "relay-comment",
@@ -16797,6 +17258,17 @@
 				count: 50
 			}
 		];
+		RELAY_CREATE_PATH = "/relay/posts/create";
+		RELAY_POST_CONTENT = "Relay post";
+		RELAY_STEP_DELAY_MS = 7e3;
+		RELAY_CREATE_COOLDOWN_MS = 65e3;
+		RelayCreateRateLimitedError = class extends Error {
+			constructor(message = "relay create rate-limited (response was my-feed, no post id)") {
+				super(message);
+				this.name = "RelayCreateRateLimitedError";
+			}
+		};
+		RELAY_POST_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 		SETTINGS_KEY = "achievementSettings";
 		COOLDOWNS_KEY = "achievementCooldowns";
 		DEFAULT_AUTOMATIONS = {
@@ -16804,7 +17276,8 @@
 			profileCosmetics: false,
 			watchVideos: false,
 			readArticles: false,
-			gameVault: false
+			gameVault: false,
+			relayPosts: false
 		};
 		defaultAchievementSettings = {
 			runAutomatically: false,
@@ -16830,6 +17303,7 @@
 		].join(", ");
 		MIN_FRESH_ITEM_COUNT = 15;
 		profileCosmeticsLock = { isRunning: false };
+		relayPostsLock = { isRunning: false };
 		MAX_ACTION_TODOS = 8;
 		MAX_INFORM_TODOS = 3;
 		BORDER_GROUPS = new Set([
@@ -16965,7 +17439,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_BtZhVtBl();
+	init_panels_DMsZEquU();
 	var defaultSettings = {
 		higherTier: "hide",
 		autoSyncTier: true,

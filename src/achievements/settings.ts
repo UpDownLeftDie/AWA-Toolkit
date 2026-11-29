@@ -54,6 +54,23 @@ export interface AutomationCooldowns {
   watchVideosDate?: string;
   readArticlesDate?: string;
   gameVaultDate?: string;
+  /**
+  Relay post uuid waiting for delete (create succeeded; delete not confirmed).
+  */
+  relayPendingDeleteId?: string;
+  /**
+  ISO timestamp when relay create/delete aborted (stuck delete).
+  Empty/absent means not aborted.
+  */
+  relayPostsAbortedAt?: string;
+  /**
+  Short reason for the last relayPosts abort.
+  */
+  relayPostsAbortReason?: string;
+  /**
+  ISO timestamp of the last successful relay create (for AWA's ~60s cooldown).
+  */
+  relayLastCreateAt?: string;
 }
 
 export function utcDateString(now = new Date()): string {
@@ -64,6 +81,52 @@ export function utcMonthString(now = new Date()): string {
   return now.toISOString().slice(0, 7); // YYYY-MM
 }
 
+function readOptionalString(
+  record: Record<string, unknown>,
+  key: string,
+  options: { requireNonEmpty?: boolean } = {},
+): string | undefined {
+  const value = record[key];
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  if (options.requireNonEmpty === true && value.length === 0) {
+    return undefined;
+  }
+  return value;
+}
+
+function readOptionalFiniteNumber(
+  record: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const value = record[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function assignOptionalString(
+  target: AutomationCooldowns,
+  key: keyof AutomationCooldowns,
+  record: Record<string, unknown>,
+  options: { requireNonEmpty?: boolean } = {},
+): void {
+  const value = readOptionalString(record, key, options);
+  if (value !== undefined) {
+    (target as Record<string, unknown>)[key] = value;
+  }
+}
+
+function assignOptionalNumber(
+  target: AutomationCooldowns,
+  key: "borderGalleryId" | "avatarGalleryId",
+  record: Record<string, unknown>,
+): void {
+  const value = readOptionalFiniteNumber(record, key);
+  if (value !== undefined) {
+    target[key] = value;
+  }
+}
+
 export async function loadAutomationCooldowns(): Promise<AutomationCooldowns> {
   try {
     const raw: string | undefined = await GM.getValue(COOLDOWNS_KEY);
@@ -72,33 +135,27 @@ export async function loadAutomationCooldowns(): Promise<AutomationCooldowns> {
     if (typeof parsed !== "object" || !parsed) return {};
     const p = parsed as Record<string, unknown>;
     const result: AutomationCooldowns = {};
-    if (typeof p.borderRotatedDate === "string") {
-      result.borderRotatedDate = p.borderRotatedDate;
-    }
-    if (typeof p.borderGalleryId === "number" && Number.isFinite(p.borderGalleryId)) {
-      result.borderGalleryId = p.borderGalleryId;
-    }
-    if (typeof p.avatarRotatedDate === "string") {
-      result.avatarRotatedDate = p.avatarRotatedDate;
-    }
-    if (typeof p.avatarGalleryId === "number" && Number.isFinite(p.avatarGalleryId)) {
-      result.avatarGalleryId = p.avatarGalleryId;
-    }
-    if (typeof p.aboutMeSubmittedMonth === "string") {
-      result.aboutMeSubmittedMonth = p.aboutMeSubmittedMonth;
-    }
-    if (typeof p.visitPagesDate === "string") {
-      result.visitPagesDate = p.visitPagesDate;
-    }
-    if (typeof p.watchVideosDate === "string") {
-      result.watchVideosDate = p.watchVideosDate;
-    }
-    if (typeof p.readArticlesDate === "string") {
-      result.readArticlesDate = p.readArticlesDate;
-    }
-    if (typeof p.gameVaultDate === "string") {
-      result.gameVaultDate = p.gameVaultDate;
-    }
+    assignOptionalString(result, "borderRotatedDate", p);
+    assignOptionalNumber(result, "borderGalleryId", p);
+    assignOptionalString(result, "avatarRotatedDate", p);
+    assignOptionalNumber(result, "avatarGalleryId", p);
+    assignOptionalString(result, "aboutMeSubmittedMonth", p);
+    assignOptionalString(result, "visitPagesDate", p);
+    assignOptionalString(result, "watchVideosDate", p);
+    assignOptionalString(result, "readArticlesDate", p);
+    assignOptionalString(result, "gameVaultDate", p);
+    assignOptionalString(result, "relayPendingDeleteId", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalString(result, "relayPostsAbortedAt", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalString(result, "relayPostsAbortReason", p, {
+      requireNonEmpty: true,
+    });
+    assignOptionalString(result, "relayLastCreateAt", p, {
+      requireNonEmpty: true,
+    });
     return result;
   } catch {
     return {};
@@ -118,6 +175,7 @@ const DEFAULT_AUTOMATIONS: AchievementAutomationToggles = {
   watchVideos: false,
   readArticles: false,
   gameVault: false,
+  relayPosts: false,
 };
 
 export const defaultAchievementSettings: AchievementSettings = {

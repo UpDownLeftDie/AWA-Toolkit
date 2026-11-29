@@ -77,6 +77,17 @@ export function nextRelayPostTarget(count: number): number | undefined {
 }
 
 /**
+Highest relay-post achievement threshold (today 50; grows if a Post 100 tier is added).
+*/
+export function highestRelayPostThreshold(): number {
+  let max = 0;
+  for (const row of RELAY_POST_THRESHOLDS) {
+    max = Math.max(max, row.count);
+  }
+  return max;
+}
+
+/**
 Floor from earned relay-post tiers. Deleted posts still count on AWA's side,
 so a scraped live list can under-count after deletes.
 */
@@ -93,20 +104,39 @@ export function relayPostCountFloorFromItems(
 }
 
 /**
-`max(live posts, highest earned tier threshold)`. `isEstimate` when the floor
-raises the count above the live scrape (or the live scrape is missing).
+`max(live posts, highest earned tier, automation credited)`. `isEstimate` when
+the result is above the live scrape (or the live scrape is missing).
 */
 export function effectiveRelayPostCount(
   scrapedCount: number | undefined,
   items: Record<string, AchievementProgress>,
+  creditedCount = 0,
 ): { count: number; isEstimate: boolean } {
   const floor = relayPostCountFloorFromItems(items);
   const live = scrapedCount ?? 0;
-  const count = Math.max(live, floor);
+  const count = Math.max(live, floor, creditedCount);
   return {
     count,
     isEstimate: scrapedCount === undefined || count > live,
   };
+}
+
+/**
+True when the highest relay-post tier is earned or effective count meets that threshold.
+*/
+export function isRelayPostTargetReached(
+  scrapedCount: number | undefined,
+  items: Record<string, AchievementProgress>,
+  creditedCount = 0,
+): boolean {
+  const target = highestRelayPostThreshold();
+  const highest = RELAY_POST_THRESHOLDS.find((row) => row.count === target);
+  if (highest && items[highest.id]?.isEarned === true) {
+    return true;
+  }
+  return (
+    effectiveRelayPostCount(scrapedCount, items, creditedCount).count >= target
+  );
 }
 
 /**
@@ -141,7 +171,12 @@ export function withRelayPostCount(
   postCount: number,
   userId?: number,
 ): AchievementSnapshot {
-  const items = applyRelayPostCountToItems(snapshot.items, postCount);
+  const credited = Math.max(
+    snapshot.relayPostCreditedCount ?? 0,
+    postCount,
+    relayPostCountFloorFromItems(snapshot.items),
+  );
+  const items = applyRelayPostCountToItems(snapshot.items, credited);
   const earnedKnown = Object.values(items).filter(
     (item) => item.isEarned,
   ).length;
@@ -149,6 +184,7 @@ export function withRelayPostCount(
     ...snapshot,
     items,
     relayPostCount: postCount,
+    relayPostCreditedCount: credited,
     earnedCount: Math.max(snapshot.earnedCount, earnedKnown),
   };
   if (userId !== undefined) {
@@ -157,4 +193,29 @@ export function withRelayPostCount(
     result.userId = snapshot.userId;
   }
   return result;
+}
+
+/**
+Raise the automation high-water mark used for progress UI and stop decisions.
+*/
+export function withRelayPostCreditedCount(
+  snapshot: AchievementSnapshot,
+  creditedCount: number,
+): AchievementSnapshot {
+  const credited = Math.max(
+    snapshot.relayPostCreditedCount ?? 0,
+    creditedCount,
+    relayPostCountFloorFromItems(snapshot.items),
+    snapshot.relayPostCount ?? 0,
+  );
+  const items = applyRelayPostCountToItems(snapshot.items, credited);
+  const earnedKnown = Object.values(items).filter(
+    (item) => item.isEarned,
+  ).length;
+  return {
+    ...snapshot,
+    items,
+    relayPostCreditedCount: credited,
+    earnedCount: Math.max(snapshot.earnedCount, earnedKnown),
+  };
 }

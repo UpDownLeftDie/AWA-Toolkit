@@ -157,10 +157,14 @@ async function gatherAchievements(options: {
     options.isRemote ||
     options.shouldForceSite ||
     requiresAchievementHydrate(cached, true, options.shouldForceSite);
+  // Page reload / cache-only gather must still run automations (relay posts,
+  // cosmetics, visits) when enabled — not only on forced Refresh.
+  const isNeedsAutomations =
+    options.achievementSettings.runAutomatically && cached !== undefined;
 
   // Same pattern as Battle Pass / site state: fetch `/member/…/achievements`
   // in the background whenever the cache is missing, thin, or stale.
-  if (isNeedsFetch) {
+  if (isNeedsFetch || isNeedsAutomations) {
     const ensureOptions: {
       force: boolean;
       isUserRefresh: boolean;
