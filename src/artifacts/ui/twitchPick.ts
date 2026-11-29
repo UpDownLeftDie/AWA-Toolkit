@@ -1,7 +1,14 @@
 import { GM } from '$';
 
-import { getArtifactSettings } from '../settings';
+import {
+  compileTwitchTitlePreferRegex,
+  DEFAULT_TWITCH_PICK_RULE_ORDER,
+  getArtifactSettings,
+  type TwitchPickRule,
+} from '../settings';
 import { findActivityCard } from '../siteState/shared';
+import { getFollowedTwitchLogins } from '../twitch/follows';
+import { fetchTwitchStreamTitles, mergeStreamTitles } from '../twitch/streams';
 import { showAoAlert, showAoToast } from './dialog';
 
 const QUESTS_PATH = '/quests';
@@ -10,7 +17,9 @@ const TWITCH_HOST = /(^|\.)twitch\.tv$/i;
 export type TwitchStreamGroup = 'featured' | 'hive' | 'nexus' | 'partner';
 
 export type TwitchPickReason =
-  'preferred' | 'doubleArpDrops' | 'doubleArp' | 'drops' | 'random';
+  | 'preferred'
+  | TwitchPickRule
+  | 'random';
 
 export interface TwitchStream {
   login: string;
@@ -40,7 +49,7 @@ function twitchLoginFromHref(href: string): string | undefined {
 
 function headingGroup(text: string): TwitchStreamGroup | undefined {
   const label = text.replaceAll(/\s+/g, ' ').trim();
-  if (/^featured\b/i.test(label)) {
+  if (/^featured\b/i.test(label) || /^arena streamers\b/i.test(label)) {
     return 'featured';
   }
   if (/^hive\b/i.test(label)) {
@@ -139,10 +148,6 @@ function pickRandom<T>(items: readonly T[]): T | undefined {
   return items[index];
 }
 
-function hasDropsInTitle(stream: TwitchStream): boolean {
-  return /drops/i.test(stream.title);
-}
-
 const DOUBLE_ARP_GROUPS: ReadonlySet<TwitchStreamGroup> = new Set([
   'featured',
   'hive',
@@ -176,10 +181,46 @@ function pickFromPool(
   return stream ? { stream, reason } : undefined;
 }
 
+function pickForRule(
+  rule: TwitchPickRule,
+  candidates: readonly TwitchStream[],
+  followedLogins: ReadonlySet<string>,
+  titleMatches: ((stream: TwitchStream) => boolean) | undefined,
+): TwitchPick | undefined {
+  if (rule === 'followed') {
+    if (followedLogins.size === 0) {
+      return undefined;
+    }
+    return pickFromPool(candidates, 'followed', (stream) =>
+      followedLogins.has(stream.login),
+    );
+  }
+  if (rule === 'doubleArpTitle') {
+    if (!titleMatches) {
+      return undefined;
+    }
+    return pickFromPool(
+      candidates,
+      'doubleArpTitle',
+      (stream) => isDoubleArp(stream) && titleMatches(stream),
+    );
+  }
+  if (rule === 'doubleArp') {
+    return pickFromPool(candidates, 'doubleArp', isDoubleArp);
+  }
+  if (!titleMatches) {
+    return undefined;
+  }
+  return pickFromPool(candidates, 'title', titleMatches);
+}
+
 export function pickTwitchStream(
   streams: readonly TwitchStream[],
   preferredLogins: readonly string[],
-  blockedLogins: readonly string[] = [],
+  blockedLogins: readonly string[],
+  followedLogins: ReadonlySet<string>,
+  titlePreferRegex?: RegExp,
+  ruleOrder: readonly TwitchPickRule[] = DEFAULT_TWITCH_PICK_RULE_ORDER,
 ): TwitchPick | undefined {
   const candidates =
     blockedLogins.length === 0
@@ -198,16 +239,18 @@ export function pickTwitchStream(
     }
   }
 
-  return (
-    pickFromPool(
-      candidates,
-      'doubleArpDrops',
-      (stream) => isDoubleArp(stream) && hasDropsInTitle(stream),
-    ) ??
-    pickFromPool(candidates, 'doubleArp', isDoubleArp) ??
-    pickFromPool(candidates, 'drops', hasDropsInTitle) ??
-    pickFromPool(candidates, 'random', () => true)
-  );
+  const titleMatches = titlePreferRegex
+    ? (stream: TwitchStream) => titlePreferRegex.test(stream.title)
+    : undefined;
+
+  for (const rule of ruleOrder) {
+    const pick = pickForRule(rule, candidates, followedLogins, titleMatches);
+    if (pick) {
+      return pick;
+    }
+  }
+
+  return pickFromPool(candidates, 'random', () => true);
 }
 
 function doubleArpGroupLabel(stream: TwitchStream): string {
@@ -217,17 +260,23 @@ function doubleArpGroupLabel(stream: TwitchStream): string {
   return stream.group === 'nexus' ? 'Nexus' : 'Hive';
 }
 
-function pickReasonLabel(pick: TwitchPick): string {
+function pickReasonLabel(pick: TwitchPick, titlePattern: string): string {
   if (pick.reason === 'preferred') {
     return 'preferred';
   }
-  if (pick.reason === 'doubleArpDrops') {
-    return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, drops`;
+  if (pick.reason === 'followed') {
+    return 'followed';
+  }
+  if (pick.reason === 'doubleArpTitle') {
+    return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, /${titlePattern}/i`;
   }
   if (pick.reason === 'doubleArp') {
     return `${doubleArpGroupLabel(pick.stream)}, 2x ARP`;
   }
-  return pick.reason === 'drops' ? 'drops' : 'random';
+  if (pick.reason === 'title') {
+    return `/${titlePattern}/i`;
+  }
+  return 'random';
 }
 
 function isQuestsPage(): boolean {
@@ -264,11 +313,22 @@ export async function handleOpenTwitchStream(): Promise<void> {
     );
     return;
   }
-  const streams = scrapeLiveTwitchStreams(questsDocument);
+  const scraped = scrapeLiveTwitchStreams(questsDocument);
+  const [titles, followedLogins] = await Promise.all([
+    fetchTwitchStreamTitles(scraped.map((stream) => stream.login)),
+    getFollowedTwitchLogins(),
+  ]);
+  const streams = mergeStreamTitles(scraped, titles);
+  const titlePreferRegex = compileTwitchTitlePreferRegex(
+    settings.twitchTitlePreferPattern,
+  );
   const pick = pickTwitchStream(
     streams,
     settings.preferredTwitchStreamers,
     settings.blockedTwitchStreamers,
+    followedLogins,
+    titlePreferRegex,
+    settings.twitchPickRuleOrder,
   );
   if (!pick) {
     await showAoAlert(
@@ -278,7 +338,9 @@ export async function handleOpenTwitchStream(): Promise<void> {
     );
     return;
   }
-  showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick)})`);
+  showAoToast(
+    `Opening ${pick.stream.displayName} (${pickReasonLabel(pick, settings.twitchTitlePreferPattern)})`,
+  );
   await GM.openInTab(pick.stream.url, { active: true });
 }
 

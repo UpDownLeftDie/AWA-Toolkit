@@ -36,6 +36,38 @@ describe("achievements advisor", () => {
     expect(post10?.reasons?.[0]?.text).toMatch(/posted 8/i);
   });
 
+  it("floors relay progress at earned tier with ~ when live list under-counts", () => {
+    const snapshot = {
+      scrapedAt: new Date().toISOString(),
+      username: "UpDownLeftDie",
+      userId: 4042873,
+      relayPostCount: 9,
+      earnedCount: 93,
+      totalCount: 118,
+      items: {
+        "post-a-relay": {
+          id: "post-a-relay",
+          title: "Post a relay",
+          isEarned: true,
+        },
+        "post-10-relays": {
+          id: "post-10-relays",
+          title: "Post 10 Relays",
+          isEarned: true,
+        },
+        "post-50-relays": {
+          id: "post-50-relays",
+          title: "Post 50 relays",
+          isEarned: false,
+        },
+      },
+    };
+    const todos = buildAchievementTodos(snapshot, defaultAchievementSettings);
+    const post50 = todos.find((todo) => /post 50 relays/i.test(todo.text));
+    expect(post50?.text).toBe("Post 50 relays (~10/50)");
+    expect(post50?.reasons?.[0]?.text).toMatch(/about 10 credited/i);
+  });
+
   it("substitutes {username} in profile hrefs", () => {
     const snapshot = {
       scrapedAt: new Date().toISOString(),

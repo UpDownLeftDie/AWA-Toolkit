@@ -98,6 +98,7 @@ import {
   buildModalShadowCss,
   ensureOptimizerStyles,
 } from "./styles";
+import { initTwitchQuestTitleInject } from "../twitch/titlesInject";
 import { bindOpenTwitchButtons } from "./twitchPick";
 
 function ensureOptimizerBackdrop(): HTMLElement {
@@ -1439,6 +1440,7 @@ export async function injectAchievementsPanel(
 export function initArtifactOptimizer(): void {
   ensureOptimizerStyles();
   watchOptimizerMenuButton();
+  initTwitchQuestTitleInject();
 
   if (isControlCenterPage()) {
     ensureControlCenterHost();

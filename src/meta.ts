@@ -13,7 +13,12 @@ const metadata: MonkeyUserScript = {
   description:
     'Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode',
   match: ['*://*.alienwarearena.com/*'],
-  connect: ['store.steampowered.com', 'raw.githubusercontent.com'],
+  connect: [
+    'store.steampowered.com',
+    'raw.githubusercontent.com',
+    'api.twitch.tv',
+    'id.twitch.tv',
+  ],
   'run-at': 'document-start',
 };
 

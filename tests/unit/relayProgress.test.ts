@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyRelayPostCountToItems,
   countRelayPostsFromDocument,
+  effectiveRelayPostCount,
   nextRelayPostTarget,
+  relayPostCountFloorFromItems,
   relayPostTargetForId,
   withRelayPostCount,
 } from '../../src/achievements/relayProgress';
@@ -104,5 +106,41 @@ describe('withRelayPostCount / targets', () => {
     expect(nextRelayPostTarget(8)).toBe(10);
     expect(nextRelayPostTarget(10)).toBe(50);
     expect(nextRelayPostTarget(50)).toBeUndefined();
+  });
+});
+
+describe('effectiveRelayPostCount', () => {
+  it('floors at highest earned tier when live list under-counts deletes', () => {
+    const items = {
+      'post-a-relay': {
+        id: 'post-a-relay',
+        title: 'Post a relay',
+        isEarned: true,
+      },
+      'post-10-relays': {
+        id: 'post-10-relays',
+        title: 'Post 10 Relays',
+        isEarned: true,
+      },
+    };
+    expect(relayPostCountFloorFromItems(items)).toBe(10);
+    expect(effectiveRelayPostCount(9, items)).toEqual({
+      count: 10,
+      isEstimate: true,
+    });
+  });
+
+  it('uses live count when it is at or above the earned floor', () => {
+    const items = {
+      'post-10-relays': {
+        id: 'post-10-relays',
+        title: 'Post 10 Relays',
+        isEarned: true,
+      },
+    };
+    expect(effectiveRelayPostCount(12, items)).toEqual({
+      count: 12,
+      isEstimate: false,
+    });
   });
 });

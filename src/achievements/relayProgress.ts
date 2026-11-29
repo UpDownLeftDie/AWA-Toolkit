@@ -77,6 +77,39 @@ export function nextRelayPostTarget(count: number): number | undefined {
 }
 
 /**
+Floor from earned relay-post tiers. Deleted posts still count on AWA's side,
+so a scraped live list can under-count after deletes.
+*/
+export function relayPostCountFloorFromItems(
+  items: Record<string, AchievementProgress>,
+): number {
+  let floor = 0;
+  for (const row of RELAY_POST_THRESHOLDS) {
+    if (items[row.id]?.isEarned === true) {
+      floor = Math.max(floor, row.count);
+    }
+  }
+  return floor;
+}
+
+/**
+`max(live posts, highest earned tier threshold)`. `isEstimate` when the floor
+raises the count above the live scrape (or the live scrape is missing).
+*/
+export function effectiveRelayPostCount(
+  scrapedCount: number | undefined,
+  items: Record<string, AchievementProgress>,
+): { count: number; isEstimate: boolean } {
+  const floor = relayPostCountFloorFromItems(items);
+  const live = scrapedCount ?? 0;
+  const count = Math.max(live, floor);
+  return {
+    count,
+    isEstimate: scrapedCount === undefined || count > live,
+  };
+}
+
+/**
 Promote relay-post chain ranks from a live post count. Never demotes a
 previously earned card (AWA credit can lag behind the posts page).
 */

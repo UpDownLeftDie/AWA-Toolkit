@@ -8,6 +8,7 @@ export const BP_CLAIM_BAR_ID = "alienware-artifact-optimizer-bp-claim";
 export const STYLE_ID = "alienware-artifact-optimizer-styles";
 export const BACKDROP_ID = "alienware-artifact-optimizer-backdrop";
 export const DIALOG_ID = "alienware-artifact-optimizer-dialog";
+export const TWITCH_SETTINGS_ID = "alienware-artifact-optimizer-twitch-settings";
 export const TOAST_ID = "alienware-artifact-optimizer-toast";
 export const ARTIFACT_TIP_ID = "ao-artifact-tip-float";
 export const TOAST_MS = 2200;
@@ -159,6 +160,118 @@ function buildOptimizerCss(): string {
       #${DIALOG_ID} button.ao-danger {
         background: #e74c3c;
       }
+      #${TWITCH_SETTINGS_ID} {
+        position: fixed;
+        inset: 0;
+        z-index: 10002;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.85);
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog {
+        position: relative;
+        z-index: 1;
+        width: min(480px, 94vw);
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #00bc8c;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-title {
+        margin: 0 0 10px;
+        color: #00bc8c;
+        font-size: 1.15em;
+        font-weight: bold;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-heading {
+        color: #00bc8c;
+        font-size: 1.05em;
+        font-weight: bold;
+        margin: 14px 0 8px;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-heading:first-of-type {
+        margin-top: 0;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-muted {
+        color: #aaa;
+        font-size: 0.9em;
+        margin: 0 0 6px;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rules {
+        list-style: none;
+        margin: 6px 0;
+        padding: 0;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rule {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0;
+        color: #fff;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rule-label {
+        flex: 1;
+        min-width: 0;
+      }
+      #${TWITCH_SETTINGS_ID} textarea.ao-textarea,
+      #${TWITCH_SETTINGS_ID} input[type="text"] {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin: 6px 0 8px;
+        padding: 6px 8px;
+        background: #2a2a2a;
+        color: #fff;
+        border: 1px solid #555;
+        border-radius: 3px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      #${TWITCH_SETTINGS_ID} textarea.ao-textarea {
+        min-height: 72px;
+        resize: vertical;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+      #${TWITCH_SETTINGS_ID} button {
+        background: #00bc8c;
+        color: #fff;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      #${TWITCH_SETTINGS_ID} button.ao-secondary {
+        background: #555;
+      }
+      #${TWITCH_SETTINGS_ID} button.ao-pick-rule-move {
+        width: auto;
+        min-width: 28px;
+        padding: 2px 6px;
+        margin: 0;
+      }
+      #${TWITCH_SETTINGS_ID} button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
       #${TOAST_ID} {
         position: fixed;
         bottom: 24px;
@@ -214,6 +327,98 @@ function buildOptimizerCss(): string {
         color: #ccc;
         font-size: 0.92em;
         margin-top: 4px;
+      }
+      #ao-twitch-page-auth {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 4px 0 10px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 13px;
+        width: 100%;
+        box-sizing: border-box;
+        color: #ccc;
+      }
+      #ao-twitch-page-auth .ao-twitch-auth-compact {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+      }
+      #ao-twitch-page-auth .ao-twitch-auth-identity {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 3px 6px 3px 10px;
+        border: 1px solid #3a3a3a;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.28);
+        color: #c8c8c8;
+      }
+      #ao-twitch-page-auth #ao-twitch-auth-status {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 12em;
+        color: #c8c8c8;
+      }
+      #ao-twitch-page-auth #ao-twitch-auth-status.ao-muted {
+        color: #888;
+      }
+      #ao-twitch-page-auth button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.2;
+        color: #fff !important;
+        background: #555;
+        padding: 5px 10px;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #9ad8c4 !important;
+        font-size: 14px;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-icon:hover:not(:disabled) {
+        background: rgba(0, 188, 140, 0.18);
+        color: #00bc8c !important;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings {
+        width: 32px;
+        height: 32px;
+        color: #bbb !important;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings:hover:not(:disabled) {
+        color: #00bc8c !important;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-btn {
+        background: #444;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-btn:hover:not(:disabled) {
+        background: #555;
+      }
+      #ao-twitch-page-auth button[hidden] {
+        display: none !important;
+      }
+      #ao-twitch-page-auth button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
       }
   `;
 }
@@ -527,6 +732,58 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
     button.ao-secondary {
       background: #555;
     }
+    .ao-twitch-auth-row,
+    .ao-twitch-auth-compact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ao-twitch-auth-identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 3px 6px 3px 10px;
+      border: 1px solid #3a3a3a;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      color: #c8c8c8 !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status {
+      color: inherit !important;
+    }
+    button.ao-twitch-auth-icon {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      margin: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: #9ad8c4 !important;
+      font-size: 14px;
+      line-height: 1;
+    }
+    button.ao-twitch-auth-icon:hover:not(:disabled) {
+      background: rgba(0, 188, 140, 0.18);
+      color: #00bc8c !important;
+    }
+    button#ao-twitch-settings {
+      width: 32px;
+      height: 32px;
+      color: #bbb !important;
+    }
+    button#ao-twitch-settings svg {
+      display: block;
+      flex-shrink: 0;
+    }
+    button#ao-twitch-settings:hover:not(:disabled) {
+      color: #00bc8c !important;
+    }
+    button.ao-twitch-auth-btn {
+      padding: 5px 10px;
+      font-size: 12px !important;
+    }
     button.ao-loadout-preview {
       white-space: normal;
       text-align: left;
@@ -564,6 +821,33 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
       min-height: 72px;
       margin: 6px 0 6px 8px;
       resize: vertical;
+    }
+    .ao-pick-rules {
+      list-style: none;
+      margin: 6px 0 6px 8px;
+      padding: 0;
+    }
+    .ao-pick-rule {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 4px 0;
+      color: #fff !important;
+    }
+    .ao-pick-rule-label {
+      flex: 1;
+      min-width: 0;
+    }
+    button.ao-pick-rule-move {
+      width: auto;
+      min-width: 28px;
+      padding: 2px 6px;
+      margin: 0;
+    }
+    #ao-twitch-title-pattern {
+      display: block;
+      width: calc(100% - 8px);
+      margin: 6px 0 6px 8px;
     }
     select {
       width: auto;

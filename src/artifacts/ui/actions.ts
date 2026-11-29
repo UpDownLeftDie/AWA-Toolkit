@@ -28,12 +28,17 @@ import {
 } from '../scraper';
 import {
   clampUtcDailyEndBufferHours,
+  compileTwitchTitlePreferRegex,
   getArtifactSettings,
+  normalizeTwitchPickRuleOrder,
+  normalizeTwitchTitlePreferPattern,
   NOTIFICATION_TYPE_KEYS,
   parsePreferredTwitchStreamers,
   saveArtifactSettings,
   type ArtifactOptimizerSettings,
 } from '../settings';
+import { bindTwitchAuthControls } from '../twitch/connectUi';
+import { collectPageTwitchLogins } from '../twitch/titlesInject';
 import { bindClaimAllButtons } from './battlePassClaim';
 import {
   didAllowAccountActions,
@@ -64,9 +69,11 @@ import {
 } from './render';
 import { bindOpenTwitchButtons } from './twitchPick';
 
-export async function persistFormSettings(root: ParentNode): Promise<void> {
-  const settings = await getArtifactSettings();
-  const activities = { ...settings.activities };
+function readActivitiesFromForm(
+  root: ParentNode,
+  current: ArtifactOptimizerSettings['activities'],
+): ArtifactOptimizerSettings['activities'] {
+  const activities = { ...current };
   for (const key of Object.keys(activities) as (keyof typeof activities)[]) {
     const enabled = root.querySelector<HTMLInputElement>(
       `input[data-activity="${CSS.escape(key)}"]`,
@@ -84,21 +91,36 @@ export async function persistFormSettings(root: ParentNode): Promise<void> {
           : frequency,
     };
   }
+  return activities;
+}
 
-  const vaultInput = root.querySelector<HTMLInputElement>('#ao-vault-price');
-  const fragsRaw =
-    root.querySelector<HTMLInputElement>('#ao-manual-frags')?.value ?? '';
-  const patch: Partial<ArtifactOptimizerSettings> = {
-    activities,
-  };
-  if (vaultInput) {
-    const vault = Number(vaultInput.value);
-    patch.pendingVaultPurchaseArp = Number.isNaN(vault) ? 0 : vault;
+type TitlePreferPatternRead =
+  | { kind: 'missing' }
+  | { kind: 'invalid'; pattern: string }
+  | { kind: 'ok'; pattern: string };
+
+function readTitlePreferPattern(root: ParentNode): TitlePreferPatternRead {
+  const input = root.querySelector<HTMLInputElement>(
+    '#ao-twitch-title-pattern',
+  );
+  if (!input) {
+    return { kind: 'missing' };
   }
-  const parsedFrags = Number(fragsRaw);
-  if (fragsRaw.trim() !== '' && !Number.isNaN(parsedFrags)) {
-    patch.manualFragments = parsedFrags;
+  const pattern = normalizeTwitchTitlePreferPattern(input.value);
+  if (pattern && !compileTwitchTitlePreferRegex(pattern)) {
+    return { kind: 'invalid', pattern };
   }
+  return { kind: 'ok', pattern };
+}
+
+/**
+Read Twitch Open-stream fields from a form root. Returns false when save
+should abort (invalid title RegExp).
+*/
+export async function didPersistTwitchFormSettings(
+  root: ParentNode,
+): Promise<boolean> {
+  const patch: Partial<ArtifactOptimizerSettings> = {};
   const twitchInput = root.querySelector<HTMLTextAreaElement>(
     '#ao-preferred-twitch',
   );
@@ -114,6 +136,51 @@ export async function persistFormSettings(root: ParentNode): Promise<void> {
     patch.blockedTwitchStreamers = parsePreferredTwitchStreamers(
       blockedTwitchInput.value,
     );
+  }
+  const titlePattern = readTitlePreferPattern(root);
+  if (titlePattern.kind === 'invalid') {
+    await showAoAlert(
+      `Invalid title pattern RegExp: ${titlePattern.pattern}`,
+      'Prefer title pattern',
+    );
+    return false;
+  }
+  if (titlePattern.kind === 'ok') {
+    patch.twitchTitlePreferPattern = titlePattern.pattern;
+  }
+  const pickRules = root.querySelector('#ao-twitch-pick-rules');
+  if (pickRules) {
+    patch.twitchPickRuleOrder = normalizeTwitchPickRuleOrder(
+      [...pickRules.querySelectorAll<HTMLElement>('[data-rule]')].map(
+        (item) => item.dataset.rule,
+      ),
+    );
+  }
+  if (Object.keys(patch).length === 0) {
+    return true;
+  }
+  await saveArtifactSettings(patch);
+  return true;
+}
+
+export async function persistFormSettings(root: ParentNode): Promise<void> {
+  const settings = await getArtifactSettings();
+  const patch: Partial<ArtifactOptimizerSettings> = {
+    activities: readActivitiesFromForm(root, settings.activities),
+  };
+  const vaultInput = root.querySelector<HTMLInputElement>('#ao-vault-price');
+  if (vaultInput) {
+    const vault = Number(vaultInput.value);
+    patch.pendingVaultPurchaseArp = Number.isNaN(vault) ? 0 : vault;
+  }
+  const fragsRaw =
+    root.querySelector<HTMLInputElement>('#ao-manual-frags')?.value ?? '';
+  const parsedFrags = Number(fragsRaw);
+  if (fragsRaw.trim() !== '' && !Number.isNaN(parsedFrags)) {
+    patch.manualFragments = parsedFrags;
+  }
+  if (!(await didPersistTwitchFormSettings(root))) {
+    return;
   }
   const cutoffInput = root.querySelector<HTMLInputElement>(
     '#ao-utc-daily-cutoff',
@@ -601,6 +668,50 @@ function notificationBlockedHelp(): string {
   ].join('\n');
 }
 
+function syncTwitchPickRuleMoveButtons(list: Element): void {
+  const items = [...list.querySelectorAll('.ao-pick-rule')];
+  for (const [index, item] of items.entries()) {
+    const up = item.querySelector<HTMLButtonElement>('[data-ao-pick-move="up"]');
+    const down = item.querySelector<HTMLButtonElement>(
+      '[data-ao-pick-move="down"]',
+    );
+    if (up) {
+      up.disabled = index === 0;
+    }
+    if (down) {
+      down.disabled = index === items.length - 1;
+    }
+  }
+}
+
+export function bindTwitchPickRuleControls(root: ParentNode): void {
+  const list = root.querySelector('#ao-twitch-pick-rules');
+  if (!list) {
+    return;
+  }
+  list.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>('[data-ao-pick-move]');
+    if (!button || button.disabled || !list.contains(button)) {
+      return;
+    }
+    const item = button.closest('.ao-pick-rule');
+    if (!item || !list.contains(item)) {
+      return;
+    }
+    const direction = button.dataset.aoPickMove;
+    if (direction === 'up') {
+      item.previousElementSibling?.before(item);
+    } else if (direction === 'down') {
+      item.nextElementSibling?.after(item);
+    }
+    syncTwitchPickRuleMoveButtons(list);
+  });
+}
+
 export function bindDynamicBody(
   root: HTMLElement,
   onChanged: () => Promise<void>,
@@ -611,6 +722,10 @@ export function bindDynamicBody(
       pendingClear.result.current,
     ).then(() => reloadOptimizerFromCache());
   }
+  bindTwitchAuthControls(root, {
+    titleLogins: collectPageTwitchLogins,
+  });
+  bindTwitchPickRuleControls(root);
   root
     .querySelector<HTMLInputElement>('#ao-account-actions')
     ?.addEventListener('change', (event) => {

@@ -10,8 +10,10 @@ export {
 } from "./data";
 export {
   countRelayPostsFromDocument,
+  effectiveRelayPostCount,
   RELAY_POST_GROUP,
   RELAY_POST_THRESHOLDS,
+  relayPostCountFloorFromItems,
   withRelayPostCount,
 } from "./relayProgress";
 export {

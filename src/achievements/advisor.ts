@@ -3,6 +3,7 @@ import { readPageUsername } from "../pageGlobals";
 import { ACHIEVEMENTS, type AchievementDefinition } from "./data";
 import {
   RELAY_POST_GROUP,
+  effectiveRelayPostCount,
   relayPostTargetForId,
   relayPostsUserPath,
 } from "./relayProgress";
@@ -189,17 +190,28 @@ function relayPostProgressHint(
   achievement: AchievementDefinition,
   snapshot: AchievementSnapshot | undefined,
 ): { text: string; reason: string } | undefined {
-  if (achievement.group !== RELAY_POST_GROUP) {
+  if (!snapshot || achievement.group !== RELAY_POST_GROUP) {
     return undefined;
   }
-  const count = snapshot?.relayPostCount;
   const target = relayPostTargetForId(achievement.id);
-  if (count === undefined || target === undefined) {
+  if (target === undefined) {
     return undefined;
   }
+  const { count, isEstimate } = effectiveRelayPostCount(
+    snapshot.relayPostCount,
+    snapshot.items,
+  );
+  // No live scrape and no earned relay-post floor → nothing to show.
+  if (snapshot.relayPostCount === undefined && count <= 0) {
+    return undefined;
+  }
+  const countLabel = isEstimate ? `~${String(count)}` : String(count);
+  const reasonExtra = isEstimate
+    ? ` About ${String(count)} credited so far (live list can under-count after deletes).`
+    : ` You've posted ${String(count)} so far.`;
   return {
-    text: `${achievement.title} (${String(count)}/${String(target)})`,
-    reason: `${achievement.hint} You've posted ${String(count)} so far.`,
+    text: `${achievement.title} (${countLabel}/${String(target)})`,
+    reason: `${achievement.hint}${reasonExtra}`,
   };
 }
 

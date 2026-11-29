@@ -20,6 +20,37 @@ Raise this if a 24h lock ending in the evening is too tight to sit Twitch.
 */
 export const MAX_UTC_DAILY_END_BUFFER_HOURS = 12;
 
+/**
+Default Open-stream title prefer pattern (case-insensitive RegExp source).
+*/
+export const DEFAULT_TWITCH_TITLE_PREFER_PATTERN = 'drops';
+
+/**
+Reorderable Open-stream soft rules (after preferred list, before random).
+*/
+export const TWITCH_PICK_RULES = [
+  'followed',
+  'doubleArpTitle',
+  'doubleArp',
+  'title',
+] as const;
+
+export type TwitchPickRule = (typeof TWITCH_PICK_RULES)[number];
+
+/**
+Default soft-rule order: followed → 2×+title → 2× → title.
+*/
+export const DEFAULT_TWITCH_PICK_RULE_ORDER: readonly TwitchPickRule[] = [
+  ...TWITCH_PICK_RULES,
+];
+
+export const TWITCH_PICK_RULE_LABELS: Record<TwitchPickRule, string> = {
+  followed: 'Followed (needs Connect)',
+  doubleArpTitle: '2× ARP + title match',
+  doubleArp: '2× ARP (Featured / Hive / Nexus)',
+  title: 'Title match',
+};
+
 export type ArtifactSlotPosition = 1 | 2 | 3;
 
 export interface ActivityToggle {
@@ -84,6 +115,15 @@ export interface ArtifactOptimizerSettings {
   Twitch logins that must never be opened by the stream picker (overrides preferred).
   */
   blockedTwitchStreamers: string[];
+  /**
+  Case-insensitive RegExp source matched against live stream titles when
+  picking Open stream. Empty skips title tiers. Default `drops`.
+  */
+  twitchTitlePreferPattern: string;
+  /**
+  Soft Open-stream rule order after preferred / never-watch. Random is always last.
+  */
+  twitchPickRuleOrder: TwitchPickRule[];
   /**
   Hours before 00:00 UTC to keep free for Twitch / Time on Site. A 24h
   All-ARP% lock that would leave less leftover than this is treated as
@@ -169,6 +209,8 @@ export const defaultArtifactSettings: ArtifactOptimizerSettings = {
   slotCooldowns: [],
   preferredTwitchStreamers: [],
   blockedTwitchStreamers: [],
+  twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+  twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
   utcDailyEndBufferHours: DEFAULT_UTC_DAILY_END_BUFFER_HOURS,
   browserNotifications: false,
   notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
@@ -240,6 +282,16 @@ function applyTwitchStreamerLists(
   const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
   if (blockedLogins) {
     settings.blockedTwitchStreamers = blockedLogins;
+  }
+  if (typeof parsed.twitchTitlePreferPattern === 'string') {
+    settings.twitchTitlePreferPattern = normalizeTwitchTitlePreferPattern(
+      parsed.twitchTitlePreferPattern,
+    );
+  }
+  if (parsed.twitchPickRuleOrder !== undefined) {
+    settings.twitchPickRuleOrder = normalizeTwitchPickRuleOrder(
+      parsed.twitchPickRuleOrder,
+    );
   }
 }
 
@@ -352,6 +404,64 @@ export function parsePreferredTwitchStreamers(raw: string): string[] {
   return logins;
 }
 
+/**
+Trim only. Empty means “no title prefer tiers” in the Open stream picker.
+*/
+export function normalizeTwitchTitlePreferPattern(raw: string): string {
+  return raw.trim();
+}
+
+/**
+Compile the saved pattern as a case-insensitive RegExp. Empty / invalid →
+undefined (title prefer tiers skipped).
+*/
+export function compileTwitchTitlePreferRegex(
+  pattern: string,
+): RegExp | undefined {
+  const source = normalizeTwitchTitlePreferPattern(pattern);
+  if (!source) {
+    return undefined;
+  }
+  try {
+    return new RegExp(source, 'i');
+  } catch {
+    return undefined;
+  }
+}
+
+function isTwitchPickRule(value: unknown): value is TwitchPickRule {
+  return (
+    typeof value === 'string' &&
+    (TWITCH_PICK_RULES as readonly string[]).includes(value)
+  );
+}
+
+/**
+Keep each soft rule once, in the given order, then append any missing defaults.
+*/
+export function normalizeTwitchPickRuleOrder(
+  value: unknown,
+): TwitchPickRule[] {
+  const ordered: TwitchPickRule[] = [];
+  const seen = new Set<TwitchPickRule>();
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (!isTwitchPickRule(item) || seen.has(item)) {
+        continue;
+      }
+      seen.add(item);
+      ordered.push(item);
+    }
+  }
+  for (const rule of DEFAULT_TWITCH_PICK_RULE_ORDER) {
+    if (seen.has(rule)) {
+      continue;
+    }
+    ordered.push(rule);
+  }
+  return ordered;
+}
+
 export function clampUtcDailyEndBufferHours(hours: number): number {
   return Number.isFinite(hours) ? Math.min(MAX_UTC_DAILY_END_BUFFER_HOURS, Math.max(0, hours)) : DEFAULT_UTC_DAILY_END_BUFFER_HOURS;
 }
@@ -374,6 +484,8 @@ export async function getArtifactSettings(): Promise<ArtifactOptimizerSettings> 
     slotCooldowns: [],
     preferredTwitchStreamers: [],
     blockedTwitchStreamers: [],
+    twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+    twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
     notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
   };
 

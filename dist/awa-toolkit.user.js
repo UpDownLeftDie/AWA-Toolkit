@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.6.6
+// @version      2.7.0
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -14,6 +14,8 @@
 // @match        *://*.alienwarearena.com/*
 // @connect      store.steampowered.com
 // @connect      raw.githubusercontent.com
+// @connect      api.twitch.tv
+// @connect      id.twitch.tv
 // @grant        GM.getValue
 // @grant        GM.notification
 // @grant        GM.openInTab
@@ -26,9 +28,87 @@
 
 (async function() {
 	"use strict";
-	var _GM = (() => typeof GM != "undefined" ? GM : void 0)();
-	var _GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
-	var _unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+	var __defProp = Object.defineProperty;
+	var __esmMin = (fn, res, err) => () => {
+		if (err) throw err[0];
+		try {
+			return fn && (res = fn(fn = 0)), res;
+		} catch (e) {
+			throw err = [e], e;
+		}
+	};
+	var __exportAll = (all, flags) => {
+		let target = Object.setPrototypeOf({}, null);
+		for (var name in all) __defProp(target, name, {
+			get: all[name],
+			enumerable: true
+		});
+		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
+		return flags & 2 ? target : Object.preventExtensions(target);
+	};
+	var settingsPopup_BAUZsU4F_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	function closeTwitchSettingsPopup() {
+		if (popupState.keyListener) {
+			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
+			delete popupState.keyListener;
+		}
+		document.querySelector(`#${TWITCH_SETTINGS_ID}`)?.remove();
+	}
+	async function openTwitchSettingsPopup() {
+		ensureOptimizerStyles();
+		closeTwitchSettingsPopup();
+		const settings = await getArtifactSettings();
+		const root = document.createElement("div");
+		root.id = TWITCH_SETTINGS_ID;
+		root.setAttribute("role", "dialog");
+		root.setAttribute("aria-modal", "true");
+		root.setAttribute("aria-label", "Twitch settings");
+		root.innerHTML = `
+    <div class="ao-dialog-scrim" data-ao-twitch-settings="cancel"></div>
+    <div class="ao-dialog">
+      <div class="ao-dialog-title">Twitch settings</div>
+      <div class="ao-muted">Open stream picker options. Connect / Disconnect stays on the page bar.</div>
+      ${renderTwitchSettingsFieldsHtml(settings)}
+      <div class="ao-dialog-actions">
+        <button type="button" class="ao-secondary" data-ao-twitch-settings="cancel">Cancel</button>
+        <button type="button" data-ao-twitch-settings="save">Save</button>
+      </div>
+    </div>
+  `;
+		const onKeydown = (event) => {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			closeTwitchSettingsPopup();
+		};
+		popupState.keyListener = onKeydown;
+		document.addEventListener("keydown", onKeydown, { capture: true });
+		root.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const action = target.closest("[data-ao-twitch-settings]");
+			if (!action || !root.contains(action)) return;
+			const kind = action.dataset.aoTwitchSettings;
+			if (kind === "cancel") {
+				closeTwitchSettingsPopup();
+				return;
+			}
+			if (kind !== "save") return;
+			(async () => {
+				if (!await didPersistTwitchFormSettings(root)) return;
+				closeTwitchSettingsPopup();
+				showAoToast("Twitch settings saved.");
+			})();
+		});
+		document.body.append(root);
+		bindTwitchPickRuleControls(root);
+		root.querySelector("#ao-preferred-twitch")?.focus();
+	}
+	var popupState;
+	var init_settingsPopup_BAUZsU4F = __esmMin((() => {
+		init_panels_BtZhVtBl();
+		popupState = {};
+	}));
 	function pageWindow() {
 		try {
 			return _unsafeWindow;
@@ -144,11 +224,6 @@
 			if (typeof value === "string" && value.trim() !== "") return value.trim();
 		} catch {}
 	}
-	var STEAM_FREE_CACHE_KEY = "steamAppFreeCache";
-	var STEAM_FREE_TTL_PERMANENT_MS = 6048e5;
-	var STEAM_FREE_TTL_PRICE_MS = 864e5;
-	var STEAM_FREE_TTL_ERROR_MS = 36e5;
-	var STEAM_LIBRARY_PENDING_HINT = `Free on Steam — add it and play ~${String(10)} min so it shows as owned`;
 	function parseSteamAppId(value) {
 		if (!value) return;
 		const id = Number(value);
@@ -202,7 +277,6 @@
 	async function saveSteamFreeCache(cache) {
 		await _GM.setValue(STEAM_FREE_CACHE_KEY, JSON.stringify(cache));
 	}
-	var inflightLookup$1 = {};
 	function fetchSteamAppDetailsBatch(appIds) {
 		const ids = [...new Set(appIds)].toSorted((left, right) => left - right);
 		if (ids.length === 0) return Promise.resolve({});
@@ -380,676 +454,13 @@
 		const ms = Date.parse(value);
 		return Number.isFinite(ms) ? ms : NaN;
 	}
-	var CREDIT_SOURCES = [
-		{
-			id: "megumin-tools",
-			label: "Megumin's Tools",
-			dateAccessed: "2026-11-23",
-			url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?usp=sharing",
-			links: [{
-				label: "Artifact Upgrade C/P",
-				url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?gid=1046753957#gid=1046753957"
-			}, {
-				label: "ARP Calculator",
-				url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?gid=1289162159#gid=1289162159"
-			}]
-		},
-		{
-			id: "megumin-ucf-artifacts-info",
-			label: "【Artifacts】Info",
-			dateAccessed: "2026-11-23",
-			url: "https://www.alienwarearena.com/ucf/show/2167784"
-		},
-		{
-			id: "asce",
-			label: "ASCE",
-			url: "https://github.com/MarvashMagalli/ASCE"
-		}
-	];
-	var ArtifactTier = function(ArtifactTier) {
-		ArtifactTier[ArtifactTier["Rust"] = 0] = "Rust";
-		ArtifactTier[ArtifactTier["Bronze"] = 1] = "Bronze";
-		ArtifactTier[ArtifactTier["Silver"] = 2] = "Silver";
-		ArtifactTier[ArtifactTier["Gold"] = 3] = "Gold";
-		ArtifactTier[ArtifactTier["Platinum"] = 4] = "Platinum";
-		ArtifactTier[ArtifactTier["Interstellar"] = 5] = "Interstellar";
-		return ArtifactTier;
-	}({});
-	var ARTIFACT_TIERS = [
-		0,
-		1,
-		2,
-		3,
-		4,
-		5
-	];
 	function artifactTierAt(index) {
 		return ARTIFACT_TIERS[index];
 	}
-	var TIER_LABELS = {
-		[0]: "Rust",
-		[1]: "Bronze",
-		[2]: "Silver",
-		[3]: "Gold",
-		[4]: "Platinum",
-		[5]: "Interstellar"
-	};
-	var FRAGMENT_COST_TO_TIER = {
-		[0]: 0,
-		[1]: 2,
-		[2]: 5,
-		[3]: 10,
-		[4]: 16,
-		[5]: 25
-	};
-	var ArtifactEffectType = function(ArtifactEffectType) {
-		ArtifactEffectType["SteamQuests"] = "SteamQuests";
-		ArtifactEffectType["WatchTwitch"] = "WatchTwitch";
-		ArtifactEffectType["DailyCalendar"] = "DailyCalendar";
-		ArtifactEffectType["TimeOnSite"] = "TimeOnSite";
-		ArtifactEffectType["DiscordPoll"] = "DiscordPoll";
-		ArtifactEffectType["MarketDiscountPct"] = "MarketDiscountPct";
-		ArtifactEffectType["AllArpPct"] = "AllArpPct";
-		ArtifactEffectType["CommunityPlaytimePct"] = "CommunityPlaytimePct";
-		ArtifactEffectType["UsernameColor"] = "UsernameColor";
-		ArtifactEffectType["None"] = "None";
-		return ArtifactEffectType;
-	}({});
-	var ARTIFACTS = [
-		{
-			id: "sylphin-fission-blade",
-			category: "Weapon",
-			tierNames: [
-				"Broken Sylphin Fission Blade",
-				"Basic Sylphin Fission Blade",
-				"Extended Sylphin Fission Blade",
-				"Sylphin Fission Blade Mk1",
-				"Sylphin Fission Blade Mk3",
-				"Kylorf's Sylphin Fission Blade"
-			],
-			effects: [
-				1,
-				2,
-				4,
-				6,
-				8,
-				12
-			],
-			effectType: "SteamQuests",
-			effectUnit: "flat"
-		},
-		{
-			id: "pn295",
-			category: "Tech",
-			tierNames: [
-				"Pn295 Unstable",
-				"Pn295 Controlled",
-				"Pn295 Fusion",
-				"Pn295 Alloy",
-				"Slyphin Battle Armor",
-				"Pn295 Collapsed Star"
-			],
-			effects: [
-				1,
-				2,
-				4,
-				7,
-				10,
-				15
-			],
-			effectType: "WatchTwitch",
-			effectUnit: "flat"
-		},
-		{
-			id: "light-warping",
-			category: "Language",
-			tierNames: [
-				"Rudimentary Light Warping",
-				"Simplistic Light Warping",
-				"Phase Light Warping",
-				"Bonded Phase Light Warping",
-				"PLW Conduit RX13",
-				"Light Warp Forerunners"
-			],
-			effects: [
-				-.01,
-				-.03,
-				-.05,
-				-.08,
-				-.1,
-				-.15
-			],
-			effectType: "MarketDiscountPct",
-			effectUnit: "pct"
-		},
-		{
-			id: "herkow-plasma-chamber",
-			category: "Power",
-			tierNames: [
-				void 0,
-				void 0,
-				void 0,
-				"H`erkow Plasma Chamber",
-				"H`erkow Control Center",
-				"H`erkow Orb Reactor"
-			],
-			effects: [
-				void 0,
-				void 0,
-				void 0,
-				.1,
-				.15,
-				.25
-			],
-			effectType: "AllArpPct",
-			effectUnit: "pct"
-		},
-		{
-			id: "them",
-			category: "Power",
-			tierNames: [
-				"*** THEM ***",
-				"*** THEM CONTAINED ***",
-				"*** THEM ESCAPED ***",
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				-.2,
-				-.25,
-				-.25,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "AllArpPct",
-			effectUnit: "pct"
-		},
-		{
-			id: "herkow-warrior-script",
-			category: "Weapon",
-			tierNames: [
-				"H`erkow Warrior Script",
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				1,
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "SteamQuests",
-			effectUnit: "flat"
-		},
-		{
-			id: "scion-of-the-light",
-			category: "Tech",
-			tierNames: [
-				"Scion of the Light",
-				"Scion of the Light: 2nd Sighting",
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				1,
-				2,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "WatchTwitch",
-			effectUnit: "flat"
-		},
-		{
-			id: "mysterious-text",
-			category: "Language",
-			tierNames: [
-				"Mysterious Text",
-				"Mysterious Text Decipher",
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				-.01,
-				-.02,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "MarketDiscountPct",
-			effectUnit: "pct"
-		},
-		{
-			id: "chai-stones",
-			category: "Precious Gems",
-			tierNames: [
-				"Chai Stones - Raw",
-				"Chai Stones - Unprocessed",
-				"Chai Stones - Processed",
-				"The Stone of Cromcote`",
-				"H`erkow Fertility Stone",
-				"Chai Stone H`erkow Display"
-			],
-			effects: [
-				1,
-				2,
-				3,
-				4,
-				5,
-				6
-			],
-			effectType: "DailyCalendar",
-			effectUnit: "flat"
-		},
-		{
-			id: "herkow-fertility-robes",
-			category: "Clothing",
-			tierNames: [
-				void 0,
-				void 0,
-				void 0,
-				"H`erkow Fertility Robes",
-				void 0,
-				void 0
-			],
-			effects: [
-				void 0,
-				void 0,
-				void 0,
-				"Pink",
-				void 0,
-				void 0
-			],
-			effectType: "UsernameColor",
-			effectUnit: "cosmetic"
-		},
-		{
-			id: "pn295-unstable-battery",
-			category: "Weapon",
-			tierNames: [
-				"Pn 295 Unstable Battery",
-				"Pn 295 Stable Battery",
-				"Pn 295 Contained Battery",
-				"Pn 295 Battery Amplifier",
-				"Pn 295 Cruiser Class Battery Amplifier",
-				"Pn 295 Recycler"
-			],
-			effects: [
-				2,
-				4,
-				6,
-				8,
-				10,
-				15
-			],
-			effectType: "SteamQuests",
-			effectUnit: "flat"
-		},
-		{
-			id: "zorathian-cosmotheque",
-			category: "Knowledge",
-			tierNames: [
-				void 0,
-				"Zorathian Cosmotheque",
-				"Zorathian Data Mine",
-				"5th Dimensional Data",
-				"Crystalline Quantum Shelving",
-				"Zorathian Library"
-			],
-			effects: [
-				void 0,
-				1,
-				2,
-				3,
-				4,
-				5
-			],
-			effectType: "DiscordPoll",
-			effectUnit: "flat"
-		},
-		{
-			id: "flux",
-			category: "Social",
-			tierNames: [
-				"Flux",
-				"Advanced Flux",
-				"Spocot Board",
-				"Spocot Flux Epoc",
-				"Spocot Flux Final",
-				"Spocot Flux Champion"
-			],
-			effects: [
-				.05,
-				.1,
-				.2,
-				.3,
-				.4,
-				.5
-			],
-			effectType: "CommunityPlaytimePct",
-			effectUnit: "pct"
-		},
-		{
-			id: "bali-arches",
-			category: "Architecture",
-			tierNames: [
-				void 0,
-				"Ba'li Arches",
-				"Northop Arches",
-				"Golden Arches",
-				"Apotho Arches",
-				"Eye of the Night"
-			],
-			effects: [
-				void 0,
-				1,
-				2,
-				3,
-				4,
-				6
-			],
-			effectType: "TimeOnSite",
-			effectUnit: "flat"
-		},
-		{
-			id: "gamers-wanted",
-			category: "Architecture",
-			tierNames: [
-				void 0,
-				void 0,
-				"Gamers Wanted",
-				"They're Out There",
-				"Defy Boundaries",
-				"Rise"
-			],
-			effects: [
-				void 0,
-				void 0,
-				1,
-				2,
-				3,
-				4
-			],
-			effectType: "TimeOnSite",
-			effectUnit: "flat"
-		},
-		{
-			id: "omniversal-override",
-			category: "Language",
-			tierNames: [
-				void 0,
-				void 0,
-				"Omniversal Override",
-				"Planetary Tranverser",
-				"Dimensional Articulator",
-				"Multi-Planar Transmuter"
-			],
-			effects: [
-				void 0,
-				void 0,
-				-.02,
-				-.03,
-				-.04,
-				-.05
-			],
-			effectType: "MarketDiscountPct",
-			effectUnit: "pct"
-		},
-		{
-			id: "the-black-rose",
-			category: "Clothing",
-			tierNames: [
-				"The Black Rose",
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				"Dark Gray",
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "UsernameColor",
-			effectUnit: "cosmetic"
-		},
-		{
-			id: "the-fractured-lilly",
-			category: "Precious Gems",
-			tierNames: [
-				"The Fractured Lilly",
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				0,
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "None",
-			effectUnit: "flat"
-		},
-		{
-			id: "the-veiled-thorn",
-			category: "Weapon",
-			tierNames: [
-				"The Veiled Thorn",
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effects: [
-				0,
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0
-			],
-			effectType: "None",
-			effectUnit: "flat"
-		},
-		{
-			id: "audio-archive-stone",
-			category: "Clothing",
-			tierNames: [
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				"Audio Archive Stone"
-			],
-			effects: [
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				void 0,
-				"Tomato"
-			],
-			effectType: "UsernameColor",
-			effectUnit: "cosmetic"
-		}
-	];
-	var TIER_NAME_ALIASES = {
-		"Pn295 Recycler": {
-			id: "pn295-unstable-battery",
-			tier: 5
-		},
-		"H'erkow Warrior Script": {
-			id: "herkow-warrior-script",
-			tier: 0
-		}
-	};
-	var ARTIFACT_SETS = [
-		{
-			id: "first-contact",
-			name: "First Contact",
-			memberIds: [
-				"sylphin-fission-blade",
-				"pn295",
-				"light-warping"
-			],
-			effects: [{
-				type: "DailyCalendar",
-				value: 1,
-				unit: "flat"
-			}, {
-				type: "UsernameColor",
-				value: 1,
-				unit: "cosmetic"
-			}]
-		},
-		{
-			id: "stanley-excavation",
-			name: "The Stanley Excavation",
-			memberIds: [
-				"chai-stones",
-				"herkow-fertility-robes",
-				"pn295-unstable-battery"
-			],
-			effects: [{
-				type: "SteamQuests",
-				value: 5,
-				unit: "flat"
-			}, {
-				type: "MarketDiscountPct",
-				value: -.15,
-				unit: "pct"
-			}]
-		},
-		{
-			id: "zorathian-renaissance",
-			name: "Zorathian Renaissance",
-			memberIds: [
-				"zorathian-cosmotheque",
-				"flux",
-				"bali-arches"
-			],
-			effects: [{
-				type: "AllArpPct",
-				value: .1,
-				unit: "pct"
-			}, {
-				type: "UsernameColor",
-				value: 1,
-				unit: "cosmetic"
-			}]
-		},
-		{
-			id: "braxtine-garden",
-			name: "Braxtine Garden",
-			memberIds: [
-				"the-black-rose",
-				"the-crimsom-t",
-				"the-nebula-c"
-			],
-			effects: [{
-				type: "AllArpPct",
-				value: 5,
-				unit: "pct"
-			}, {
-				type: "TimeOnSite",
-				value: 100,
-				unit: "flat"
-			}]
-		}
-	];
-	var BASE_ACTIVITY = {
-		days: 1,
-		timeOnSiteBasePerDay: 5,
-		watchTwitchBasePerDay: 15,
-		steamQuestBases: [
-			15,
-			25,
-			25
-		],
-		discordPollBase: 5,
-		discordPollsWhenPending: 2,
-		discordPollPostHourUtc: 16,
-		dailyQuestBase: 7,
-		weekendQuestBase: 5,
-		dailyCalendarBasePerDay: 5,
-		steamCommunityEventReward: 20
-	};
-	var MONTHLY_CATEGORY_USES = {
-		["WatchTwitch"]: 30,
-		["DailyCalendar"]: 30,
-		["TimeOnSite"]: 30,
-		["SteamQuests"]: 12,
-		["DiscordPoll"]: 20
-	};
-	var MONTHLY_ARP_FOR_PCT = 1800;
-	var END_GAME_HPC_UPGRADE_ORDER = [
-		"herkow-plasma-chamber",
-		"pn295",
-		"chai-stones",
-		"pn295-unstable-battery",
-		"bali-arches",
-		"sylphin-fission-blade",
-		"zorathian-cosmotheque",
-		"scion-of-the-light"
-	];
-	var END_GAME_NO_HPC_UPGRADE_ORDER = [
-		"pn295",
-		"chai-stones",
-		"pn295-unstable-battery",
-		"bali-arches",
-		"sylphin-fission-blade",
-		"zorathian-cosmotheque",
-		"scion-of-the-light"
-	];
-	var NEW_GAME_UPGRADE_ORDER = [
-		"bali-arches",
-		"zorathian-cosmotheque",
-		"flux",
-		"scion-of-the-light"
-	];
 	function upgradeFocusOrder(ownedFamilyIds) {
 		if (ownedFamilyIds.has("herkow-plasma-chamber")) return END_GAME_HPC_UPGRADE_ORDER;
 		return ownedFamilyIds.has("pn295") ? END_GAME_NO_HPC_UPGRADE_ORDER : NEW_GAME_UPGRADE_ORDER;
 	}
-	var END_GAME_HPC_STANDING = [
-		"herkow-plasma-chamber",
-		"chai-stones",
-		"pn295"
-	];
-	var END_GAME_NO_HPC_STANDING = [
-		"pn295",
-		"chai-stones",
-		"bali-arches"
-	];
-	var NEW_GAME_STANDING = [
-		"bali-arches",
-		"zorathian-cosmotheque",
-		"flux"
-	];
 	function monthlyMetaStandingFamilies(ownedFamilyIds) {
 		if (ownedFamilyIds.has("herkow-plasma-chamber")) return {
 			standing: END_GAME_HPC_STANDING,
@@ -1129,7 +540,6 @@
 	function displayNameFor(definition, tier) {
 		return definition.tierNames[tier] ?? definition.id;
 	}
-	var MS_PER_DAY$1 = 864e5;
 	function utcAtHour(date, hour) {
 		return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, 0, 0, 0));
 	}
@@ -1154,9 +564,6 @@
 	function msUntilNextDiscordPollPost(now = new Date()) {
 		return Math.max(0, nextDiscordPollPostAt(now).getTime() - now.getTime());
 	}
-	var STEAM_QUEST_STATUS_ID_PREFIX = "control-center__steam-quest-status-";
-	var STEAM_LIBRARY_SYNC_LABEL = /^(Check Game|Visit Steam|Sync Games)$/i;
-	var STEAM_OWNERSHIP_DENIAL = /do not own|don['’]t own|not in your steam library|not in your library|must own this game/i;
 	function hasSteamLibrarySyncControl(document_) {
 		return Boolean(document_.querySelector(".btn-check-owned-games")) || [...document_.querySelectorAll("a, button")].some((element) => STEAM_LIBRARY_SYNC_LABEL.test(controlLabel(element)));
 	}
@@ -1457,18 +864,6 @@
 			later
 		} : { text: parts.join("; ") };
 	}
-	var COMMUNITY_SAMPLE_MAX = 96;
-	var COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS = 9e5;
-	var COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS = 36e5;
-	var COMMUNITY_RATE_MIN_SPAN_MS = 9e5;
-	var COMMUNITY_RATE_WINDOW_MS = 864e5;
-	var COMMUNITY_TREND_WINDOW_MS = 1728e5;
-	var COMMUNITY_TREND_HALF_MIN_MS = 648e5;
-	var COMMUNITY_RATIO_MIN = .5;
-	var COMMUNITY_RATIO_MAX = 2;
-	var COMMUNITY_DECAY_TRUST = .5;
-	var COMMUNITY_RATIO_FLAT_EPS = .03;
-	var COMMUNITY_MAX_HOURS_PER_DAY = 8e4;
 	function markCommunityEventEnded(event) {
 		return {
 			scrapedAt: event.scrapedAt,
@@ -2041,22 +1436,14 @@
 		if (progress.communityHoursCap !== void 0) state.communityHoursCap = progress.communityHoursCap;
 		return state;
 	}
-	var ASCE_CACHE_KEY = "asceCommunityHours";
-	var ASCE_HOURS_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/stored_hours.json";
-	var ASCE_CONFIG_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/configAWA.json";
-	var ASCE_CACHE_TTL_MS = 15e5;
-	var ASCE_ERROR_TTL_MS = 18e5;
-	var ASCE_SAMPLE_MAX = 96;
-	var FETCH_TIMEOUT_MS = 8e3;
-	var inflightLookup = {};
 	function hasPendingAsceRefresh() {
 		return inflightLookup.promise !== void 0;
 	}
-	function isRecord$1(value) {
+	function isRecord$5(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function isAsceCache(value) {
-		return isRecord$1(value) && typeof value.at === "string";
+		return isRecord$5(value) && typeof value.at === "string";
 	}
 	function gmGetJson(url) {
 		return new Promise((resolve) => {
@@ -2125,7 +1512,6 @@
 		const slug = communityEventSlug(eventUrl);
 		return slug !== void 0 && slug === feed.game;
 	}
-	var ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
 	function asceTimestampMs(timestamp) {
 		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
 		if (!match) return;
@@ -2140,7 +1526,7 @@
 		return Date.UTC(year, month - 1, day, hour, 0, 0);
 	}
 	function parseAsceHourPoint(value) {
-		if (!isRecord$1(value)) return;
+		if (!isRecord$5(value)) return;
 		const hours = value.value;
 		const hour = value.hour;
 		const timestamp = value.timestamp;
@@ -2186,7 +1572,7 @@
 		if (!Array.isArray(rows)) return [];
 		const byHours = new Map();
 		for (const row of rows) {
-			if (!isRecord$1(row)) continue;
+			if (!isRecord$5(row)) continue;
 			const hours = row.current_hours;
 			if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) continue;
 			const label = typeof row.milestone_message === "string" && row.milestone_message.trim().length > 0 ? row.milestone_message.trim() : `${hours.toLocaleString()}h`;
@@ -2200,7 +1586,7 @@
 		return byHours.values().toArray().toSorted(byHoursAscending);
 	}
 	function parseAsceConfig(raw) {
-		if (!isRecord$1(raw)) return {
+		if (!isRecord$5(raw)) return {
 			gates: [],
 			unlockedHours: []
 		};
@@ -2347,85 +1733,6 @@
 		const next = state.communityEvent;
 		return next !== void 0 && asceEventSignature(next) !== before;
 	}
-	var SETTINGS_KEY$1 = "artifactOptimizerSettings";
-	var HOURS_PER_DAY = 24;
-	var MS_PER_HOUR$1 = 36e5;
-	var COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR$1;
-	var NOTIFICATION_TYPE_KEYS = [
-		"swap",
-		"community",
-		"vault",
-		"giveaways"
-	];
-	var NOTIFICATION_TYPE_COPY = {
-		swap: {
-			title: "Recommended swap",
-			hint: "When a better loadout is waiting on a 24h lock — not every unlock."
-		},
-		community: {
-			title: "Community Event",
-			hint: "When community hours unlock pending ARP."
-		},
-		vault: {
-			title: "Game Vault",
-			hint: "When the vault opens or new games appear."
-		},
-		giveaways: {
-			title: "New giveaways",
-			hint: "Official Alienware key giveaways — not community giveaways."
-		}
-	};
-	var DEFAULT_NOTIFICATION_TYPES = {
-		swap: true,
-		community: true,
-		vault: true,
-		giveaways: true
-	};
-	var DEFAULT_ACTIVITIES = {
-		timeOnSite: {
-			enabled: true,
-			frequency: 1
-		},
-		steamQuests: {
-			enabled: true,
-			frequency: 1
-		},
-		watchTwitch: {
-			enabled: true,
-			frequency: 1
-		},
-		dailyCalendar: {
-			enabled: true,
-			frequency: 1
-		},
-		discordPoll: {
-			enabled: true,
-			frequency: 1
-		},
-		dailyQuests: {
-			enabled: true,
-			frequency: 1
-		},
-		steamCommunityEvent: {
-			enabled: true,
-			frequency: 1
-		}
-	};
-	var defaultArtifactSettings = {
-		activities: { ...DEFAULT_ACTIVITIES },
-		pendingVaultPurchaseArp: 0,
-		manualArtifacts: [],
-		preferScraped: true,
-		slotCooldowns: [],
-		preferredTwitchStreamers: [],
-		blockedTwitchStreamers: [],
-		utcDailyEndBufferHours: 1,
-		browserNotifications: false,
-		notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
-		allowAccountActions: false,
-		achievementsEnabled: false,
-		marketplaceDiscountPriorityPending: false
-	};
 	function isPartialSettings$1(value) {
 		return typeof value === "object" && !!value;
 	}
@@ -2456,6 +1763,8 @@
 		if (preferredLogins) settings.preferredTwitchStreamers = preferredLogins;
 		const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
 		if (blockedLogins) settings.blockedTwitchStreamers = blockedLogins;
+		if (typeof parsed.twitchTitlePreferPattern === "string") settings.twitchTitlePreferPattern = normalizeTwitchTitlePreferPattern(parsed.twitchTitlePreferPattern);
+		if (parsed.twitchPickRuleOrder !== void 0) settings.twitchPickRuleOrder = normalizeTwitchPickRuleOrder(parsed.twitchPickRuleOrder);
 	}
 	function applyVaultDiscountDismissedCycle(settings, value) {
 		if (typeof value !== "string") return;
@@ -2503,6 +1812,35 @@
 		}
 		return logins;
 	}
+	function normalizeTwitchTitlePreferPattern(raw) {
+		return raw.trim();
+	}
+	function compileTwitchTitlePreferRegex(pattern) {
+		const source = normalizeTwitchTitlePreferPattern(pattern);
+		if (!source) return;
+		try {
+			return new RegExp(source, "i");
+		} catch {
+			return;
+		}
+	}
+	function isTwitchPickRule(value) {
+		return typeof value === "string" && TWITCH_PICK_RULES.includes(value);
+	}
+	function normalizeTwitchPickRuleOrder(value) {
+		const ordered = [];
+		const seen = new Set();
+		if (Array.isArray(value)) for (const item of value) {
+			if (!isTwitchPickRule(item) || seen.has(item)) continue;
+			seen.add(item);
+			ordered.push(item);
+		}
+		for (const rule of DEFAULT_TWITCH_PICK_RULE_ORDER) {
+			if (seen.has(rule)) continue;
+			ordered.push(rule);
+		}
+		return ordered;
+	}
 	function clampUtcDailyEndBufferHours(hours) {
 		return Number.isFinite(hours) ? Math.min(12, Math.max(0, hours)) : 1;
 	}
@@ -2518,6 +1856,8 @@
 			slotCooldowns: [],
 			preferredTwitchStreamers: [],
 			blockedTwitchStreamers: [],
+			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
 			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES }
 		};
 		if (!raw) return settings;
@@ -2585,7 +1925,6 @@
 			return findCooldownEntry(settings, position) !== void 0 && cooldownRemainingMs(settings, position, now) <= 0;
 		});
 	}
-	var STUCK_SLOT_LOCK_HINT = "Still stuck after Refresh? Upgrade a maxed artifact manually (Warrior Script) — 0 fragments";
 	async function recordSlotChange(position, artifactInstanceId) {
 		const rest = (await getArtifactSettings()).slotCooldowns.filter((entry) => entry.position !== position);
 		const entry = {
@@ -2596,11 +1935,6 @@
 		rest.push(entry);
 		await saveArtifactSettings({ slotCooldowns: rest });
 	}
-	var SLOT_POSITIONS = [
-		1,
-		2,
-		3
-	];
 	function isCompleteSlotLockMap(slotLocks) {
 		return SLOT_POSITIONS.every((position) => typeof slotLocks[position] === "boolean");
 	}
@@ -2634,7 +1968,6 @@
 	function areAchievementsEnabled(settings) {
 		return settings.achievementsEnabled;
 	}
-	var SNAPSHOT_KEY$1 = "artifactSnapshot";
 	function isArtifactSnapshot(value) {
 		if (typeof value !== "object" || !value) return false;
 		const v = value;
@@ -2696,7 +2029,6 @@
 	function readUsername() {
 		return readPageUsername() ?? readUsernameFrom(document);
 	}
-	var USER_ARTIFACTS_ROOM_PATH = "/user-artifacts-room";
 	function resolveShowroomUrl(username) {
 		const name = readUsername() ?? username;
 		if (name) return `/member/${encodeURIComponent(name)}/artifacts`;
@@ -2851,11 +2183,6 @@
 		const pathname = location.pathname;
 		return /\/member\/[^/]+\/artifacts\/?$/.test(pathname) || /\/user-artifacts-room\/?$/.test(pathname);
 	}
-	var ARP_LOG_ROW_SELECTOR = ".card-table-row";
-	var ARP_LOG_AFTER_ROWS_SELECTOR = "#arp-logs-per-page, #arp-log-chart";
-	var ARP_LOG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-	var ARP_LOG_AMOUNT_RE = /^[+]?\d[\d,]*$/;
-	var ARP_LOG_TOGGLE_RE = /^[▼▲^▾▴]$/;
 	function parseRedeemableArpText(text) {
 		const match = /Redeemable ARP:\s*([\d,]+)/i.exec(text);
 		if (!match?.[1]) return;
@@ -2976,7 +2303,6 @@
 		state.recent = fromTable.length > 0 ? fromTable : scrapeArpLogRowsFromText(body);
 		return state;
 	}
-	var ARP_LOG_UNSEEN_SCRAPED_AT = new Date(0).toISOString();
 	function mergeArpLogScrapedAt(scraped, previous) {
 		if (scraped.recent.length > 0) return scraped.scrapedAt;
 		return previous.recent.length > 0 ? previous.scrapedAt : ARP_LOG_UNSEEN_SCRAPED_AT;
@@ -3136,10 +2462,6 @@
 			applied
 		};
 	}
-	var BATTLE_PASS_SEASON_RE = /\/battle-pass\/(\d+)/;
-	var BATTLE_PASS_SEASON_LOOKAHEAD = 6;
-	var BATTLE_PASS_PATH_CACHE_MS = 9e5;
-	var battlePassPathCache = { at: 0 };
 	function battlePassSeasonId(href) {
 		if (!href) return;
 		const match = BATTLE_PASS_SEASON_RE.exec(href);
@@ -3313,7 +2635,6 @@
 		applyBattlePassEnd(state, document_);
 		return state;
 	}
-	var BATTLE_PASS_ENDS_RE = /battle\s*pass\s*ends?\s*in\s*(\d{1,3}(?:\s*:\s*\d{1,2}){2,3})/i;
 	function numberFromElement(document_, selector) {
 		const raw = document_.querySelector(selector)?.textContent.replaceAll(",", "").trim();
 		if (!raw || !/^\d+$/.test(raw)) return;
@@ -3506,7 +2827,6 @@
 			setTimeout(resolve, ms);
 		});
 	}
-	var CLAIM_QUEUE_GAP_MS = 1500;
 	function waitWhile(isWaiting, timeoutMs) {
 		const startedAt = Date.now();
 		return new Promise((resolve) => {
@@ -3520,7 +2840,6 @@
 			poll();
 		});
 	}
-	var claimEndpointCache = {};
 	function jsonishId(value) {
 		return /^\d+$/.test(value) ? Number(value) : value;
 	}
@@ -3953,7 +3272,6 @@
 		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
 		return `${readyToClaim}:${readyToClaimArp}`;
 	}
-	var BP_LIVE_SCRAPE_KEY = "ao-bp-live-scrape";
 	function isBattlePassState(value) {
 		return typeof value === "object" && value !== null && typeof value.url === "string" && typeof value.scrapedAt === "string" && typeof value.readyToClaim === "number" && typeof value.readyToClaimArp === "number";
 	}
@@ -3982,17 +3300,6 @@
 			sessionStorage.removeItem(BP_LIVE_SCRAPE_KEY);
 		} catch {}
 	}
-	var MS_PER_MINUTE = 6e4;
-	var MS_PER_HOUR = 36e5;
-	var MS_PER_DAY = 864e5;
-	var TWITCH_MS_PER_ARP = MS_PER_MINUTE;
-	var DAILY_QUEST_STATUS_SELECTORS = [
-		"[id^=\"control-center__daily-quest-status-\"]",
-		"[id^=\"control-center__daily-quests-status-\"]",
-		"[id^=\"control-center__weekend-quest-status-\"]",
-		"[id^=\"control-center__quest-status-\"]"
-	];
-	var HEADER_NAME = /^(incomplete|complete|status|game|quest|quests|reward|arp)$/i;
 	function dailyQuestStatusFromText(text) {
 		const trimmed = text.trim();
 		if (/^complete$/i.test(trimmed)) return "complete";
@@ -4294,7 +3601,6 @@
 	function scrapeControlCenterCaps() {
 		return scrapeControlCenterCapsFromDocument(document);
 	}
-	var CONTROL_CENTER_WIDGET = "[id^=\"control-center__\"], a.community-event-banner";
 	function isControlCenterDocumentReady(document_) {
 		return Boolean(document_.querySelector(CONTROL_CENTER_WIDGET));
 	}
@@ -4341,15 +3647,6 @@
 			});
 		});
 	}
-	var MONTHLY_VAULT_CLAIM_USED_RE = /already claimed a game this month/i;
-	var VAULT_CLAIMED_BADGE_RE = /\bclaimed\b/i;
-	var VAULT_CLAIM_ACTION_RE = /\bclaim\b/i;
-	var VAULT_CARD_SELECTORS = [
-		".gamevault-marketplace-product[data-product-price]",
-		".marketplace-game-product[data-product-price]",
-		".pointer.marketplace-game-small",
-		".pointer.marketplace-game-large"
-	].join(", ");
 	function isListPriceVaultClaim(game) {
 		return game.isAuction !== true;
 	}
@@ -4530,9 +3827,6 @@
 		});
 		applyGameVaultSchedule(next, timerMs, vault.some((game) => isVaultStockForUser(game, next)), Date.now());
 	}
-	var FRAGMENT_CARD_SELECTORS = ".product-card.marketplace-product";
-	var CLAIMED_RE = /\bclaimed\b/i;
-	var OUT_OF_STOCK_RE = /out of stock/i;
 	function isListPriceFragment(offer) {
 		return offer.isAuction !== true;
 	}
@@ -4653,16 +3947,6 @@
 		next.marketplaceFragments = mergeMarketplaceFragmentOffers(offers, next.marketplaceFragments);
 		next.marketplaceFragmentsScrapedAt = new Date().toISOString();
 	}
-	var SITE_STATE_KEY = "artifactSiteState";
-	var DEFAULT_CAPS = {
-		timeOnSite: "unknown",
-		steamQuests: "unknown",
-		watchTwitch: "unknown",
-		dailyCalendar: "unknown",
-		discordPoll: "unknown",
-		dailyQuests: "unknown",
-		steamCommunityEvent: "unknown"
-	};
 	function normalizeCaps(raw) {
 		const caps = raw ?? {};
 		return {
@@ -5111,60 +4395,9 @@
 		if (globalThis.__AWA_PLAN_TRACE__ !== true) return;
 		for (const decision of result.trace) console.debug(`[plan] #${String(decision.rank)} ${decision.taskId}: ${decision.reasons.join(", ")}`);
 	}
-	var KIND_RANK = {
-		action: 0,
-		schedule: 1,
-		info: 2
-	};
-	var CHAIN_RANK = {
-		before: 0,
-		equip: 1,
-		after: 2
-	};
 	function taskDeadlineMs(task) {
 		return task.timing.deadlineMs ?? Number.POSITIVE_INFINITY;
 	}
-	var lifetimeArpPolicy = {
-		id: "lifetimeArp",
-		comparators: [
-			{
-				id: "kind",
-				compare(a, b) {
-					return (KIND_RANK[a.kind] ?? 2) - (KIND_RANK[b.kind] ?? 2);
-				}
-			},
-			{
-				id: "readyAt",
-				compare(a, b) {
-					return a.timing.readyAtMs - b.timing.readyAtMs;
-				}
-			},
-			{
-				id: "chain",
-				compare(a, b) {
-					return (CHAIN_RANK[a.constraints.chain ?? "before"] ?? 0) - (CHAIN_RANK[b.constraints.chain ?? "before"] ?? 0);
-				}
-			},
-			{
-				id: "duration",
-				compare(a, b) {
-					return a.timing.durationMs - b.timing.durationMs;
-				}
-			},
-			{
-				id: "slack",
-				compare(a, b) {
-					return taskDeadlineMs(a) - a.timing.durationMs - (taskDeadlineMs(b) - b.timing.durationMs);
-				}
-			},
-			{
-				id: "arp",
-				compare(a, b) {
-					return (b.value.arp ?? 0) - (a.value.arp ?? 0);
-				}
-			}
-		]
-	};
 	function twitchDayArp(bonuses, siteState, isToday) {
 		const cap = (siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + bonuses.watchTwitch;
 		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
@@ -5175,7 +4408,6 @@
 		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
 		return (isToday ? remaining : cap) * TWITCH_MS_PER_ARP;
 	}
-	var TIME_ON_SITE_DURATION_MS$2 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
 	function timeOnSiteDayArp(bonuses) {
 		return (BASE_ACTIVITY.timeOnSiteBasePerDay + bonuses.timeOnSite) * (1 + bonuses.allArpPct);
 	}
@@ -5211,7 +4443,6 @@
 	function isResetInWearWindow(delayMs, waitMs = 0, horizonMs = COOLDOWN_MS) {
 		return delayMs > waitMs && delayMs <= waitMs + horizonMs;
 	}
-	var UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR;
 	function wearWindowOverlapMs(availableFromMs, availableUntilMs, waitMs = 0, horizonMs = COOLDOWN_MS) {
 		return Math.max(0, Math.min(availableUntilMs, waitMs + horizonMs) - Math.max(availableFromMs, waitMs));
 	}
@@ -5403,8 +4634,6 @@
 		};
 		return value;
 	}
-	var BP_CLAIM_BUFFER_MS = 6e5;
-	var deferBattlePassCache = new WeakMap();
 	function hasAllArpEffect(artifacts) {
 		return collectBonuses(artifacts).allArpPct > 0;
 	}
@@ -5457,167 +4686,6 @@
 		if (isResetInWearWindow(mondayResetMs, waitMs, horizonMs)) bases.push(...BASE_ACTIVITY.steamQuestBases);
 		return bases;
 	}
-	var steamQuests = {
-		key: "steamQuests",
-		cadence: "weekly",
-		completion: "instant",
-		bonusBucket: "steamQuests",
-		isDue(state) {
-			return isActivityPending(state.caps, "steamQuests");
-		},
-		opportunities(input) {
-			const freq = input.frequency ?? 1;
-			const bases = steamBasesInWearWindow(input);
-			if (bases.length === 0) return [];
-			return bases.map((base) => ({
-				baseArp: base * freq,
-				categoryBonus: input.bonuses.steamQuests * freq,
-				availableFromMs: 0,
-				breakdownKey: "steamQuests"
-			}));
-		}
-	};
-	var dailyQuests = {
-		key: "dailyQuests",
-		cadence: "utcDaily",
-		completion: "instant",
-		isDue(state) {
-			return isActivityPending(state.caps, "dailyQuests");
-		},
-		opportunities(input) {
-			const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-			const freq = input.frequency ?? 1;
-			const dayStartsMs = completableUtcDayStarts(waitMs, 0, {
-				todayAvailable: isActivityPending(state.caps, "dailyQuests"),
-				horizonMs,
-				now: nowMs
-			});
-			if (dayStartsMs.length === 0) return [];
-			const opps = [];
-			for (const startMs of dayStartsMs) {
-				const onDay = new Date(nowMs + startMs);
-				opps.push({
-					baseArp: BASE_ACTIVITY.dailyQuestBase * freq,
-					availableFromMs: startMs,
-					breakdownKey: "dailyQuests"
-				});
-				if (onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6) opps.push({
-					baseArp: BASE_ACTIVITY.weekendQuestBase * freq,
-					availableFromMs: startMs,
-					breakdownKey: "weekendQuests"
-				});
-			}
-			return opps;
-		}
-	};
-	var watchTwitch = {
-		key: "watchTwitch",
-		cadence: "utcDaily",
-		completion: "timed",
-		bonusBucket: "watchTwitch",
-		isDue(state) {
-			return isActivityAvailable(state.caps, "watchTwitch");
-		},
-		opportunities(input) {
-			const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-			const twitchFlat = bonuses.watchTwitch;
-			const midnight = msUntilNextUtcMidnight(nowMs);
-			const todayRemaining = twitchWatchRemainingMs(state, twitchFlat) / 6e4;
-			const fullDay = (state.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat;
-			const opps = [];
-			if (todayRemaining > 0 && canCompleteInWearWindow(0, midnight, waitMs, todayRemaining * 6e4, horizonMs)) opps.push({
-				baseArp: todayRemaining,
-				availableFromMs: 0,
-				durationMs: todayRemaining * TWITCH_MS_PER_ARP,
-				breakdownKey: "watchTwitch"
-			});
-			const laterDays = completableUtcDayStarts(waitMs, fullDay * TWITCH_MS_PER_ARP, {
-				todayAvailable: false,
-				now: nowMs,
-				horizonMs
-			});
-			for (const dayStart of laterDays) if (dayStart > 0) opps.push({
-				baseArp: fullDay,
-				availableFromMs: dayStart,
-				durationMs: fullDay * TWITCH_MS_PER_ARP,
-				breakdownKey: "watchTwitch"
-			});
-			return opps;
-		}
-	};
-	var TIME_ON_SITE_DURATION_MS$1 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-	var timeOnSite = {
-		key: "timeOnSite",
-		cadence: "utcDaily",
-		completion: "timed",
-		bonusBucket: "timeOnSite",
-		isDue(state) {
-			return isActivityAvailable(state.caps, "timeOnSite");
-		},
-		opportunities(input) {
-			const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-			const freq = input.frequency ?? 1;
-			const tosDays = completableUtcDayStarts(waitMs, TIME_ON_SITE_DURATION_MS$1, {
-				todayAvailable: isActivityAvailable(state.caps, "timeOnSite"),
-				horizonMs,
-				now: nowMs
-			});
-			if (tosDays.length === 0) return [];
-			return tosDays.map((dayStart) => ({
-				baseArp: BASE_ACTIVITY.timeOnSiteBasePerDay * freq,
-				categoryBonus: bonuses.timeOnSite * freq,
-				availableFromMs: dayStart,
-				durationMs: TIME_ON_SITE_DURATION_MS$1,
-				breakdownKey: "timeOnSite"
-			}));
-		}
-	};
-	var dailyCalendar = {
-		key: "dailyCalendar",
-		cadence: "utcDaily",
-		completion: "autoClaim",
-		bonusBucket: "dailyCalendar",
-		isDue() {
-			return true;
-		},
-		opportunities(input) {
-			const { bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-			const freq = input.frequency ?? 1;
-			const calendarDays = completableUtcDayStarts(waitMs, 0, {
-				todayAvailable: false,
-				horizonMs,
-				now: nowMs
-			});
-			if (calendarDays.length === 0) return [];
-			return calendarDays.map((dayStart) => ({
-				baseArp: BASE_ACTIVITY.dailyCalendarBasePerDay * freq,
-				categoryBonus: bonuses.dailyCalendar * freq,
-				availableFromMs: dayStart,
-				breakdownKey: "dailyCalendar"
-			}));
-		}
-	};
-	var discordPoll = {
-		key: "discordPoll",
-		cadence: "weekdayPoll",
-		completion: "instant",
-		bonusBucket: "discordPoll",
-		isDue(state) {
-			return isActivityPending(state.caps, "discordPoll");
-		},
-		opportunities(input) {
-			const { state, bonuses } = input;
-			if (!isActivityPending(state.caps, "discordPoll")) return [];
-			const freq = input.frequency ?? 1;
-			const polls = BASE_ACTIVITY.discordPollsWhenPending * freq;
-			return [{
-				baseArp: BASE_ACTIVITY.discordPollBase * polls,
-				categoryBonus: bonuses.discordPoll * polls,
-				availableFromMs: 0,
-				breakdownKey: "discordPoll"
-			}];
-		}
-	};
 	function communityEventArp(input) {
 		const { state, waitMs, horizonMs = COOLDOWN_MS } = input;
 		const event = state.communityEvent;
@@ -5632,33 +4700,6 @@
 		}
 		return arp;
 	}
-	var ACTIVITIES = {
-		steamQuests,
-		dailyQuests,
-		watchTwitch,
-		timeOnSite,
-		dailyCalendar,
-		discordPoll,
-		steamCommunityEvent: {
-			key: "steamCommunityEvent",
-			cadence: "event",
-			completion: "autoClaim",
-			isDue(state) {
-				const event = state.communityEvent;
-				return Boolean(event?.isLive && canEarnCommunityEventArp(event));
-			},
-			opportunities(input) {
-				const freq = input.frequency ?? 1;
-				const arp = communityEventArp(input);
-				if (arp <= 0) return [];
-				return [{
-					baseArp: arp * freq,
-					availableFromMs: 0,
-					breakdownKey: "steamCommunityEvent"
-				}];
-			}
-		}
-	};
 	function battlePassBoostAllArpExtra(readyBoosts, allArpPct) {
 		if (readyBoosts <= 0 || allArpPct <= 0) return 0;
 		return readyBoosts * 40 * allArpPct;
@@ -5812,7 +4853,6 @@
 			breakdown
 		};
 	}
-	var UPGRADE_PATH_MAX = 5;
 	function monthlyUpgradeGain(artifact, toTier) {
 		const family = getArtifactById(artifact.familyId);
 		if (!family || family.effectUnit === "cosmetic") return 0;
@@ -6118,7 +5158,6 @@
 	function findBestSteamCombo(owned, context) {
 		return findBestComboBy(owned, context, (combo) => combo.steamQuestsFlat, (combo) => combo.steamQuestsFlat > 0);
 	}
-	var VAULT_PRIORITY_DISCOUNT_PCT = .1;
 	function findBestMarketDiscountCombo(owned, context) {
 		return findBestComboBy(owned, context, (combo) => combo.marketDiscountPct, (combo) => combo.marketDiscountPct > 0);
 	}
@@ -6414,27 +5453,6 @@
 		}
 		return notes;
 	}
-	var lifetimeArpArtifactPolicy = {
-		id: "lifetimeArp",
-		comparators: [],
-		loadoutObjective: (c) => c.weeklyArp
-	};
-	var marketplaceDiscountArtifactPolicy = {
-		id: "marketplaceDiscount",
-		comparators: [],
-		loadoutObjective: (c) => {
-			if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
-			return c.weeklyArp;
-		}
-	};
-	var gameVaultDiscountArtifactPolicy = {
-		id: "gameVaultDiscount",
-		comparators: [],
-		loadoutObjective: (c) => {
-			if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
-			return c.weeklyArp;
-		}
-	};
 	function resolveActivePolicy(settings, siteState, nowMs) {
 		if (settings.marketplaceDiscountPriorityPending) return marketplaceDiscountArtifactPolicy;
 		const cycleId = gameVaultCycleId(siteState);
@@ -6798,17 +5816,6 @@
 		if (!left || !right || left.length === 0 || right.length === 0) return false;
 		return isSameLoadout$1(left, right);
 	}
-	var BREAKDOWN_LABELS$1 = {
-		timeOnSite: "Time on Site",
-		steamQuests: "Steam Quests",
-		watchTwitch: "Watch Twitch",
-		dailyCalendar: "Daily Calendar",
-		discordPoll: "Discord Poll",
-		dailyQuests: "Daily quests",
-		weekendQuests: "Weekend quests",
-		battlePassClaims: "Battle Pass claims",
-		steamCommunityEvent: "Steam Community Event"
-	};
 	function breakdownLabel$1(key) {
 		return BREAKDOWN_LABELS$1[key] ?? key;
 	}
@@ -6892,31 +5899,6 @@
 		if (phase === "afterNow") return afterNowBonus;
 		return phase === "before" ? currentBonus : 0;
 	}
-	var ACTIVITY_TODO_RULES = [
-		{
-			key: "steamQuests",
-			isDue: (caps) => isActivityPending(caps, "steamQuests")
-		},
-		{
-			key: "dailyQuests",
-			isDue: (caps) => isActivityPending(caps, "dailyQuests")
-		},
-		{
-			key: "watchTwitch",
-			isDue: (caps) => isActivityAvailable(caps, "watchTwitch")
-		},
-		{
-			key: "timeOnSite",
-			isDue: (caps) => isActivityAvailable(caps, "timeOnSite")
-		}
-	];
-	var UTC_DAILY_KEYS = new Set([
-		"watchTwitch",
-		"dailyQuests",
-		"timeOnSite"
-	]);
-	var TIME_ON_SITE_DURATION_MS = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-	var STEAM_WEEK_MS = 7 * MS_PER_DAY;
 	function isUtcDailyActivity(key) {
 		return UTC_DAILY_KEYS.has(key);
 	}
@@ -8263,13 +7245,6 @@
 	function isCautionTodo(todo) {
 		return todo.kind === "caution";
 	}
-	var PLAN_PROVIDERS = [
-		provideCautions,
-		provideBattlePass,
-		provideActivities,
-		provideDiscordPoll,
-		provideEquip
-	];
 	function computePlanContext(result, settings, siteState, nowMs) {
 		const best = result.best;
 		const current = result.current;
@@ -8330,15 +7305,6 @@
 			beforeSwapCount: sequenced.beforeSwap.length + (discord?.slot === "before" ? 1 : 0)
 		};
 	}
-	var EMPTY_TODO = {
-		tone: "muted",
-		text: "Nothing urgent — check back after activities refresh",
-		urgency: {
-			kind: "info",
-			readyAtMs: 0,
-			durationMs: 0
-		}
-	};
 	function wireEquipConstraints(candidates) {
 		const equipIds = candidates.filter((task) => task.constraints.chain === "equip" || task.action?.type === "equip").map((task) => task.id);
 		if (equipIds.length === 0) return candidates;
@@ -8445,33 +7411,6 @@
 	function escapeHtml(value) {
 		return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;").replaceAll("'", "&#39;");
 	}
-	var MODAL_ID = "alienware-artifact-optimizer";
-	var INLINE_ID = "alienware-artifact-optimizer-inline";
-	var CC_PANEL_ID = "alienware-artifact-optimizer-cc";
-	var ACH_PANEL_ID = "alienware-artifact-optimizer-ach";
-	var BP_CLAIM_BAR_ID = "alienware-artifact-optimizer-bp-claim";
-	var STYLE_ID$1 = "alienware-artifact-optimizer-styles";
-	var BACKDROP_ID = "alienware-artifact-optimizer-backdrop";
-	var DIALOG_ID = "alienware-artifact-optimizer-dialog";
-	var TOAST_ID = "alienware-artifact-optimizer-toast";
-	var ARTIFACT_TIP_ID = "ao-artifact-tip-float";
-	var TOAST_MS = 2200;
-	var MODAL_LAYOUT = [
-		["position", "fixed"],
-		["top", "50%"],
-		["left", "50%"],
-		["transform", "translate(-50%, -50%)"],
-		["z-index", "10001"],
-		["width", "min(560px, 94vw)"],
-		["max-height", "90vh"],
-		["overflow-y", "auto"]
-	];
-	var BACKDROP_LAYOUT = [
-		["position", "fixed"],
-		["inset", "0"],
-		["background", "rgba(0, 0, 0, 0.85)"],
-		["z-index", "10000"]
-	];
 	function cssDeclarations(layout) {
 		return layout.map(([property, value]) => `${property}: ${value};`).join("\n        ");
 	}
@@ -8590,6 +7529,118 @@
       #${DIALOG_ID} button.ao-danger {
         background: #e74c3c;
       }
+      #${TWITCH_SETTINGS_ID} {
+        position: fixed;
+        inset: 0;
+        z-index: 10002;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.85);
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog {
+        position: relative;
+        z-index: 1;
+        width: min(480px, 94vw);
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #00bc8c;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-title {
+        margin: 0 0 10px;
+        color: #00bc8c;
+        font-size: 1.15em;
+        font-weight: bold;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-heading {
+        color: #00bc8c;
+        font-size: 1.05em;
+        font-weight: bold;
+        margin: 14px 0 8px;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-heading:first-of-type {
+        margin-top: 0;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-muted {
+        color: #aaa;
+        font-size: 0.9em;
+        margin: 0 0 6px;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rules {
+        list-style: none;
+        margin: 6px 0;
+        padding: 0;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rule {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0;
+        color: #fff;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-pick-rule-label {
+        flex: 1;
+        min-width: 0;
+      }
+      #${TWITCH_SETTINGS_ID} textarea.ao-textarea,
+      #${TWITCH_SETTINGS_ID} input[type="text"] {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin: 6px 0 8px;
+        padding: 6px 8px;
+        background: #2a2a2a;
+        color: #fff;
+        border: 1px solid #555;
+        border-radius: 3px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      #${TWITCH_SETTINGS_ID} textarea.ao-textarea {
+        min-height: 72px;
+        resize: vertical;
+      }
+      #${TWITCH_SETTINGS_ID} .ao-dialog-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+      #${TWITCH_SETTINGS_ID} button {
+        background: #00bc8c;
+        color: #fff;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      #${TWITCH_SETTINGS_ID} button.ao-secondary {
+        background: #555;
+      }
+      #${TWITCH_SETTINGS_ID} button.ao-pick-rule-move {
+        width: auto;
+        min-width: 28px;
+        padding: 2px 6px;
+        margin: 0;
+      }
+      #${TWITCH_SETTINGS_ID} button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
       #${TOAST_ID} {
         position: fixed;
         bottom: 24px;
@@ -8645,6 +7696,98 @@
         color: #ccc;
         font-size: 0.92em;
         margin-top: 4px;
+      }
+      #ao-twitch-page-auth {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 4px 0 10px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        font-size: 13px;
+        width: 100%;
+        box-sizing: border-box;
+        color: #ccc;
+      }
+      #ao-twitch-page-auth .ao-twitch-auth-compact {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+      }
+      #ao-twitch-page-auth .ao-twitch-auth-identity {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 3px 6px 3px 10px;
+        border: 1px solid #3a3a3a;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.28);
+        color: #c8c8c8;
+      }
+      #ao-twitch-page-auth #ao-twitch-auth-status {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 12em;
+        color: #c8c8c8;
+      }
+      #ao-twitch-page-auth #ao-twitch-auth-status.ao-muted {
+        color: #888;
+      }
+      #ao-twitch-page-auth button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 1.2;
+        color: #fff !important;
+        background: #555;
+        padding: 5px 10px;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #9ad8c4 !important;
+        font-size: 14px;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-icon:hover:not(:disabled) {
+        background: rgba(0, 188, 140, 0.18);
+        color: #00bc8c !important;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings {
+        width: 32px;
+        height: 32px;
+        color: #bbb !important;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      #ao-twitch-page-auth #ao-twitch-settings:hover:not(:disabled) {
+        color: #00bc8c !important;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-btn {
+        background: #444;
+      }
+      #ao-twitch-page-auth button.ao-twitch-auth-btn:hover:not(:disabled) {
+        background: #555;
+      }
+      #ao-twitch-page-auth button[hidden] {
+        display: none !important;
+      }
+      #ao-twitch-page-auth button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
       }
   `;
 	}
@@ -8939,6 +8082,58 @@
     button.ao-secondary {
       background: #555;
     }
+    .ao-twitch-auth-row,
+    .ao-twitch-auth-compact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ao-twitch-auth-identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 3px 6px 3px 10px;
+      border: 1px solid #3a3a3a;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      color: #c8c8c8 !important;
+    }
+    .ao-twitch-auth-identity #ao-twitch-auth-status {
+      color: inherit !important;
+    }
+    button.ao-twitch-auth-icon {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      margin: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: #9ad8c4 !important;
+      font-size: 14px;
+      line-height: 1;
+    }
+    button.ao-twitch-auth-icon:hover:not(:disabled) {
+      background: rgba(0, 188, 140, 0.18);
+      color: #00bc8c !important;
+    }
+    button#ao-twitch-settings {
+      width: 32px;
+      height: 32px;
+      color: #bbb !important;
+    }
+    button#ao-twitch-settings svg {
+      display: block;
+      flex-shrink: 0;
+    }
+    button#ao-twitch-settings:hover:not(:disabled) {
+      color: #00bc8c !important;
+    }
+    button.ao-twitch-auth-btn {
+      padding: 5px 10px;
+      font-size: 12px !important;
+    }
     button.ao-loadout-preview {
       white-space: normal;
       text-align: left;
@@ -8976,6 +8171,33 @@
       min-height: 72px;
       margin: 6px 0 6px 8px;
       resize: vertical;
+    }
+    .ao-pick-rules {
+      list-style: none;
+      margin: 6px 0 6px 8px;
+      padding: 0;
+    }
+    .ao-pick-rule {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 4px 0;
+      color: #fff !important;
+    }
+    .ao-pick-rule-label {
+      flex: 1;
+      min-width: 0;
+    }
+    button.ao-pick-rule-move {
+      width: auto;
+      min-width: 28px;
+      padding: 2px 6px;
+      margin: 0;
+    }
+    #ao-twitch-title-pattern {
+      display: block;
+      width: calc(100% - 8px);
+      margin: 6px 0 6px 8px;
     }
     select {
       width: auto;
@@ -9363,7 +8585,6 @@
 		const trigger = target.closest(".ao-artifact-tip");
 		return trigger instanceof HTMLElement ? trigger : void 0;
 	}
-	var boundTipRoots = new WeakSet();
 	function bindWindowTipDismiss() {
 		if (document.documentElement.dataset.aoTipWatch === "1") return;
 		document.documentElement.dataset.aoTipWatch = "1";
@@ -9445,14 +8666,6 @@
 		const trimmed = text.trim();
 		return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
 	}
-	var DECIDED_BY_PHRASE = {
-		kind: "Ordered ahead of later/scheduled work",
-		readyAt: "Sooner unlock than the next step",
-		chain: "Swap sequencing",
-		duration: "Shorter step first",
-		slack: "Tighter deadline",
-		arp: "Higher ARP than the next step"
-	};
 	function readyAtMsFromReasons(reasons, todo) {
 		const readyToken = reasons.find((reason) => reason.startsWith("readyAt:"));
 		return readyToken ? Number(readyToken.slice(8)) : todo?.urgency?.readyAtMs;
@@ -9530,7 +8743,6 @@
 		const traceHtml = options.trace ? renderRankTrace(options.trace, todos) : "";
 		return `<div id="ao-action-plan">${renderActionPlanContents(todos, options)}${traceHtml}</div>`;
 	}
-	var dialogState = {};
 	function onDialogKeydown(event) {
 		if (event.key === "Escape") {
 			event.preventDefault();
@@ -9634,48 +8846,11 @@
 			toast.remove();
 		}, TOAST_MS);
 	}
-	var ACCOUNT_ACTIONS_OFF_MESSAGE = "Account actions are off. Enable them in the full panel.";
 	async function didAllowAccountActions() {
 		if (areAccountActionsEnabled(await getArtifactSettings())) return true;
 		await showAoAlert(ACCOUNT_ACTIONS_OFF_MESSAGE, "Account actions off");
 		return false;
 	}
-	var ACHIEVEMENT_AUTOMATION_KEYS = [
-		"visitPages",
-		"profileCosmetics",
-		"watchVideos",
-		"readArticles",
-		"gameVault"
-	];
-	var ACHIEVEMENT_AUTOMATION_COPY = {
-		visitPages: {
-			title: "Visit FAQ & Hive",
-			hint: "Loads the FAQ and Hive pages in the background when those visits are still unearned."
-		},
-		profileCosmetics: {
-			title: "Profile & border changes",
-			hint: "Once per UTC day: save About Me if needed, rotate border and avatar via the avatar save API."
-		},
-		readArticles: {
-			title: "Read news articles",
-			hint: "Opens a few Pulse/news posts in the background toward Read Articles."
-		},
-		watchVideos: {
-			title: "Watch videos",
-			hint: "Opens several Arena video pages in the background toward Watch Videos."
-		},
-		gameVault: {
-			title: "Enter Game Vault",
-			hint: "Loads the Game Vault page in the background when Enter Game-Vault is still unearned."
-		}
-	};
-	var FAQ_PATH = "/faq-contact";
-	var HIVE_PATH = "/page/hive-influencers";
-	var NEWS_PATH = "/ucf/News";
-	var VIDEOS_PATH = "/ucf/Video";
-	var RELAY_PATH = "/relay/my-feed";
-	var GAME_VAULT_PATH$1 = "/marketplace/game-vault";
-	var PROFILE_PATH = "/account/personalization";
 	function slug(title) {
 		return title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replaceAll(/^-|-$/g, "");
 	}
@@ -9696,834 +8871,8 @@
 		if (options.coveredByActionPlan === true) definition.coveredByActionPlan = true;
 		return definition;
 	}
-	var ACHIEVEMENTS = [
-		define("Verified Member", "verified", {
-			hint: "Finish email / account verification if AWA still asks for it.",
-			kind: "inform"
-		}),
-		define("Add about me", "profile", {
-			hint: "Add a short About Me on your profile.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			aliases: ["Add about me"],
-			automation: "profileCosmetics"
-		}),
-		define("Add a background (Header Image)", "profile", {
-			hint: "Upload a header/background image on your profile.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile"
-		}),
-		define("Add your first border", "avatar", {
-			group: "border-first",
-			rank: 1,
-			hint: "Equip any profile border once.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Try it on", "avatar", {
-			group: "border-use",
-			rank: 1,
-			hint: "Change your profile border once.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Use 5 different borders", "avatar", {
-			group: "border-use",
-			rank: 2,
-			hint: "Equip 5 different borders over time.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Use 10 different borders", "avatar", {
-			group: "border-use",
-			rank: 3,
-			hint: "Keep rotating borders you have not used yet.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Use 25 different borders", "avatar", {
-			group: "border-use",
-			rank: 4,
-			hint: "Calendar and marketplace borders count toward this.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your border once a day for a week", "avatar", {
-			group: "border-daily",
-			rank: 1,
-			hint: "Change your border each UTC day for 7 days.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your border once a month for a year", "avatar", {
-			group: "border-monthly",
-			rank: 1,
-			hint: "Change your border at least once each calendar month for 12 months.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your avatar items every day for a week", "avatar", {
-			group: "avatar-daily",
-			rank: 1,
-			hint: "Change an avatar item each day for 7 days.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your avatar once a month for 3 months", "avatar", {
-			group: "avatar-monthly",
-			rank: 1,
-			hint: "Change your avatar at least once a month for 3 months.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your avatar once a month for 6 months", "avatar", {
-			group: "avatar-monthly",
-			rank: 2,
-			hint: "Keep a monthly avatar change going for 6 months.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Change your avatar once a month for 1 year", "avatar", {
-			group: "avatar-monthly",
-			rank: 3,
-			hint: "Keep a monthly avatar change going for 12 months.",
-			href: PROFILE_PATH,
-			hrefLabel: "Open profile",
-			automation: "profileCosmetics"
-		}),
-		define("Visit the FAQ page", "visitPages", {
-			hint: "Open the FAQ / support page once.",
-			href: FAQ_PATH,
-			hrefLabel: "Visit FAQ",
-			automation: "visitPages"
-		}),
-		define("Visit the Hive page", "visitPages", {
-			hint: "Open the Hive influencers page once (Community → Hive).",
-			href: HIVE_PATH,
-			hrefLabel: "Visit Hive",
-			automation: "visitPages"
-		}),
-		define("Spend 1 hour on AWA", "timeOnSite", {
-			hint: "Stay signed in on Alienware Arena for a cumulative hour.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Connect Discord", "connections", {
-			hint: "Link Discord in account settings / Arena Connect.",
-			kind: "inform"
-		}),
-		define("Connect your Twitch account", "connections", {
-			hint: "Link Twitch under account connections.",
-			kind: "inform"
-		}),
-		define("Connect your Steam account", "connections", {
-			hint: "Link Steam under account connections.",
-			kind: "inform"
-		}),
-		define("Make your first purchase in the Marketplace", "marketplace", {
-			hint: "Buy anything once in the ARP Marketplace (fragments, cosmetics, etc.).",
-			kind: "inform"
-		}),
-		define("Watch 10 Videos", "watchVideos", {
-			group: "watch-videos",
-			rank: 1,
-			hint: "Watch 10 videos on Alienware Arena.",
-			href: VIDEOS_PATH,
-			hrefLabel: "Open videos",
-			automation: "watchVideos"
-		}),
-		define("Watch 100 Videos", "watchVideos", {
-			group: "watch-videos",
-			rank: 2,
-			hint: "Keep watching Arena videos toward 100.",
-			href: VIDEOS_PATH,
-			hrefLabel: "Open videos",
-			automation: "watchVideos"
-		}),
-		define("Watch 1000 Videos", "watchVideos", {
-			group: "watch-videos",
-			rank: 3,
-			hint: "Long-run video-watch achievement.",
-			href: VIDEOS_PATH,
-			hrefLabel: "Open videos",
-			kind: "inform"
-		}),
-		define("Read 10 News Articles", "readArticles", {
-			group: "read-articles",
-			rank: 1,
-			hint: "Open 10 Pulse / news articles.",
-			href: NEWS_PATH,
-			hrefLabel: "Open news",
-			automation: "readArticles"
-		}),
-		define("Read 100 News Articles", "readArticles", {
-			group: "read-articles",
-			rank: 2,
-			hint: "Keep reading Arena news toward 100.",
-			href: NEWS_PATH,
-			hrefLabel: "Open news",
-			automation: "readArticles"
-		}),
-		define("Read 1000 News Articles", "readArticles", {
-			group: "read-articles",
-			rank: 3,
-			hint: "Long-run article-read achievement.",
-			href: NEWS_PATH,
-			hrefLabel: "Open news",
-			kind: "inform"
-		}),
-		define("Enter Game-Vault", "gameVault", {
-			group: "vault-enter",
-			rank: 1,
-			hint: "Open the Game Vault page once.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			automation: "gameVault"
-		}),
-		define("Enter Game-Vault 5 times", "gameVault", {
-			group: "vault-enter",
-			rank: 2,
-			hint: "Visit Game Vault on 5 different days / entries.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			automation: "gameVault"
-		}),
-		define("Enter Game-Vault 12 times", "gameVault", {
-			group: "vault-enter",
-			rank: 3,
-			hint: "Keep entering Game Vault toward 12 visits.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			automation: "gameVault"
-		}),
-		define("Enter Game-Vault 24 times", "gameVault", {
-			group: "vault-enter",
-			rank: 4,
-			hint: "Keep entering Game Vault toward 24 visits.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			automation: "gameVault"
-		}),
-		define("Get 1 game from game vault", "gameVault", {
-			group: "vault-claim",
-			rank: 1,
-			hint: "Claim one Game Vault title when you have enough ARP.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Get 5 games from game vault", "gameVault", {
-			group: "vault-claim",
-			rank: 2,
-			hint: "Claim 5 Game Vault titles over time.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Get 10 games from game vault", "gameVault", {
-			group: "vault-claim",
-			rank: 3,
-			hint: "Claim 10 Game Vault titles over time.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Post a relay", "relay", {
-			group: "relay-post",
-			rank: 1,
-			hint: "Post one Relay (community post).",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay",
-			aliases: ["Post a Relay"]
-		}),
-		define("Post 10 Relays", "relay", {
-			group: "relay-post",
-			rank: 2,
-			hint: "Post 10 Relays.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("Post 50 relays", "relay", {
-			group: "relay-post",
-			rank: 3,
-			hint: "Post 50 Relays.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("Comment on a relay", "relay", {
-			group: "relay-comment",
-			rank: 1,
-			hint: "Leave a comment on someone else's Relay.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("React to a relay", "relay", {
-			group: "relay-react",
-			rank: 1,
-			hint: "React to one Relay.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("React to 10 relays", "relay", {
-			group: "relay-react",
-			rank: 2,
-			hint: "React to 10 Relays.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("React to 50 relays", "relay", {
-			group: "relay-react",
-			rank: 3,
-			hint: "React to 50 Relays.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("React to 100 relays", "relay", {
-			group: "relay-react",
-			rank: 4,
-			hint: "React to 100 Relays.",
-			href: RELAY_PATH,
-			hrefLabel: "Open Relay"
-		}),
-		define("Vote on your first Arena Connect Poll", "discord", {
-			group: "discord-poll",
-			rank: 1,
-			hint: "Vote on the current Discord / Arena Connect poll (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Vote on 10 Arena Connect polls", "discord", {
-			group: "discord-poll",
-			rank: 2,
-			hint: "Keep voting on weekday Discord polls.",
-			coveredByActionPlan: true
-		}),
-		define("Vote on 50 Arena Connect polls", "discord", {
-			group: "discord-poll",
-			rank: 3,
-			hint: "Long-run Discord poll votes.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Vote on 100 Arena Connect polls", "discord", {
-			group: "discord-poll",
-			rank: 4,
-			hint: "Long-run Discord poll votes.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Vote on 500 Arena Connect polls", "discord", {
-			group: "discord-poll",
-			rank: 5,
-			hint: "Long-run Discord poll votes.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Play all 3 Steam quests", "steamQuests", {
-			group: "steam-all-three",
-			rank: 1,
-			hint: "Finish all three weekly Steam quests (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Play all 3 Steam quests 5 times", "steamQuests", {
-			group: "steam-all-three",
-			rank: 2,
-			hint: "Clear all three Steam quests for 5 weeks.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Play all 3 Steam quests 10 times", "steamQuests", {
-			group: "steam-all-three",
-			rank: 3,
-			hint: "Clear all three Steam quests for 10 weeks.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Play all 3 Steam quests 20 times", "steamQuests", {
-			group: "steam-all-three",
-			rank: 4,
-			hint: "Clear all three Steam quests for 20 weeks.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Play all 3 Steam quests 50 times", "steamQuests", {
-			group: "steam-all-three",
-			rank: 5,
-			hint: "Clear all three Steam quests for 50 weeks.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 10 Steam Quests", "steamQuests", {
-			group: "steam-quest-count",
-			rank: 1,
-			hint: "Complete 10 Steam quests over time.",
-			coveredByActionPlan: true
-		}),
-		define("Steam: Play 25 Steam Quests", "steamQuests", {
-			group: "steam-quest-count",
-			rank: 2,
-			hint: "Complete 25 Steam quests over time.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 50 Steam Quests", "steamQuests", {
-			group: "steam-quest-count",
-			rank: 3,
-			hint: "Complete 50 Steam quests over time.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 100 Steam Quests", "steamQuests", {
-			group: "steam-quest-count",
-			rank: 4,
-			hint: "Complete 100 Steam quests over time.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 365 Steam Quests", "steamQuests", {
-			group: "steam-quest-count",
-			rank: 5,
-			hint: "Complete 365 Steam quests over time.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 10 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 1,
-			hint: "Play tracked Steam hours through Arena quests.",
-			coveredByActionPlan: true
-		}),
-		define("Steam: Play 50 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 2,
-			hint: "Keep playing Steam quests toward 50 hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 125 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 3,
-			hint: "Keep playing Steam quests toward 125 hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 500 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 4,
-			hint: "Long-run Steam hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 1000 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 5,
-			hint: "Long-run Steam hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 2500 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 6,
-			hint: "Long-run Steam hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Steam: Play 10000 hours", "steamHours", {
-			group: "steam-hours",
-			rank: 7,
-			hint: "Long-run Steam hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Watch 10 hours of Twitch on Nexus channels", "twitchNexus", {
-			group: "twitch-nexus",
-			rank: 1,
-			hint: "Watch Twitch via Arena on Nexus channels (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Watch 100 hours of Twitch on Nexus channels", "twitchNexus", {
-			group: "twitch-nexus",
-			rank: 2,
-			hint: "Long-run Nexus Twitch hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Watch 1000 Hours of Twitch.tv on Nexus channels", "twitchNexus", {
-			group: "twitch-nexus",
-			rank: 3,
-			hint: "Long-run Nexus Twitch hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Watch 10 hours of Twitch.tv on Hive channels", "twitchHive", {
-			group: "twitch-hive",
-			rank: 1,
-			hint: "Watch Twitch via Arena on Hive channels.",
-			coveredByActionPlan: true
-		}),
-		define("Watch 100 Hours of Twitch.tv on Hive channels", "twitchHive", {
-			group: "twitch-hive",
-			rank: 2,
-			hint: "Long-run Hive Twitch hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Watch 1000 Hours of Twitch.tv on Hive channels", "twitchHive", {
-			group: "twitch-hive",
-			rank: 3,
-			hint: "Long-run Hive Twitch hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Get your first border from Calendar rewards", "calendarBorders", {
-			group: "calendar-borders",
-			rank: 1,
-			hint: "Claim Daily Calendar until a border drops (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Get all the borders from a monthly calendar", "calendarBorders", {
-			group: "calendar-borders",
-			rank: 2,
-			hint: "Do not miss Daily Calendar days this month.",
-			coveredByActionPlan: true
-		}),
-		define("Get all borders from calendar for 3 months", "calendarBorders", {
-			group: "calendar-borders",
-			rank: 3,
-			hint: "Perfect calendar months stack.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Get all borders from calendar for 6 months", "calendarBorders", {
-			group: "calendar-borders",
-			rank: 4,
-			hint: "Perfect calendar months stack.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Get all borders from calendar for 1 year", "calendarBorders", {
-			group: "calendar-borders",
-			rank: 5,
-			hint: "Perfect calendar months stack.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Receive all 28-day rewards in a single month", "streaks", {
-			group: "streaks-28",
-			rank: 1,
-			hint: "Claim every Daily Calendar day in the 28-day track.",
-			coveredByActionPlan: true
-		}),
-		define("Receive all 28-day rewards for 3 months", "streaks", {
-			group: "streaks-28",
-			rank: 2,
-			hint: "Keep a perfect 28-day calendar streak for 3 months.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Receive all 28-day rewards for 6 months", "streaks", {
-			group: "streaks-28",
-			rank: 3,
-			hint: "Keep a perfect 28-day calendar streak for 6 months.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Receive all 28-day rewards for 1 year", "streaks", {
-			group: "streaks-28",
-			rank: 4,
-			hint: "Keep a perfect 28-day calendar streak for 12 months.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Be a member for 1 year", "years", {
-			group: "years",
-			rank: 1,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 2 years", "years", {
-			group: "years",
-			rank: 2,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 3 years", "years", {
-			group: "years",
-			rank: 3,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 4 years", "years", {
-			group: "years",
-			rank: 4,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 5 years", "years", {
-			group: "years",
-			rank: 5,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 6 years", "years", {
-			group: "years",
-			rank: 6,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 7 years", "years", {
-			group: "years",
-			rank: 7,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 8 years", "years", {
-			group: "years",
-			rank: 8,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 9 years", "years", {
-			group: "years",
-			rank: 9,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Be a member for 10 years", "years", {
-			group: "years",
-			rank: 10,
-			hint: "Passive — wait for the anniversary.",
-			kind: "inform"
-		}),
-		define("Reach Tier 2", "tiers", {
-			group: "tiers",
-			rank: 1,
-			hint: "Earn lifetime ARP to raise your Arena tier.",
-			kind: "inform"
-		}),
-		define("Reach Tier 3", "tiers", {
-			group: "tiers",
-			rank: 2,
-			hint: "Earn lifetime ARP to raise your Arena tier.",
-			kind: "inform"
-		}),
-		define("Reach Tier 4", "tiers", {
-			group: "tiers",
-			rank: 3,
-			hint: "Earn lifetime ARP to raise your Arena tier.",
-			kind: "inform"
-		}),
-		define("Reach Tier 5", "tiers", {
-			group: "tiers",
-			rank: 4,
-			hint: "Earn lifetime ARP to raise your Arena tier.",
-			kind: "inform"
-		}),
-		define("Enter A Comm Event", "communityEvents", {
-			group: "community-events-onboard",
-			rank: 1,
-			hint: "Join any live Community Event once (onboarding).",
-			coveredByActionPlan: true,
-			aliases: ["Enter a Comm Event", "Enter a Community Event"]
-		}),
-		define("Participate in a Community Event", "communityEvents", {
-			group: "community-events",
-			rank: 1,
-			hint: "Play required hours in a live Community Event (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Participate in 2 Community Events", "communityEvents", {
-			group: "community-events",
-			rank: 2,
-			hint: "Join the next live Community Event.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Participate in 5 Community Events", "communityEvents", {
-			group: "community-events",
-			rank: 3,
-			hint: "Join live Community Events as they appear.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Participate in 10 Community Events", "communityEvents", {
-			group: "community-events",
-			rank: 4,
-			hint: "Join live Community Events as they appear.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Participate in 20 Community Events", "communityEvents", {
-			group: "community-events",
-			rank: 5,
-			hint: "Join live Community Events as they appear.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Finish all required personal hours for a community event", "communityHours", {
-			group: "community-hours",
-			rank: 1,
-			hint: "Finish the personal-hours track on a live event.",
-			coveredByActionPlan: true
-		}),
-		define("Finish 20 personal hours for community events", "communityHours", {
-			group: "community-hours",
-			rank: 2,
-			hint: "Keep playing Community Event hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Finish 50 personal hours for community events", "communityHours", {
-			group: "community-hours",
-			rank: 3,
-			hint: "Keep playing Community Event hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Finish 100 personal hours for community events", "communityHours", {
-			group: "community-hours",
-			rank: 4,
-			hint: "Keep playing Community Event hours.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Equip an artifact", "artifacts", {
-			group: "artifact-equip",
-			rank: 1,
-			hint: "Equip any artifact in the Showroom (also in What to do).",
-			coveredByActionPlan: true
-		}),
-		define("Equip 5 artifacts", "artifacts", {
-			group: "artifact-equip",
-			rank: 2,
-			hint: "Equip 5 different artifacts over time.",
-			coveredByActionPlan: true
-		}),
-		define("Equip 15 artifacts", "artifacts", {
-			group: "artifact-equip",
-			rank: 3,
-			hint: "Equip 15 different artifacts over time.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Upgrade an artifact", "artifacts", {
-			group: "artifact-upgrade",
-			rank: 1,
-			hint: "Spend fragments to upgrade any artifact.",
-			coveredByActionPlan: true
-		}),
-		define("Upgrade 3 artifacts", "artifacts", {
-			group: "artifact-upgrade",
-			rank: 2,
-			hint: "Upgrade 3 different artifacts.",
-			coveredByActionPlan: true
-		}),
-		define("Upgrade 7 Artifacts", "artifacts", {
-			group: "artifact-upgrade",
-			rank: 3,
-			hint: "Upgrade 7 different artifacts.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Fully Upgrade an artifact", "artifacts", {
-			group: "artifact-max",
-			rank: 1,
-			hint: "Take one artifact to max tier.",
-			coveredByActionPlan: true
-		}),
-		define("Fully Upgrade 3 artifacts", "artifacts", {
-			group: "artifact-max",
-			rank: 2,
-			hint: "Max 3 artifacts.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Fully Upgrade 5 artifacts", "artifacts", {
-			group: "artifact-max",
-			rank: 3,
-			hint: "Max 5 artifacts.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Spend 100 ARP", "spendArp", {
-			group: "spend-arp",
-			rank: 1,
-			hint: "Spend ARP in Game Vault or the marketplace.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Spend 1000 ARP", "spendArp", {
-			group: "spend-arp",
-			rank: 2,
-			hint: "Keep claiming vault / marketplace spends.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Spend 5000 ARP", "spendArp", {
-			group: "spend-arp",
-			rank: 3,
-			hint: "Keep claiming vault / marketplace spends.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Spend 10000 ARP", "spendArp", {
-			group: "spend-arp",
-			rank: 4,
-			hint: "Keep claiming vault / marketplace spends.",
-			href: GAME_VAULT_PATH$1,
-			hrefLabel: "Open vault",
-			kind: "inform"
-		}),
-		define("Earn 5 fragments", "fragments", {
-			group: "fragments",
-			rank: 1,
-			hint: "Fragments drop from daily play and Battle Pass — already covered by daily ARP work.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Earn 15 fragments", "fragments", {
-			group: "fragments",
-			rank: 2,
-			hint: "Keep doing daily ARP sources.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Earn 30 fragments", "fragments", {
-			group: "fragments",
-			rank: 3,
-			hint: "Keep doing daily ARP sources.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		}),
-		define("Earn 50 fragments", "fragments", {
-			group: "fragments",
-			rank: 4,
-			hint: "Keep doing daily ARP sources.",
-			coveredByActionPlan: true,
-			kind: "inform"
-		})
-	];
 	function normalizeAchievementTitle(value) {
 		return value.replaceAll(/\s+/g, " ").trim().toLowerCase();
-	}
-	new Map(ACHIEVEMENTS.map((achievement) => [achievement.id, achievement]));
-	var ACHIEVEMENT_BY_TITLE = new Map();
-	for (const achievement of ACHIEVEMENTS) {
-		ACHIEVEMENT_BY_TITLE.set(normalizeAchievementTitle(achievement.title), achievement);
-		const aliases = achievement.aliases ?? [];
-		for (const alias of aliases) ACHIEVEMENT_BY_TITLE.set(normalizeAchievementTitle(alias), achievement);
 	}
 	function matchAchievementInText(text) {
 		const haystack = normalizeAchievementTitle(text);
@@ -10540,23 +8889,6 @@
 		}
 		return best;
 	}
-	var RELAY_POST_THRESHOLDS = [
-		{
-			id: "post-a-relay",
-			title: "Post a relay",
-			count: 1
-		},
-		{
-			id: "post-10-relays",
-			title: "Post 10 Relays",
-			count: 10
-		},
-		{
-			id: "post-50-relays",
-			title: "Post 50 relays",
-			count: 50
-		}
-	];
 	function relayPostsUserPath(userId) {
 		return `/relay/posts/user/${String(userId)}`;
 	}
@@ -10581,6 +8913,20 @@
 	}
 	function relayPostTargetForId(id) {
 		return RELAY_POST_THRESHOLDS.find((row) => row.id === id)?.count;
+	}
+	function relayPostCountFloorFromItems(items) {
+		let floor = 0;
+		for (const row of RELAY_POST_THRESHOLDS) if (items[row.id]?.isEarned === true) floor = Math.max(floor, row.count);
+		return floor;
+	}
+	function effectiveRelayPostCount(scrapedCount, items) {
+		const floor = relayPostCountFloorFromItems(items);
+		const live = scrapedCount ?? 0;
+		const count = Math.max(live, floor);
+		return {
+			count,
+			isEstimate: scrapedCount === void 0 || count > live
+		};
 	}
 	function applyRelayPostCountToItems(items, postCount) {
 		const next = { ...items };
@@ -10609,8 +8955,6 @@
 		else if (snapshot.userId !== void 0) result.userId = snapshot.userId;
 		return result;
 	}
-	var SETTINGS_KEY = "achievementSettings";
-	var COOLDOWNS_KEY = "achievementCooldowns";
 	function utcDateString(now = new Date()) {
 		return now.toISOString().slice(0, 10);
 	}
@@ -10646,17 +8990,6 @@
 			...patch
 		}));
 	}
-	var DEFAULT_AUTOMATIONS = {
-		visitPages: false,
-		profileCosmetics: false,
-		watchVideos: false,
-		readArticles: false,
-		gameVault: false
-	};
-	var defaultAchievementSettings = {
-		runAutomatically: false,
-		automations: { ...DEFAULT_AUTOMATIONS }
-	};
 	function isPartialSettings(value) {
 		return typeof value === "object" && !!value;
 	}
@@ -10701,24 +9034,6 @@
 	function isAchievementAutomationEnabled(settings, key) {
 		return settings.runAutomatically && settings.automations[key];
 	}
-	var SNAPSHOT_KEY = "achievementSnapshot";
-	var FORCE_REFRESH_COOLDOWN_MS$1 = 5e3;
-	var IFRAME_TIMEOUT_MS = 8e3;
-	var IFRAME_SETTLE_MS$1 = 400;
-	var PERSONALIZATION_PATH = "/account/personalization";
-	var AUTOMATION_ARTICLE_LIMIT = 10;
-	var AUTOMATION_VIDEO_LIMIT = 10;
-	var AUTOMATION_VISIT_TIMEOUT_MS = 5e3;
-	var AUTOMATION_BATCH_BUDGET_MS = 2e4;
-	var NOT_EARNED_PATTERN = /not earned yet/i;
-	var COUNT_MARKER = " achievements";
-	var CARD_SELECTOR = [
-		".achievement-card",
-		".achievement",
-		".achievements-item",
-		".member-achievement",
-		".achievement-item"
-	].join(", ");
 	function delay$2(ms) {
 		return new Promise((resolve) => {
 			setTimeout(resolve, ms);
@@ -10955,7 +9270,6 @@
 			items: inferred
 		};
 	}
-	var MIN_FRESH_ITEM_COUNT = 15;
 	function isSnapshotFresh$1(snapshot) {
 		if (!snapshot) return false;
 		if (Object.keys(snapshot.items).length < MIN_FRESH_ITEM_COUNT) return false;
@@ -11281,7 +9595,6 @@
 		if (cooldowns.borderRotatedDate !== today) return true;
 		return isForce && requiresExtraBorderVariety(snapshot);
 	}
-	var profileCosmeticsLock = { isRunning: false };
 	function galleryRotationCursor(availableIds, savedProductId, lastGalleryId) {
 		if (lastGalleryId !== void 0 && availableIds.includes(lastGalleryId)) return lastGalleryId;
 		if (savedProductId !== void 0 && availableIds.includes(savedProductId)) return savedProductId;
@@ -11627,16 +9940,6 @@
 			return snapshot?.username;
 		}
 	}
-	var MAX_ACTION_TODOS = 8;
-	var MAX_INFORM_TODOS = 3;
-	var BORDER_GROUPS = new Set([
-		"border-first",
-		"border-use",
-		"border-daily",
-		"border-monthly"
-	]);
-	var AVATAR_GROUPS = new Set(["avatar-daily", "avatar-monthly"]);
-	var ABOUT_ME_ID = "add-about-me";
 	function isAchievementEarned(snapshot, id) {
 		return snapshot?.items[id]?.isEarned === true;
 	}
@@ -11691,13 +9994,16 @@
 		if (options.canVisitInBackground) todo.visitInBackground = true;
 	}
 	function relayPostProgressHint(achievement, snapshot) {
-		if (achievement.group !== "relay-post") return;
-		const count = snapshot?.relayPostCount;
+		if (!snapshot || achievement.group !== "relay-post") return;
 		const target = relayPostTargetForId(achievement.id);
-		if (count === void 0 || target === void 0) return;
+		if (target === void 0) return;
+		const { count, isEstimate } = effectiveRelayPostCount(snapshot.relayPostCount, snapshot.items);
+		if (snapshot.relayPostCount === void 0 && count <= 0) return;
+		const countLabel = isEstimate ? `~${String(count)}` : String(count);
+		const reasonExtra = isEstimate ? ` About ${String(count)} credited so far (live list can under-count after deletes).` : ` You've posted ${String(count)} so far.`;
 		return {
-			text: `${achievement.title} (${String(count)}/${String(target)})`,
-			reason: `${achievement.hint} You've posted ${String(count)} so far.`
+			text: `${achievement.title} (${countLabel}/${String(target)})`,
+			reason: `${achievement.hint}${reasonExtra}`
 		};
 	}
 	function buildTodo(achievement, settings, snapshot, username) {
@@ -11954,13 +10260,6 @@
 	async function saveAutomation(key, isEnabled) {
 		await saveAchievementSettings({ automations: { [key]: isEnabled } });
 	}
-	var OFFICIAL_GIVEAWAYS_PATH = "/ucf/Giveaway";
-	var ESI_GIVEAWAY_PATH = "/esi/featured-tile-data/Giveaway";
-	var MAX_ESI_PAGES = 10;
-	var SHOW_GIVEAWAY_HREF = /\/ucf\/show\/(\d+)\/(?:[\w.-]+\/)*Giveaway\/([\w.-]+)/i;
-	var LISTING_PATH = /\/ucf\/Giveaway\/?$/i;
-	var IFRAME_WAIT_MS = 15e3;
-	var IFRAME_SETTLE_MS = 600;
 	function delay$1(ms) {
 		return new Promise((resolve) => {
 			setTimeout(resolve, ms);
@@ -12133,14 +10432,6 @@
 		const framed = await openGiveawayListingFrame();
 		return mergeGiveaways([framed ? scrapeOfficialGiveawaysFromDocument(framed) : [], live]);
 	}
-	var NOTIFY_LOG_KEY = "artifactOptimizerNotifyLog";
-	var NOTIFY_ICON = "https://raw.githubusercontent.com/UpDownLeftDie/AWA-Toolkit/main/icon.png";
-	var NOTIFY_TITLE = "AWA Toolkit";
-	var FIRED_KEEP_MS = 1728e5;
-	var ZOMBIE_MS = 864e5;
-	var SHOWROOM_PATH = "/user-artifacts-room";
-	var VAULT_PATH = "/game-vault";
-	var CONTROL_CENTER_PATH$1 = "/control-center";
 	function absoluteAwaUrl(pathOrUrl) {
 		return new URL(pathOrUrl, location.origin).href;
 	}
@@ -12149,12 +10440,6 @@
 		if (kind === "vault") return absoluteAwaUrl(VAULT_PATH);
 		return absoluteAwaUrl(kind === "giveaway" ? OFFICIAL_GIVEAWAYS_PATH : CONTROL_CENTER_PATH$1);
 	}
-	var pendingTimers = new Map();
-	var notifyRuntime = {
-		syncGeneration: 0,
-		didBindWake: false,
-		shouldForceGiveawayCheck: false
-	};
 	function emptyLog() {
 		return {
 			scheduled: {},
@@ -12165,17 +10450,9 @@
 			hasSeededVaultItems: false
 		};
 	}
-	function isRecord(value) {
+	function isRecord$4(value) {
 		return typeof value === "object" && value !== null;
 	}
-	var NOTIFY_KINDS = [
-		"swap",
-		"vault",
-		"community",
-		"giveaway"
-	];
-	var GIVEAWAY_CHECK_MS = 9e5;
-	var SEEN_GIVEAWAY_KEEP = 300;
 	function isNotifyKind(value) {
 		return typeof value === "string" && NOTIFY_KINDS.includes(value);
 	}
@@ -12185,7 +10462,7 @@
 		return ids.length > 0 ? ids : void 0;
 	}
 	function parseScheduledNotify(value) {
-		if (!isRecord(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
+		if (!isRecord$4(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
 		const event = {
 			id: value.id,
 			kind: value.kind,
@@ -12201,7 +10478,7 @@
 		return event;
 	}
 	function scheduledFromUnknown(value) {
-		if (!isRecord(value)) return {};
+		if (!isRecord$4(value)) return {};
 		const scheduled = {};
 		for (const [id, item] of Object.entries(value)) {
 			const event = parseScheduledNotify(item);
@@ -12225,7 +10502,7 @@
 		return log;
 	}
 	function firedFromUnknown(value) {
-		if (!isRecord(value)) return {};
+		if (!isRecord$4(value)) return {};
 		const fired = {};
 		for (const [id, at] of Object.entries(value)) if (typeof at === "number") fired[id] = at;
 		return fired;
@@ -12235,7 +10512,7 @@
 		if (!raw) return emptyLog();
 		try {
 			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-			return isRecord(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
+			return isRecord$4(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
 		} catch (error) {
 			console.error("[AWA Toolkit] Error parsing notification log:", error);
 			return emptyLog();
@@ -12633,21 +10910,6 @@
 		};
 		scheduleBrowserNotifications(notifyRuntime.lastSource);
 	}
-	var STALE_MS = 216e5;
-	var SLOT_LOCK_STALE_MS = 3e5;
-	var ARP_LOG_STALE_MS = 216e5;
-	var FORCE_REFRESH_COOLDOWN_MS = 5e3;
-	var EQUIP_CONFIRM_RETRY_MS = 750;
-	var BATTLE_PASS_STALE_MS = 36e5;
-	var COMMUNITY_EVENT_PENDING_STALE_MS = STALE_MS;
-	var CONTROL_CENTER_PATH = "/control-center";
-	var GAME_VAULT_PATH = "/marketplace/game-vault";
-	var MARKETPLACE_FRAGMENTS_PATH = "/marketplace/?type=fragment";
-	var ARP_LOG_PATH = "/account/arp-log";
-	var QUEST_SETUP_PATH = "/steam/questsetup";
-	var ARP_LOG_MAX_ROWS = 300;
-	var ARP_LOG_DEFAULT_DAYS = 7;
-	var ARP_LOG_LIVE_EVENT_DAYS = 14;
 	function resolveArpLogPath(event) {
 		const days = event?.isLive ? ARP_LOG_LIVE_EVENT_DAYS : ARP_LOG_DEFAULT_DAYS;
 		const now = new Date();
@@ -13182,8 +11444,996 @@
 		await saveSiteState(next);
 		return next;
 	}
-	var BP_CLAIM_ALL_PENDING_KEY = "ao-bp-claim-all";
-	var BP_CLAIM_SKIP_ARP_VALUE = "skip-arp";
+	function isRecord$3(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function gmRequest(options) {
+		return new Promise((resolve, reject) => {
+			_GM_xmlhttpRequest({
+				method: options.method,
+				url: options.url,
+				...options.headers && { headers: options.headers },
+				...options.data !== void 0 && { data: options.data },
+				timeout: TWITCH_FETCH_TIMEOUT_MS,
+				onload: (response) => {
+					resolve({
+						status: response.status,
+						responseText: response.responseText
+					});
+				},
+				onerror: () => {
+					reject(new Error(`Network error for ${options.url}`));
+				},
+				ontimeout: () => {
+					reject(new Error(`Timeout for ${options.url}`));
+				}
+			});
+		});
+	}
+	async function gmRequestJson(options) {
+		const response = await gmRequest(options);
+		let json;
+		try {
+			json = response.responseText ? JSON.parse(response.responseText) : void 0;
+		} catch {
+			json = void 0;
+		}
+		return {
+			status: response.status,
+			json,
+			responseText: response.responseText
+		};
+	}
+	function formBody(fields) {
+		return Object.entries(fields).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
+	}
+	async function twitchIdPost(path, fields) {
+		return gmRequestJson({
+			method: "POST",
+			url: `${TWITCH_ID_BASE}${path}`,
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			data: formBody(fields)
+		});
+	}
+	async function helixGet(pathWithQuery, accessToken) {
+		return gmRequestJson({
+			method: "GET",
+			url: `${TWITCH_API_BASE}${pathWithQuery}`,
+			headers: {
+				"Client-Id": TWITCH_CLIENT_ID,
+				Authorization: `Bearer ${accessToken}`
+			}
+		});
+	}
+	async function helixGetData(pathWithQuery, accessToken) {
+		const response = await helixGet(pathWithQuery, accessToken);
+		if (response.status === 401) throw new HelixHttpError("Unauthorized", response.status, response.responseText);
+		if (response.status < 200 || response.status >= 300) throw new HelixHttpError(`Helix ${response.status}`, response.status, response.responseText);
+		if (!isRecord$3(response.json) || !Array.isArray(response.json.data)) throw new HelixHttpError("Unexpected Helix payload", response.status, response.responseText);
+		const pagination = isRecord$3(response.json.pagination) ? response.json.pagination : void 0;
+		const cursor = pagination && typeof pagination.cursor === "string" ? pagination.cursor : void 0;
+		return {
+			data: response.json.data,
+			...cursor !== void 0 && { pagination: { cursor } }
+		};
+	}
+	function isRecord$2(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function isTwitchAuthSession(value) {
+		if (!isRecord$2(value)) return false;
+		return typeof value.accessToken === "string" && typeof value.refreshToken === "string" && typeof value.expiresAt === "number" && typeof value.userId === "string" && typeof value.login === "string";
+	}
+	function parseTokenResponse(json) {
+		if (!isRecord$2(json)) return;
+		const accessToken = json.access_token;
+		const refreshToken = json.refresh_token;
+		const expiresIn = json.expires_in;
+		if (typeof accessToken !== "string" || typeof refreshToken !== "string" || typeof expiresIn !== "number") return;
+		return {
+			accessToken,
+			refreshToken,
+			expiresIn
+		};
+	}
+	function scopesParameter() {
+		return TWITCH_SCOPES.join(" ");
+	}
+	async function loadTwitchAuthSession() {
+		const raw = await _GM.getValue(AUTH_KEY, "");
+		if (typeof raw !== "string" || raw.length === 0) return;
+		try {
+			const parsed = JSON.parse(raw);
+			return isTwitchAuthSession(parsed) ? parsed : void 0;
+		} catch {
+			return;
+		}
+	}
+	async function saveTwitchAuthSession(session) {
+		await _GM.setValue(AUTH_KEY, JSON.stringify(session));
+	}
+	async function clearTwitchAuthSession() {
+		await _GM.setValue(AUTH_KEY, "");
+	}
+	async function getTwitchAuthStatus() {
+		const session = await loadTwitchAuthSession();
+		if (!session) return { connected: false };
+		return {
+			connected: true,
+			login: session.login
+		};
+	}
+	async function fetchHelixUser(accessToken) {
+		const user = (await helixGetData("/users", accessToken)).data[0];
+		if (!user?.id || !user.login) throw new Error("Twitch /users returned no profile");
+		return {
+			id: user.id,
+			login: user.login.toLowerCase()
+		};
+	}
+	async function persistTokenResponse(token) {
+		const user = await fetchHelixUser(token.accessToken);
+		const session = {
+			accessToken: token.accessToken,
+			refreshToken: token.refreshToken,
+			expiresAt: Date.now() + token.expiresIn * 1e3,
+			userId: user.id,
+			login: user.login
+		};
+		await saveTwitchAuthSession(session);
+		return session;
+	}
+	async function refreshAccessToken(refreshToken) {
+		const response = await twitchIdPost("/oauth2/token", {
+			client_id: TWITCH_CLIENT_ID,
+			grant_type: "refresh_token",
+			refresh_token: refreshToken
+		});
+		const token = parseTokenResponse(response.json);
+		if (!token || response.status < 200 || response.status >= 300) {
+			await clearTwitchAuthSession();
+			throw new HelixHttpError("Twitch token refresh failed", response.status, response.responseText);
+		}
+		return persistTokenResponse(token);
+	}
+	async function getValidAccessToken() {
+		const session = await loadTwitchAuthSession();
+		if (!session) return;
+		if (session.expiresAt - REFRESH_SKEW_MS > Date.now()) return session.accessToken;
+		try {
+			return (await refreshAccessToken(session.refreshToken)).accessToken;
+		} catch (error) {
+			console.warn("[AWA Toolkit] Twitch token refresh failed", error);
+			return;
+		}
+	}
+	async function getValidTwitchSession() {
+		if (!await getValidAccessToken()) return;
+		return loadTwitchAuthSession();
+	}
+	async function startTwitchDeviceCode() {
+		const response = await twitchIdPost("/oauth2/device", {
+			client_id: TWITCH_CLIENT_ID,
+			scopes: scopesParameter()
+		});
+		if (!isRecord$2(response.json)) throw new HelixHttpError("Device code start failed", response.status, response.responseText);
+		const deviceCode = response.json.device_code;
+		const userCode = response.json.user_code;
+		const verificationUri = response.json.verification_uri;
+		const expiresIn = response.json.expires_in;
+		if (typeof deviceCode !== "string" || typeof userCode !== "string" || typeof verificationUri !== "string" || typeof expiresIn !== "number") throw new HelixHttpError("Device code payload incomplete", response.status, response.responseText);
+		const interval = response.json.interval;
+		return {
+			deviceCode,
+			userCode,
+			verificationUri,
+			expiresIn,
+			interval: typeof interval === "number" && interval > 0 ? interval : 5
+		};
+	}
+	function sleep(ms) {
+		return new Promise((resolve) => {
+			setTimeout(resolve, ms);
+		});
+	}
+	function devicePollMessage(json) {
+		if (!isRecord$2(json)) return;
+		return typeof json.message === "string" ? json.message : void 0;
+	}
+	async function pollTwitchDeviceToken(device, options = {}) {
+		const deadline = Date.now() + device.expiresIn * 1e3;
+		let intervalMs = Math.max(device.interval, 1) * 1e3;
+		while (Date.now() < deadline) {
+			if (options.signal?.aborted) throw new Error("Twitch connect cancelled");
+			await sleep(intervalMs);
+			if (options.signal?.aborted) throw new Error("Twitch connect cancelled");
+			const response = await twitchIdPost("/oauth2/token", {
+				client_id: TWITCH_CLIENT_ID,
+				scopes: scopesParameter(),
+				device_code: device.deviceCode,
+				grant_type: "urn:ietf:params:oauth:grant-type:device_code"
+			});
+			const token = parseTokenResponse(response.json);
+			if (token) return persistTokenResponse(token);
+			const message = devicePollMessage(response.json)?.toLowerCase() ?? "";
+			if (message.includes("authorization_pending")) continue;
+			if (message.includes("slow_down")) {
+				intervalMs += 1e3;
+				continue;
+			}
+			if (message.includes("expired") || message.includes("access_denied") || message.includes("invalid")) throw new HelixHttpError(message || "Twitch device auth failed", response.status, response.responseText);
+		}
+		throw new Error("Twitch connect timed out");
+	}
+	function isRecord$1(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function isFollowsCache(value) {
+		if (!isRecord$1(value)) return false;
+		return typeof value.at === "number" && typeof value.userId === "string" && Array.isArray(value.logins) && value.logins.every((login) => typeof login === "string");
+	}
+	async function loadFollowsCache() {
+		const raw = await _GM.getValue(FOLLOWS_CACHE_KEY, "");
+		if (typeof raw !== "string" || raw.length === 0) return;
+		try {
+			const parsed = JSON.parse(raw);
+			return isFollowsCache(parsed) ? parsed : void 0;
+		} catch {
+			return;
+		}
+	}
+	async function saveFollowsCache(cache) {
+		await _GM.setValue(FOLLOWS_CACHE_KEY, JSON.stringify(cache));
+	}
+	async function clearTwitchFollowsCache() {
+		await _GM.setValue(FOLLOWS_CACHE_KEY, "");
+	}
+	async function fetchAllFollowedLogins(accessToken, userId) {
+		const logins = [];
+		const seen = new Set();
+		let cursor;
+		for (;;) {
+			const parameters = new URLSearchParams({
+				user_id: userId,
+				first: "100"
+			});
+			if (cursor) parameters.set("after", cursor);
+			const response = await helixGetData(`/channels/followed?${parameters.toString()}`, accessToken);
+			for (const channel of response.data) {
+				const login = channel.broadcaster_login.toLowerCase();
+				if (!login || seen.has(login)) continue;
+				seen.add(login);
+				logins.push(login);
+			}
+			const next = response.pagination?.cursor;
+			if (!next || response.data.length === 0) break;
+			cursor = next;
+		}
+		return logins;
+	}
+	async function getFollowedTwitchLogins() {
+		const session = await getValidTwitchSession();
+		if (!session) return new Set();
+		const cached = await loadFollowsCache();
+		if (cached?.userId === session.userId && Date.now() - cached.at < FOLLOWS_TTL_MS) return new Set(cached.logins);
+		try {
+			const logins = await fetchAllFollowedLogins(session.accessToken, session.userId);
+			await saveFollowsCache({
+				at: Date.now(),
+				userId: session.userId,
+				logins
+			});
+			return new Set(logins);
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix followed channels failed", error);
+			if (cached?.userId === session.userId) return new Set(cached.logins);
+			return new Set();
+		}
+	}
+	async function refreshFollowedTwitchLoginsIfOlderThan(minAgeMs = TWITCH_MANUAL_REFRESH_MIN_AGE_MS) {
+		const session = await getValidTwitchSession();
+		if (!session) return "disconnected";
+		const cached = await loadFollowsCache();
+		if (cached?.userId === session.userId && Date.now() - cached.at < minAgeMs) return "fresh";
+		try {
+			const logins = await fetchAllFollowedLogins(session.accessToken, session.userId);
+			await saveFollowsCache({
+				at: Date.now(),
+				userId: session.userId,
+				logins
+			});
+			return "refreshed";
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix followed channels refresh failed", error);
+			return cached?.userId === session.userId ? "fresh" : "disconnected";
+		}
+	}
+	function isRecord(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function normalizeStreamCacheEntry(value) {
+		if (!isRecord(value) || typeof value.title !== "string" || typeof value.at !== "number") return;
+		return {
+			title: value.title,
+			game: typeof value.game === "string" ? value.game : "",
+			at: value.at
+		};
+	}
+	function isPersistedStreamCache(value) {
+		if (!isRecord(value) || value.version !== 3 || !isRecord(value.entries)) return false;
+		return Object.values(value.entries).every((entry) => normalizeStreamCacheEntry(entry) !== void 0);
+	}
+	function hasLivePayload(entry) {
+		return Boolean(entry.title.trim() || entry.game.trim());
+	}
+	function isEntryFresh(entry, now = Date.now()) {
+		return hasLivePayload(entry) && now - entry.at < TITLE_CACHE_TTL_MS;
+	}
+	function loadEntriesFromUnknown(parsed) {
+		if (!isPersistedStreamCache(parsed)) return new Map();
+		const entries = new Map();
+		for (const [login, raw] of Object.entries(parsed.entries)) {
+			const entry = normalizeStreamCacheEntry(raw);
+			if (!entry || !isEntryFresh(entry)) continue;
+			entries.set(login, entry);
+		}
+		return entries;
+	}
+	async function hydrateTitleCacheFromGm() {
+		if (titleCache.hydrated) return;
+		titleCache.hydrated = true;
+		const raw = await _GM.getValue(TITLE_CACHE_KEY, "");
+		if (typeof raw !== "string" || raw.length === 0) return;
+		try {
+			titleCache.entries = loadEntriesFromUnknown(JSON.parse(raw));
+		} catch {}
+	}
+	function schedulePersistTitleCache() {
+		if (titleCache.persistTimer !== void 0) clearTimeout(titleCache.persistTimer);
+		titleCache.persistTimer = setTimeout(() => {
+			titleCache.persistTimer = void 0;
+			const payload = {
+				version: 3,
+				entries: Object.fromEntries(titleCache.entries)
+			};
+			_GM.setValue(TITLE_CACHE_KEY, JSON.stringify(payload));
+		}, 250);
+	}
+	function normalizeLogins$1(logins) {
+		return [...new Set(logins.map((login) => login.trim().toLowerCase()).filter(Boolean))];
+	}
+	function infoFromCache(logins) {
+		const info = new Map();
+		for (const login of logins) {
+			const entry = titleCache.entries.get(login);
+			if (!entry || !hasLivePayload(entry)) continue;
+			info.set(login, {
+				title: entry.title,
+				game: entry.game
+			});
+		}
+		return info;
+	}
+	function loginsNeedingFetch(logins) {
+		const now = Date.now();
+		return logins.filter((login) => {
+			const entry = titleCache.entries.get(login);
+			if (!entry || !hasLivePayload(entry)) {
+				if (entry && !hasLivePayload(entry)) titleCache.entries.delete(login);
+				return true;
+			}
+			return !isEntryFresh(entry, now);
+		});
+	}
+	function setStreamEntry(login, title, game, at = Date.now()) {
+		titleCache.entries.set(login, {
+			title,
+			game,
+			at
+		});
+	}
+	async function fillMissingFromChannels(accessToken, logins, at) {
+		if (logins.length === 0) return;
+		const users = await helixGetData(`/users?${logins.map((login) => `login=${encodeURIComponent(login)}`).join("&")}`, accessToken);
+		const idByLogin = new Map();
+		for (const user of users.data) {
+			const login = user.login.toLowerCase();
+			if (!login || !user.id) continue;
+			idByLogin.set(login, user.id);
+		}
+		const ids = idByLogin.values().toArray();
+		if (ids.length === 0) return;
+		const channels = await helixGetData(`/channels?${ids.map((id) => `broadcaster_id=${encodeURIComponent(id)}`).join("&")}`, accessToken);
+		for (const channel of channels.data) {
+			const login = channel.broadcaster_login.toLowerCase();
+			if (!login) continue;
+			const title = channel.title.trim();
+			const game = channel.game_name.trim();
+			if (!title && !game) continue;
+			setStreamEntry(login, title, game, at);
+		}
+	}
+	async function fetchAndCacheTitleBatch(accessToken, batch) {
+		if (batch.length === 0) return;
+		const response = await helixGetData(`/streams?${batch.map((login) => `user_login=${encodeURIComponent(login)}`).join("&")}`, accessToken);
+		const now = Date.now();
+		const found = new Set();
+		for (const stream of response.data) {
+			const login = stream.user_login.toLowerCase();
+			if (!login) continue;
+			const title = stream.title.trim();
+			const game = (stream.game_name ?? "").trim();
+			if (!title && !game) continue;
+			setStreamEntry(login, title, game, now);
+			found.add(login);
+		}
+		const missing = batch.filter((login) => !found.has(login));
+		if (missing.length > 0) await fillMissingFromChannels(accessToken, missing, now);
+		for (const login of missing) if (!titleCache.entries.has(login)) titleCache.entries.delete(login);
+	}
+	async function refreshTitleCache(accessToken, logins) {
+		for (let offset = 0; offset < logins.length; offset += BATCH_SIZE) await fetchAndCacheTitleBatch(accessToken, logins.slice(offset, offset + BATCH_SIZE));
+		schedulePersistTitleCache();
+	}
+	async function fetchTwitchStreamTitles(logins) {
+		const unique = normalizeLogins$1(logins);
+		if (unique.length === 0) return new Map();
+		await hydrateTitleCacheFromGm();
+		const accessToken = await getValidAccessToken();
+		if (!accessToken) return infoFromCache(unique);
+		try {
+			const stale = loginsNeedingFetch(unique);
+			if (stale.length > 0) {
+				const key = stale.toSorted((a, b) => a.localeCompare(b)).join(",");
+				if (titleCache.inFlight !== void 0 && titleCache.inFlightKey === key) await titleCache.inFlight;
+				else {
+					const pending = refreshTitleCache(accessToken, stale);
+					titleCache.inFlight = pending;
+					titleCache.inFlightKey = key;
+					try {
+						await pending;
+					} finally {
+						if (titleCache.inFlight === pending) {
+							titleCache.inFlight = void 0;
+							titleCache.inFlightKey = "";
+						}
+					}
+				}
+			}
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix stream titles failed", error);
+		}
+		return infoFromCache(unique);
+	}
+	function mergeStreamTitles(streams, titles) {
+		return streams.map((stream) => {
+			const title = titles.get(stream.login)?.title;
+			if (title === void 0 || title === "" || title === stream.title) return stream;
+			return {
+				...stream,
+				title
+			};
+		});
+	}
+	async function refreshTwitchStreamTitlesIfOlderThan(logins, minAgeMs = TWITCH_MANUAL_REFRESH_MIN_AGE_MS) {
+		const unique = normalizeLogins$1(logins);
+		await hydrateTitleCacheFromGm();
+		const accessToken = await getValidAccessToken();
+		if (!accessToken) return "disconnected";
+		const now = Date.now();
+		if (unique.length === 0) {
+			let didClear = false;
+			for (const [login, entry] of titleCache.entries) {
+				if (now - entry.at < minAgeMs) continue;
+				titleCache.entries.delete(login);
+				didClear = true;
+			}
+			if (didClear) {
+				schedulePersistTitleCache();
+				return "refreshed";
+			}
+			return "fresh";
+		}
+		const stale = unique.filter((login) => {
+			const entry = titleCache.entries.get(login);
+			return !entry || now - entry.at >= minAgeMs;
+		});
+		if (stale.length === 0) return "fresh";
+		try {
+			await refreshTitleCache(accessToken, stale);
+			return "refreshed";
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix stream titles refresh failed", error);
+			return "fresh";
+		}
+	}
+	async function saveTeamsCache(rosters) {
+		await _GM.setValue(TEAMS_CACHE_KEY, JSON.stringify(rosters));
+	}
+	function normalizeLogins(users) {
+		const members = users ?? [];
+		const logins = [];
+		const seen = new Set();
+		for (const user of members) {
+			const login = user.user_login.trim().toLowerCase();
+			if (!login || seen.has(login)) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins.toSorted((left, right) => left.localeCompare(right));
+	}
+	async function fetchTeamLogins(accessToken, teamName) {
+		return normalizeLogins((await helixGetData(`/teams?name=${encodeURIComponent(teamName)}`, accessToken)).data[0]?.users);
+	}
+	async function refreshAwaTwitchTeamRosters() {
+		const accessToken = await getValidAccessToken();
+		if (!accessToken) return;
+		try {
+			const [hive, nexus] = await Promise.all([fetchTeamLogins(accessToken, TWITCH_HIVE_TEAM), fetchTeamLogins(accessToken, TWITCH_NEXUS_TEAM)]);
+			const rosters = {
+				fetchedAt: new Date().toISOString(),
+				hive,
+				nexus
+			};
+			await saveTeamsCache(rosters);
+			return rosters;
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix team rosters failed", error);
+			return;
+		}
+	}
+	function manualRefreshCooldownRemainingMs() {
+		return Math.max(0, manualRefreshGate.lastAt + TWITCH_MANUAL_REFRESH_COOLDOWN_MS - Date.now());
+	}
+	function refreshButtonTitle(isCoolingDown) {
+		if (isCoolingDown) return `Wait ${Math.ceil(manualRefreshCooldownRemainingMs() / 1e3)}s before refreshing again`;
+		return "Refresh follows & titles if older than 5 minutes (once per minute)";
+	}
+	function syncRefreshButtonCooldown(root) {
+		const refresh = root.querySelector("#ao-twitch-refresh");
+		if (!refresh || refresh.hidden) return;
+		const remaining = manualRefreshCooldownRemainingMs();
+		refresh.disabled = remaining > 0;
+		refresh.title = refreshButtonTitle(remaining > 0);
+		if (manualRefreshGate.timer !== void 0) {
+			clearTimeout(manualRefreshGate.timer);
+			manualRefreshGate.timer = void 0;
+		}
+		if (remaining > 0) manualRefreshGate.timer = setTimeout(() => {
+			manualRefreshGate.timer = void 0;
+			syncRefreshButtonCooldown(root);
+		}, Math.min(remaining, 1e3));
+	}
+	function authControls(root) {
+		return {
+			status: root.querySelector("#ao-twitch-auth-status") ?? void 0,
+			connect: root.querySelector("#ao-twitch-connect") ?? void 0,
+			disconnect: root.querySelector("#ao-twitch-disconnect") ?? void 0,
+			refresh: root.querySelector("#ao-twitch-refresh") ?? void 0
+		};
+	}
+	async function paintTwitchAuthStatus(root) {
+		const { status, connect, disconnect, refresh } = authControls(root);
+		if (!status || !connect || !disconnect) return;
+		const auth = await getTwitchAuthStatus();
+		const isCompact = root.querySelector("#ao-twitch-auth-row")?.classList.contains("ao-twitch-auth-compact") === true;
+		if (auth.connected) {
+			status.hidden = false;
+			status.textContent = isCompact ? `Twitch: ${auth.login}` : `Twitch account: ${auth.login}`;
+			status.title = "Twitch login used for follows, titles, and Open stream — not your AWA username";
+			status.classList.remove("ao-muted");
+			connect.hidden = true;
+			disconnect.hidden = false;
+			if (refresh) {
+				refresh.hidden = false;
+				syncRefreshButtonCooldown(root);
+			}
+			return;
+		}
+		status.textContent = isCompact ? "" : "Not connected";
+		status.removeAttribute("title");
+		status.classList.add("ao-muted");
+		status.hidden = isCompact;
+		connect.hidden = false;
+		disconnect.hidden = true;
+		if (!refresh) return;
+		refresh.hidden = true;
+		refresh.disabled = true;
+	}
+	async function handleTwitchConnect(root, options = {}) {
+		const connect = root.querySelector("#ao-twitch-connect");
+		if (connect) {
+			connect.disabled = true;
+			connect.textContent = "Connecting…";
+		}
+		try {
+			const device = await startTwitchDeviceCode();
+			await _GM.openInTab(device.verificationUri, { active: true });
+			showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
+			const session = await pollTwitchDeviceToken(device);
+			refreshAwaTwitchTeamRosters();
+			showAoToast(`Connected as ${session.login}`);
+			await paintTwitchAuthStatus(root);
+			options.onConnected?.();
+		} catch (error) {
+			console.warn("[AWA Toolkit] Twitch connect failed", error);
+			await showAoAlert(error instanceof Error ? error.message : "Twitch connect failed. Try again.", "Twitch connect");
+			await paintTwitchAuthStatus(root);
+		} finally {
+			if (connect) {
+				connect.disabled = false;
+				connect.textContent = root.querySelector("#ao-twitch-auth-row")?.classList.contains("ao-twitch-auth-compact") === true ? "Connect" : "Connect Twitch";
+			}
+		}
+	}
+	async function handleTwitchDisconnect(root) {
+		if (!await didConfirmAoDialog("Disconnect Twitch? Stream titles and follow priority will stop until you connect again.", {
+			title: "Disconnect Twitch?",
+			confirmLabel: "Disconnect"
+		})) return;
+		await clearTwitchAuthSession();
+		await clearTwitchFollowsCache();
+		showAoToast("Twitch disconnected");
+		await paintTwitchAuthStatus(root);
+	}
+	function minutesLabel(ms) {
+		const minutes = Math.round(ms / 6e4);
+		return minutes === 1 ? "1m" : `${minutes}m`;
+	}
+	async function handleTwitchCacheRefresh(root, options = {}) {
+		const cooldownRemaining = manualRefreshCooldownRemainingMs();
+		if (cooldownRemaining > 0) {
+			showAoToast(`Wait ${Math.ceil(cooldownRemaining / 1e3)}s before refreshing again`);
+			syncRefreshButtonCooldown(root);
+			return;
+		}
+		manualRefreshGate.lastAt = Date.now();
+		syncRefreshButtonCooldown(root);
+		try {
+			const logins = options.titleLogins?.() ?? [];
+			const [follows, titles] = await Promise.all([refreshFollowedTwitchLoginsIfOlderThan(TWITCH_MANUAL_REFRESH_MIN_AGE_MS), refreshTwitchStreamTitlesIfOlderThan(logins, TWITCH_MANUAL_REFRESH_MIN_AGE_MS)]);
+			if (follows === "disconnected" && titles === "disconnected") {
+				await showAoAlert("Connect Twitch first to refresh follows and titles.", "Twitch refresh");
+				await paintTwitchAuthStatus(root);
+				return;
+			}
+			if (!(follows === "refreshed" || titles === "refreshed")) {
+				showAoToast(`Follows & titles already fresh (<${minutesLabel(TWITCH_MANUAL_REFRESH_MIN_AGE_MS)})`);
+				return;
+			}
+			const parts = [];
+			if (follows === "refreshed") parts.push("follows");
+			if (titles === "refreshed") parts.push(logins.length > 0 ? "titles" : "title cache");
+			showAoToast(`Updated ${parts.join(" + ")}`);
+			options.onRefreshed?.();
+		} catch (error) {
+			console.warn("[AWA Toolkit] Twitch cache refresh failed", error);
+			await showAoAlert(error instanceof Error ? error.message : "Refresh failed. Try again.", "Twitch refresh");
+		} finally {
+			syncRefreshButtonCooldown(root);
+		}
+	}
+	function bindTwitchAuthControls(root, options = {}) {
+		if (!root.querySelector("#ao-twitch-auth-row")) return;
+		paintTwitchAuthStatus(root);
+		root.querySelector("#ao-twitch-connect")?.addEventListener("click", () => {
+			handleTwitchConnect(root, options);
+		});
+		root.querySelector("#ao-twitch-disconnect")?.addEventListener("click", () => {
+			handleTwitchDisconnect(root);
+		});
+		root.querySelector("#ao-twitch-refresh")?.addEventListener("click", () => {
+			handleTwitchCacheRefresh(root, options);
+		});
+		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
+			Promise.resolve().then(() => (init_settingsPopup_BAUZsU4F(), settingsPopup_BAUZsU4F_exports)).then(({ openTwitchSettingsPopup }) => {
+				openTwitchSettingsPopup();
+			});
+		});
+	}
+	function refreshButtonHtml() {
+		return `<button type="button" id="ao-twitch-refresh" class="ao-twitch-auth-icon" hidden title="Refresh follows &amp; titles older than 5 minutes (once per minute)" aria-label="Refresh Twitch caches">↻</button>`;
+	}
+	function settingsButtonHtml() {
+		return `<button type="button" id="ao-twitch-settings" class="ao-twitch-auth-icon" title="Twitch settings" aria-label="Twitch settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.57.23-1.11.54-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.77 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.89 14.52a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.4 1.05.71 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.57-.23 1.11-.54 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/></svg></button>`;
+	}
+	function renderTwitchAuthControlsHtml(options = {}) {
+		if (options.compact === true) return `
+      <span id="ao-twitch-auth-row" class="ao-twitch-auth-compact">
+        <span class="ao-twitch-auth-identity">
+          <span id="ao-twitch-auth-status" class="ao-muted">Twitch:…</span>
+          ${refreshButtonHtml()}
+        </span>
+        ${settingsButtonHtml()}
+        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect</button>
+        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+      </span>
+    `;
+		return `
+    <div class="ao-row ao-twitch-auth-row" id="ao-twitch-auth-row">
+      <span class="ao-twitch-auth-identity">
+        <span id="ao-twitch-auth-status" class="ao-muted">Checking…</span>
+        ${refreshButtonHtml()}
+      </span>
+      ${settingsButtonHtml()}
+      <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
+      <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+    </div>
+  `;
+	}
+	function normalizedPath() {
+		let path = location.pathname;
+		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
+		return path;
+	}
+	function isTwitchStreamsSurface() {
+		const path = normalizedPath();
+		if (path.endsWith("/twitch/live")) return true;
+		if (path.includes("/control-center") && !path.includes("/battle-pass")) return true;
+		return path.endsWith("/quests") && !path.includes("/steam/quests");
+	}
+	function loginFromHref(href) {
+		try {
+			const url = new URL(href, location.origin);
+			if (!TWITCH_HOST$1.test(url.hostname)) return;
+			const login = url.pathname.replace(/^\//, "").split("/", 1)[0];
+			return login ? login.toLowerCase() : void 0;
+		} catch {
+			return;
+		}
+	}
+	function findWatchTwitchCard() {
+		return findActivityCard(document, /^Watch Twitch$/i);
+	}
+	function findLivePageRoot() {
+		const heading = [...document.querySelectorAll("h1")].find((element) => /available streams/i.test(element.textContent));
+		return heading?.closest("main") ?? heading?.parentElement ?? void 0;
+	}
+	function collectLoginsFromQuestCard(card) {
+		const body = card.querySelector(".user-profile__card-body") ?? card;
+		const logins = [];
+		const seen = new Set();
+		for (const row of body.querySelectorAll(".card-table-row")) {
+			const login = loginFromHref(row.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login || seen.has(login)) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins;
+	}
+	function collectLoginsFromLivePage(root) {
+		const logins = [];
+		const seen = new Set();
+		for (const media of root.querySelectorAll(".media")) {
+			const login = loginFromHref(media.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login || seen.has(login)) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins;
+	}
+	function doesMarkedSlotNeedFill(slot, attribute) {
+		if (!slot?.hasAttribute(attribute)) return true;
+		const marked = slot.getAttribute(attribute) ?? "";
+		return slot.textContent.trim() !== marked;
+	}
+	function titleSlotCandidate(parent) {
+		return parent.querySelector(`[${CSS.escape(TITLE_ATTR)}]`) ?? [...parent.querySelectorAll(".small")].find((element) => !element.hasAttribute(GAME_ATTR)) ?? void 0;
+	}
+	function doesHelixInfoNeedFill(parent) {
+		if (!parent) return true;
+		return doesMarkedSlotNeedFill(titleSlotCandidate(parent), TITLE_ATTR) || doesMarkedSlotNeedFill(parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`), GAME_ATTR);
+	}
+	function ensureTitleSlot(parent) {
+		const marked = parent.querySelector(`[${CSS.escape(TITLE_ATTR)}]`);
+		if (marked) return marked;
+		const small = [...parent.querySelectorAll(".small")].find((element) => !element.hasAttribute(GAME_ATTR));
+		if (small) return small;
+		const slot = document.createElement("div");
+		slot.className = "small";
+		parent.append(slot);
+		return slot;
+	}
+	function ensureGameSlot(parent) {
+		const marked = parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`);
+		if (marked) return marked;
+		const slot = document.createElement("div");
+		slot.className = "small";
+		slot.style.opacity = "0.85";
+		const titleSlot = parent.querySelector(`[${CSS.escape(TITLE_ATTR)}]`);
+		if (titleSlot) titleSlot.before(slot);
+		else {
+			const firstSmall = parent.querySelector(".small");
+			if (firstSmall) firstSmall.before(slot);
+			else parent.append(slot);
+		}
+		return slot;
+	}
+	function applyTitle(parent, title) {
+		if (!title) return;
+		const slot = ensureTitleSlot(parent);
+		if (slot.getAttribute(TITLE_ATTR) === title && slot.textContent === title) return;
+		slot.textContent = title;
+		slot.setAttribute(TITLE_ATTR, title);
+	}
+	function applyGame(parent, game) {
+		if (!game) {
+			const slot = ensureGameSlot(parent);
+			slot.textContent = "";
+			slot.setAttribute(GAME_ATTR, "");
+			slot.setAttribute("hidden", "");
+			return;
+		}
+		const slot = ensureGameSlot(parent);
+		slot.removeAttribute("hidden");
+		if (slot.getAttribute(GAME_ATTR) === game && slot.textContent === game) return;
+		slot.textContent = game;
+		slot.setAttribute(GAME_ATTR, game);
+	}
+	function applyHelixInfo(parent, info) {
+		applyGame(parent, info.game);
+		applyTitle(parent, info.title);
+	}
+	function applyFollowingBadge(nameHost, isFollowing) {
+		const existing = nameHost.querySelector(`[${CSS.escape(FOLLOWING_ATTR)}]`);
+		if (!isFollowing) {
+			existing?.remove();
+			return;
+		}
+		if (existing) return;
+		const badge = document.createElement("span");
+		badge.setAttribute(FOLLOWING_ATTR, "1");
+		badge.textContent = "Following";
+		badge.style.cssText = "display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.4;vertical-align:middle;background:rgba(0,188,140,0.2);color:#00bc8c;border:1px solid rgba(0,188,140,0.45);";
+		nameHost.append(badge);
+	}
+	function questRowNameHost(row) {
+		const details = row.querySelector(".quest-list__quest-details");
+		if (!details) return;
+		return [...details.children].find((child) => !child.classList.contains("small")) ?? details;
+	}
+	function liveMediaNameHost(media) {
+		return media.querySelector(".media-body")?.querySelector("h5") ?? void 0;
+	}
+	function collectQuestLoginsNeedingTitles(card) {
+		const body = card.querySelector(".user-profile__card-body") ?? card;
+		const logins = [];
+		const seen = new Set();
+		for (const row of body.querySelectorAll(".card-table-row")) {
+			const login = loginFromHref(row.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login || seen.has(login)) continue;
+			if (!doesHelixInfoNeedFill(row.querySelector(".quest-list__quest-details"))) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins;
+	}
+	async function enrichQuestCard(card, followed) {
+		const body = card.querySelector(".user-profile__card-body") ?? card;
+		if (collectLoginsFromQuestCard(card).length === 0) return;
+		const needingTitles = collectQuestLoginsNeedingTitles(card);
+		const titles = needingTitles.length > 0 && await getValidAccessToken() ? await fetchTwitchStreamTitles(needingTitles) : new Map();
+		for (const row of body.querySelectorAll(".card-table-row")) {
+			const login = loginFromHref(row.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login) continue;
+			const details = row.querySelector(".quest-list__quest-details");
+			const info = titles.get(login);
+			if (info && details) applyHelixInfo(details, info);
+			const nameHost = questRowNameHost(row);
+			if (nameHost) applyFollowingBadge(nameHost, followed.has(login));
+		}
+	}
+	function collectLiveLoginsNeedingTitles(root) {
+		const logins = [];
+		const seen = new Set();
+		for (const media of root.querySelectorAll(".media")) {
+			const login = loginFromHref(media.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login || seen.has(login)) continue;
+			if (!doesHelixInfoNeedFill(media.querySelector(".media-body"))) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins;
+	}
+	async function enrichLivePage(root, followed) {
+		if (collectLoginsFromLivePage(root).length === 0) return;
+		const needingTitles = collectLiveLoginsNeedingTitles(root);
+		const titles = needingTitles.length > 0 && await getValidAccessToken() ? await fetchTwitchStreamTitles(needingTitles) : new Map();
+		for (const media of root.querySelectorAll(".media")) {
+			const login = loginFromHref(media.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
+			if (!login) continue;
+			const body = media.querySelector(".media-body");
+			const info = titles.get(login);
+			if (info && body) applyHelixInfo(body, info);
+			const nameHost = liveMediaNameHost(media);
+			if (nameHost) applyFollowingBadge(nameHost, followed.has(login));
+		}
+	}
+	function ensurePageAuthBar(place) {
+		ensureOptimizerStyles();
+		let host = document.querySelector(`#${AUTH_HOST_ID}`);
+		if (host?.isConnected) return host;
+		host?.remove();
+		host = document.createElement("div");
+		host.id = AUTH_HOST_ID;
+		host.innerHTML = renderTwitchAuthControlsHtml({ compact: true });
+		place(host);
+		bindTwitchAuthControls(host, {
+			onConnected: () => {
+				refreshPageEnhancements();
+			},
+			titleLogins: () => collectPageTwitchLogins(),
+			onRefreshed: () => {
+				refreshPageEnhancements();
+			}
+		});
+		return host;
+	}
+	function collectPageTwitchLogins() {
+		const card = findWatchTwitchCard();
+		if (card) return collectLoginsFromQuestCard(card);
+		const liveRoot = findLivePageRoot();
+		return liveRoot ? collectLoginsFromLivePage(liveRoot) : [];
+	}
+	function injectAuthBar() {
+		const liveRoot = findLivePageRoot();
+		if (liveRoot) {
+			const heading = liveRoot.querySelector("h1");
+			if (heading) ensurePageAuthBar((host) => {
+				heading.after(host);
+			});
+			return;
+		}
+		const card = findWatchTwitchCard();
+		if (!card) return;
+		const body = card.querySelector(".user-profile__card-body");
+		if (body) ensurePageAuthBar((host) => {
+			body.prepend(host);
+		});
+	}
+	function doesPageStillNeedHelixInfo() {
+		const card = findWatchTwitchCard();
+		if (card && collectQuestLoginsNeedingTitles(card).length > 0) return true;
+		const liveRoot = findLivePageRoot();
+		return Boolean(liveRoot && collectLiveLoginsNeedingTitles(liveRoot).length > 0);
+	}
+	function scheduleMissingHelixInfoRetry() {
+		if (missingInfoRetry.timer !== void 0) {
+			clearTimeout(missingInfoRetry.timer);
+			missingInfoRetry.timer = void 0;
+		}
+		if (!doesPageStillNeedHelixInfo()) return;
+		missingInfoRetry.timer = setTimeout(() => {
+			missingInfoRetry.timer = void 0;
+			refreshPageEnhancements();
+		}, MISSING_HELIX_RETRY_MS);
+	}
+	async function refreshPageEnhancements() {
+		if (!isTwitchStreamsSurface()) return;
+		injectAuthBar();
+		const followed = await getFollowedTwitchLogins();
+		const card = findWatchTwitchCard();
+		if (card) await enrichQuestCard(card, followed);
+		const liveRoot = findLivePageRoot();
+		if (liveRoot) await enrichLivePage(liveRoot, followed);
+		scheduleMissingHelixInfoRetry();
+	}
+	function initTwitchQuestTitleInject() {
+		if (!isTwitchStreamsSurface()) return;
+		let timer;
+		const schedule = () => {
+			if (timer !== void 0) clearTimeout(timer);
+			timer = setTimeout(() => {
+				timer = void 0;
+				refreshPageEnhancements();
+			}, 400);
+		};
+		refreshPageEnhancements();
+		new MutationObserver(schedule).observe(document.documentElement, {
+			childList: true,
+			subtree: true
+		});
+	}
 	async function persistBattlePassAfterClaim(options) {
 		const state = await refreshSiteStateFromPage();
 		const battlePass = state.battlePass;
@@ -13435,7 +12685,6 @@
 			achievementCooldowns
 		});
 	}
-	var gatheredCache = {};
 	function rememberGathered(data) {
 		attachLoadoutDisplayOrder(data.result, data.settings);
 		gatheredCache.current = data;
@@ -13520,12 +12769,6 @@
         ${switches}
       </div>`;
 	}
-	var SKELETON_BAR_WIDTHS = [
-		"88%",
-		"72%",
-		"64%",
-		"48%"
-	];
 	function renderHydrateBanner(message) {
 		return `<div class="ao-hydrate" role="status" aria-live="polite"><span class="ao-spinner" aria-hidden="true"></span><span>${escapeHtml(message)}</span></div>`;
 	}
@@ -13573,21 +12816,6 @@
 			return artifact.slotLocked === true ? `${artifact.displayName} (locked)` : artifact.displayName;
 		}).join(" + ");
 	}
-	var ACTIVITY_LABELS = {
-		timeOnSite: "Time on Site",
-		steamQuests: "Steam Quests",
-		watchTwitch: "Watch Twitch",
-		dailyCalendar: "Daily Calendar",
-		discordPoll: "Discord Poll",
-		dailyQuests: "Daily / weekend quests",
-		steamCommunityEvent: "Steam Community Event"
-	};
-	var BREAKDOWN_LABELS = {
-		...ACTIVITY_LABELS,
-		dailyQuests: "Daily quests",
-		weekendQuests: "Weekend quests",
-		battlePassClaims: "Battle Pass claims"
-	};
 	function breakdownLabel(key) {
 		return BREAKDOWN_LABELS[key] ?? key;
 	}
@@ -13669,6 +12897,30 @@
     Game Vault discount recs skipped for this rotation
     <button type="button" class="ao-secondary" data-ao-restore-vault>Restore</button>
   </div>`;
+	}
+	function renderTwitchPickRuleList(order) {
+		return `<ol id="ao-twitch-pick-rules" class="ao-pick-rules">${order.map((rule, index) => `
+    <li class="ao-pick-rule" data-rule="${escapeHtml(rule)}">
+      <span class="ao-pick-rule-label">${escapeHtml(TWITCH_PICK_RULE_LABELS[rule])}</span>
+      <button type="button" class="ao-secondary ao-pick-rule-move" data-ao-pick-move="up" ${index === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+      <button type="button" class="ao-secondary ao-pick-rule-move" data-ao-pick-move="down" ${index === order.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+    </li>`).join("")}</ol>`;
+	}
+	function renderTwitchSettingsFieldsHtml(settings) {
+		return `
+      <div class="ao-heading">Preferred Twitch streamers</div>
+      <div class="ao-muted">One login per line. Live preferred channels always open first (top to bottom). Soft rules below run next; random is last.</div>
+      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Never watch</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Open stream priority</div>
+      <div class="ao-muted">Reorder soft rules (↑↓). Preferred list stays first; Never watch always excludes; random always last.</div>
+      ${renderTwitchPickRuleList(settings.twitchPickRuleOrder)}
+      <div class="ao-heading">Prefer title pattern</div>
+      <div class="ao-muted">Case-insensitive RegExp for title-match rules (needs Twitch connect for titles). Default <code>drops</code>. Blank skips those rules.</div>
+      <input type="text" id="ao-twitch-title-pattern" class="ao-textarea" value="${escapeHtml(settings.twitchTitlePreferPattern)}" placeholder="drops"/>
+  `;
 	}
 	async function applyVaultDiscountDismiss(cycleId) {
 		await saveArtifactSettings({ vaultDiscountDismissedCycle: cycleId });
@@ -13932,12 +13184,10 @@
         Manual fragment override (blank = scraped):
         <input type="number" id="ao-manual-frags" min="0" step="1" value="${String(settings.manualFragments)}" placeholder="auto"/>
       </div>
-      <div class="ao-heading">Preferred Twitch streamers</div>
-      <div class="ao-muted">One login per line. Live preferred channels open first (top to bottom). If none are live: random Featured/Hive/Nexus with "drops" in the title, then any Featured/Hive/Nexus, then any "drops" title, then a random remaining stream.</div>
-      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join("\n"))}</textarea>
-      <div class="ao-heading">Never watch</div>
-      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
-      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join("\n"))}</textarea>
+      <div class="ao-heading">Twitch connect</div>
+      <div class="ao-muted">Optional. Restores stream titles on Quests / Twitch live / Control Center, prefers channels you follow, and caches Hive/Nexus team rosters. Opens Twitch Device Code authorize once. Same Open-stream options are also in the Twitch settings popup (⚙).</div>
+      ${renderTwitchAuthControlsHtml()}
+      ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>
       <div class="ao-row">
@@ -13962,8 +13212,6 @@
     </details>
   `;
 	}
-	var QUESTS_PATH = "/quests";
-	var TWITCH_HOST = /(^|\.)twitch\.tv$/i;
 	function twitchLoginFromHref(href) {
 		try {
 			const url = new URL(href, location.origin);
@@ -13976,7 +13224,7 @@
 	}
 	function headingGroup(text) {
 		const label = text.replaceAll(/\s+/g, " ").trim();
-		if (/^featured\b/i.test(label)) return "featured";
+		if (/^featured\b/i.test(label) || /^arena streamers\b/i.test(label)) return "featured";
 		if (/^hive\b/i.test(label)) return "hive";
 		if (/^nexus\b/i.test(label)) return "nexus";
 		return /^partners?\b/i.test(label) ? "partner" : void 0;
@@ -14031,14 +13279,6 @@
 		crypto.getRandomValues(bytes);
 		return items[(bytes[0] ?? 0) % items.length];
 	}
-	function hasDropsInTitle(stream) {
-		return /drops/i.test(stream.title);
-	}
-	var DOUBLE_ARP_GROUPS = new Set([
-		"featured",
-		"hive",
-		"nexus"
-	]);
 	function isDoubleArp(stream) {
 		return DOUBLE_ARP_GROUPS.has(stream.group);
 	}
@@ -14055,7 +13295,20 @@
 			reason
 		} : void 0;
 	}
-	function pickTwitchStream(streams, preferredLogins, blockedLogins = []) {
+	function pickForRule(rule, candidates, followedLogins, titleMatches) {
+		if (rule === "followed") {
+			if (followedLogins.size === 0) return;
+			return pickFromPool(candidates, "followed", (stream) => followedLogins.has(stream.login));
+		}
+		if (rule === "doubleArpTitle") {
+			if (!titleMatches) return;
+			return pickFromPool(candidates, "doubleArpTitle", (stream) => isDoubleArp(stream) && titleMatches(stream));
+		}
+		if (rule === "doubleArp") return pickFromPool(candidates, "doubleArp", isDoubleArp);
+		if (!titleMatches) return;
+		return pickFromPool(candidates, "title", titleMatches);
+	}
+	function pickTwitchStream(streams, preferredLogins, blockedLogins, followedLogins, titlePreferRegex, ruleOrder = DEFAULT_TWITCH_PICK_RULE_ORDER) {
 		const candidates = blockedLogins.length === 0 ? streams : streams.filter((stream) => !isBlockedStream(stream, blockedLogins));
 		if (candidates.length === 0) return;
 		for (const preferred of preferredLogins) {
@@ -14065,17 +13318,24 @@
 				reason: "preferred"
 			};
 		}
-		return pickFromPool(candidates, "doubleArpDrops", (stream) => isDoubleArp(stream) && hasDropsInTitle(stream)) ?? pickFromPool(candidates, "doubleArp", isDoubleArp) ?? pickFromPool(candidates, "drops", hasDropsInTitle) ?? pickFromPool(candidates, "random", () => true);
+		const titleMatches = titlePreferRegex ? (stream) => titlePreferRegex.test(stream.title) : void 0;
+		for (const rule of ruleOrder) {
+			const pick = pickForRule(rule, candidates, followedLogins, titleMatches);
+			if (pick) return pick;
+		}
+		return pickFromPool(candidates, "random", () => true);
 	}
 	function doubleArpGroupLabel(stream) {
 		if (stream.group === "featured") return "Featured";
 		return stream.group === "nexus" ? "Nexus" : "Hive";
 	}
-	function pickReasonLabel(pick) {
+	function pickReasonLabel(pick, titlePattern) {
 		if (pick.reason === "preferred") return "preferred";
-		if (pick.reason === "doubleArpDrops") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, drops`;
+		if (pick.reason === "followed") return "followed";
+		if (pick.reason === "doubleArpTitle") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP, /${titlePattern}/i`;
 		if (pick.reason === "doubleArp") return `${doubleArpGroupLabel(pick.stream)}, 2x ARP`;
-		return pick.reason === "drops" ? "drops" : "random";
+		if (pick.reason === "title") return `/${titlePattern}/i`;
+		return "random";
 	}
 	function isQuestsPage() {
 		let path = location.pathname;
@@ -14099,13 +13359,16 @@
 			await showAoAlert("Could not load the Quests page to find live Twitch streams.");
 			return;
 		}
-		const streams = scrapeLiveTwitchStreams(questsDocument);
-		const pick = pickTwitchStream(streams, settings.preferredTwitchStreamers, settings.blockedTwitchStreamers);
+		const scraped = scrapeLiveTwitchStreams(questsDocument);
+		const [titles, followedLogins] = await Promise.all([fetchTwitchStreamTitles(scraped.map((stream) => stream.login)), getFollowedTwitchLogins()]);
+		const streams = mergeStreamTitles(scraped, titles);
+		const titlePreferRegex = compileTwitchTitlePreferRegex(settings.twitchTitlePreferPattern);
+		const pick = pickTwitchStream(streams, settings.preferredTwitchStreamers, settings.blockedTwitchStreamers, followedLogins, titlePreferRegex, settings.twitchPickRuleOrder);
 		if (!pick) {
 			await showAoAlert(streams.length > 0 ? "Every listed live stream is on your Never watch list. Remove a block or wait for someone else to go live." : "No live participating Twitch streams were listed. Try again when someone is online.");
 			return;
 		}
-		showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick)})`);
+		showAoToast(`Opening ${pick.stream.displayName} (${pickReasonLabel(pick, settings.twitchTitlePreferPattern)})`);
 		await _GM.openInTab(pick.stream.url, { active: true });
 	}
 	function bindOpenTwitchButtons(root) {
@@ -14120,9 +13383,8 @@
 			});
 		});
 	}
-	async function persistFormSettings(root) {
-		const settings = await getArtifactSettings();
-		const activities = { ...settings.activities };
+	function readActivitiesFromForm(root, current) {
+		const activities = { ...current };
 		for (const key of Object.keys(activities)) {
 			const enabled = root.querySelector(`input[data-activity="${CSS.escape(key)}"]`)?.checked;
 			const frequencyRaw = root.querySelector(`input[data-freq="${CSS.escape(key)}"]`)?.value ?? "";
@@ -14132,19 +13394,51 @@
 				frequency: frequencyRaw.trim() === "" || Number.isNaN(frequency) ? activities[key].frequency : frequency
 			};
 		}
-		const vaultInput = root.querySelector("#ao-vault-price");
-		const fragsRaw = root.querySelector("#ao-manual-frags")?.value ?? "";
-		const patch = { activities };
-		if (vaultInput) {
-			const vault = Number(vaultInput.value);
-			patch.pendingVaultPurchaseArp = Number.isNaN(vault) ? 0 : vault;
-		}
-		const parsedFrags = Number(fragsRaw);
-		if (fragsRaw.trim() !== "" && !Number.isNaN(parsedFrags)) patch.manualFragments = parsedFrags;
+		return activities;
+	}
+	function readTitlePreferPattern(root) {
+		const input = root.querySelector("#ao-twitch-title-pattern");
+		if (!input) return { kind: "missing" };
+		const pattern = normalizeTwitchTitlePreferPattern(input.value);
+		if (pattern && !compileTwitchTitlePreferRegex(pattern)) return {
+			kind: "invalid",
+			pattern
+		};
+		return {
+			kind: "ok",
+			pattern
+		};
+	}
+	async function didPersistTwitchFormSettings(root) {
+		const patch = {};
 		const twitchInput = root.querySelector("#ao-preferred-twitch");
 		if (twitchInput) patch.preferredTwitchStreamers = parsePreferredTwitchStreamers(twitchInput.value);
 		const blockedTwitchInput = root.querySelector("#ao-blocked-twitch");
 		if (blockedTwitchInput) patch.blockedTwitchStreamers = parsePreferredTwitchStreamers(blockedTwitchInput.value);
+		const titlePattern = readTitlePreferPattern(root);
+		if (titlePattern.kind === "invalid") {
+			await showAoAlert(`Invalid title pattern RegExp: ${titlePattern.pattern}`, "Prefer title pattern");
+			return false;
+		}
+		if (titlePattern.kind === "ok") patch.twitchTitlePreferPattern = titlePattern.pattern;
+		const pickRules = root.querySelector("#ao-twitch-pick-rules");
+		if (pickRules) patch.twitchPickRuleOrder = normalizeTwitchPickRuleOrder([...pickRules.querySelectorAll("[data-rule]")].map((item) => item.dataset.rule));
+		if (Object.keys(patch).length === 0) return true;
+		await saveArtifactSettings(patch);
+		return true;
+	}
+	async function persistFormSettings(root) {
+		const settings = await getArtifactSettings();
+		const patch = { activities: readActivitiesFromForm(root, settings.activities) };
+		const vaultInput = root.querySelector("#ao-vault-price");
+		if (vaultInput) {
+			const vault = Number(vaultInput.value);
+			patch.pendingVaultPurchaseArp = Number.isNaN(vault) ? 0 : vault;
+		}
+		const fragsRaw = root.querySelector("#ao-manual-frags")?.value ?? "";
+		const parsedFrags = Number(fragsRaw);
+		if (fragsRaw.trim() !== "" && !Number.isNaN(parsedFrags)) patch.manualFragments = parsedFrags;
+		if (!await didPersistTwitchFormSettings(root)) return;
 		const cutoffInput = root.querySelector("#ao-utc-daily-cutoff");
 		if (cutoffInput) {
 			const cutoff = Number(cutoffInput.value);
@@ -14375,9 +13669,36 @@
 			"3. Flip Desktop notifications on again."
 		].join("\n");
 	}
+	function syncTwitchPickRuleMoveButtons(list) {
+		const items = [...list.querySelectorAll(".ao-pick-rule")];
+		for (const [index, item] of items.entries()) {
+			const up = item.querySelector("[data-ao-pick-move=\"up\"]");
+			const down = item.querySelector("[data-ao-pick-move=\"down\"]");
+			if (up) up.disabled = index === 0;
+			if (down) down.disabled = index === items.length - 1;
+		}
+	}
+	function bindTwitchPickRuleControls(root) {
+		const list = root.querySelector("#ao-twitch-pick-rules");
+		if (!list) return;
+		list.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const button = target.closest("[data-ao-pick-move]");
+			if (!button || button.disabled || !list.contains(button)) return;
+			const item = button.closest(".ao-pick-rule");
+			if (!item || !list.contains(item)) return;
+			const direction = button.dataset.aoPickMove;
+			if (direction === "up") item.previousElementSibling?.before(item);
+			else if (direction === "down") item.nextElementSibling?.after(item);
+			syncTwitchPickRuleMoveButtons(list);
+		});
+	}
 	function bindDynamicBody(root, onChanged) {
 		const pendingClear = gatheredCache.current;
 		if (pendingClear?.result.marketplaceDiscountPriority?.alreadyEquipped) didClearMarketplaceDiscountPriorityAfterEquip(pendingClear.result.current).then(() => reloadOptimizerFromCache());
+		bindTwitchAuthControls(root, { titleLogins: collectPageTwitchLogins });
+		bindTwitchPickRuleControls(root);
 		root.querySelector("#ao-account-actions")?.addEventListener("change", (event) => {
 			const input = event.currentTarget;
 			if (!(input instanceof HTMLInputElement)) return;
@@ -15205,10 +14526,6 @@
 		await injectAchievementsPanel();
 		await document.querySelector(`#${MODAL_ID}`)?.__aoRefresh?.({ remote: true });
 	}
-	var DEFAULT_INLINE_PANEL_IDS = {
-		equipId: "ao-inline-equip",
-		openId: "ao-inline-open"
-	};
 	function bindShowroomPanelActions(panel, data) {
 		const tree = panelTree(panel);
 		const areActionsEnabled = areAccountActionsEnabled(data.settings);
@@ -15348,6 +14665,7 @@
 	function initArtifactOptimizer() {
 		ensureOptimizerStyles();
 		watchOptimizerMenuButton();
+		initTwitchQuestTitleInject();
 		if (isControlCenterPage()) {
 			ensureControlCenterHost();
 			injectControlCenterPanel();
@@ -15393,6 +14711,2261 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_ARTICLE_LIMIT, AUTOMATION_VIDEO_LIMIT, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST$1, MISSING_HELIX_RETRY_MS, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, QUESTS_PATH, TWITCH_HOST, DOUBLE_ARP_GROUPS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_BtZhVtBl = __esmMin((() => {
+		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
+		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
+		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+		STEAM_FREE_CACHE_KEY = "steamAppFreeCache";
+		STEAM_FREE_TTL_PERMANENT_MS = 6048e5;
+		STEAM_FREE_TTL_PRICE_MS = 864e5;
+		STEAM_FREE_TTL_ERROR_MS = 36e5;
+		STEAM_LIBRARY_PENDING_HINT = `Free on Steam — add it and play ~${String(10)} min so it shows as owned`;
+		inflightLookup$1 = {};
+		CREDIT_SOURCES = [
+			{
+				id: "megumin-tools",
+				label: "Megumin's Tools",
+				dateAccessed: "2026-11-23",
+				url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?usp=sharing",
+				links: [{
+					label: "Artifact Upgrade C/P",
+					url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?gid=1046753957#gid=1046753957"
+				}, {
+					label: "ARP Calculator",
+					url: "https://docs.google.com/spreadsheets/d/1VCzq6Trwc9T_wEsvTANpL7yy8FaJ6psSsKYn4O4riw8/edit?gid=1289162159#gid=1289162159"
+				}]
+			},
+			{
+				id: "megumin-ucf-artifacts-info",
+				label: "【Artifacts】Info",
+				dateAccessed: "2026-11-23",
+				url: "https://www.alienwarearena.com/ucf/show/2167784"
+			},
+			{
+				id: "asce",
+				label: "ASCE",
+				url: "https://github.com/MarvashMagalli/ASCE"
+			}
+		];
+		ArtifactTier = function(ArtifactTier) {
+			ArtifactTier[ArtifactTier["Rust"] = 0] = "Rust";
+			ArtifactTier[ArtifactTier["Bronze"] = 1] = "Bronze";
+			ArtifactTier[ArtifactTier["Silver"] = 2] = "Silver";
+			ArtifactTier[ArtifactTier["Gold"] = 3] = "Gold";
+			ArtifactTier[ArtifactTier["Platinum"] = 4] = "Platinum";
+			ArtifactTier[ArtifactTier["Interstellar"] = 5] = "Interstellar";
+			return ArtifactTier;
+		}({});
+		ARTIFACT_TIERS = [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5
+		];
+		TIER_LABELS = {
+			[0]: "Rust",
+			[1]: "Bronze",
+			[2]: "Silver",
+			[3]: "Gold",
+			[4]: "Platinum",
+			[5]: "Interstellar"
+		};
+		FRAGMENT_COST_TO_TIER = {
+			[0]: 0,
+			[1]: 2,
+			[2]: 5,
+			[3]: 10,
+			[4]: 16,
+			[5]: 25
+		};
+		ArtifactEffectType = function(ArtifactEffectType) {
+			ArtifactEffectType["SteamQuests"] = "SteamQuests";
+			ArtifactEffectType["WatchTwitch"] = "WatchTwitch";
+			ArtifactEffectType["DailyCalendar"] = "DailyCalendar";
+			ArtifactEffectType["TimeOnSite"] = "TimeOnSite";
+			ArtifactEffectType["DiscordPoll"] = "DiscordPoll";
+			ArtifactEffectType["MarketDiscountPct"] = "MarketDiscountPct";
+			ArtifactEffectType["AllArpPct"] = "AllArpPct";
+			ArtifactEffectType["CommunityPlaytimePct"] = "CommunityPlaytimePct";
+			ArtifactEffectType["UsernameColor"] = "UsernameColor";
+			ArtifactEffectType["None"] = "None";
+			return ArtifactEffectType;
+		}({});
+		ARTIFACTS = [
+			{
+				id: "sylphin-fission-blade",
+				category: "Weapon",
+				tierNames: [
+					"Broken Sylphin Fission Blade",
+					"Basic Sylphin Fission Blade",
+					"Extended Sylphin Fission Blade",
+					"Sylphin Fission Blade Mk1",
+					"Sylphin Fission Blade Mk3",
+					"Kylorf's Sylphin Fission Blade"
+				],
+				effects: [
+					1,
+					2,
+					4,
+					6,
+					8,
+					12
+				],
+				effectType: "SteamQuests",
+				effectUnit: "flat"
+			},
+			{
+				id: "pn295",
+				category: "Tech",
+				tierNames: [
+					"Pn295 Unstable",
+					"Pn295 Controlled",
+					"Pn295 Fusion",
+					"Pn295 Alloy",
+					"Slyphin Battle Armor",
+					"Pn295 Collapsed Star"
+				],
+				effects: [
+					1,
+					2,
+					4,
+					7,
+					10,
+					15
+				],
+				effectType: "WatchTwitch",
+				effectUnit: "flat"
+			},
+			{
+				id: "light-warping",
+				category: "Language",
+				tierNames: [
+					"Rudimentary Light Warping",
+					"Simplistic Light Warping",
+					"Phase Light Warping",
+					"Bonded Phase Light Warping",
+					"PLW Conduit RX13",
+					"Light Warp Forerunners"
+				],
+				effects: [
+					-.01,
+					-.03,
+					-.05,
+					-.08,
+					-.1,
+					-.15
+				],
+				effectType: "MarketDiscountPct",
+				effectUnit: "pct"
+			},
+			{
+				id: "herkow-plasma-chamber",
+				category: "Power",
+				tierNames: [
+					void 0,
+					void 0,
+					void 0,
+					"H`erkow Plasma Chamber",
+					"H`erkow Control Center",
+					"H`erkow Orb Reactor"
+				],
+				effects: [
+					void 0,
+					void 0,
+					void 0,
+					.1,
+					.15,
+					.25
+				],
+				effectType: "AllArpPct",
+				effectUnit: "pct"
+			},
+			{
+				id: "them",
+				category: "Power",
+				tierNames: [
+					"*** THEM ***",
+					"*** THEM CONTAINED ***",
+					"*** THEM ESCAPED ***",
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					-.2,
+					-.25,
+					-.25,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "AllArpPct",
+				effectUnit: "pct"
+			},
+			{
+				id: "herkow-warrior-script",
+				category: "Weapon",
+				tierNames: [
+					"H`erkow Warrior Script",
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					1,
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "SteamQuests",
+				effectUnit: "flat"
+			},
+			{
+				id: "scion-of-the-light",
+				category: "Tech",
+				tierNames: [
+					"Scion of the Light",
+					"Scion of the Light: 2nd Sighting",
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					1,
+					2,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "WatchTwitch",
+				effectUnit: "flat"
+			},
+			{
+				id: "mysterious-text",
+				category: "Language",
+				tierNames: [
+					"Mysterious Text",
+					"Mysterious Text Decipher",
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					-.01,
+					-.02,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "MarketDiscountPct",
+				effectUnit: "pct"
+			},
+			{
+				id: "chai-stones",
+				category: "Precious Gems",
+				tierNames: [
+					"Chai Stones - Raw",
+					"Chai Stones - Unprocessed",
+					"Chai Stones - Processed",
+					"The Stone of Cromcote`",
+					"H`erkow Fertility Stone",
+					"Chai Stone H`erkow Display"
+				],
+				effects: [
+					1,
+					2,
+					3,
+					4,
+					5,
+					6
+				],
+				effectType: "DailyCalendar",
+				effectUnit: "flat"
+			},
+			{
+				id: "herkow-fertility-robes",
+				category: "Clothing",
+				tierNames: [
+					void 0,
+					void 0,
+					void 0,
+					"H`erkow Fertility Robes",
+					void 0,
+					void 0
+				],
+				effects: [
+					void 0,
+					void 0,
+					void 0,
+					"Pink",
+					void 0,
+					void 0
+				],
+				effectType: "UsernameColor",
+				effectUnit: "cosmetic"
+			},
+			{
+				id: "pn295-unstable-battery",
+				category: "Weapon",
+				tierNames: [
+					"Pn 295 Unstable Battery",
+					"Pn 295 Stable Battery",
+					"Pn 295 Contained Battery",
+					"Pn 295 Battery Amplifier",
+					"Pn 295 Cruiser Class Battery Amplifier",
+					"Pn 295 Recycler"
+				],
+				effects: [
+					2,
+					4,
+					6,
+					8,
+					10,
+					15
+				],
+				effectType: "SteamQuests",
+				effectUnit: "flat"
+			},
+			{
+				id: "zorathian-cosmotheque",
+				category: "Knowledge",
+				tierNames: [
+					void 0,
+					"Zorathian Cosmotheque",
+					"Zorathian Data Mine",
+					"5th Dimensional Data",
+					"Crystalline Quantum Shelving",
+					"Zorathian Library"
+				],
+				effects: [
+					void 0,
+					1,
+					2,
+					3,
+					4,
+					5
+				],
+				effectType: "DiscordPoll",
+				effectUnit: "flat"
+			},
+			{
+				id: "flux",
+				category: "Social",
+				tierNames: [
+					"Flux",
+					"Advanced Flux",
+					"Spocot Board",
+					"Spocot Flux Epoc",
+					"Spocot Flux Final",
+					"Spocot Flux Champion"
+				],
+				effects: [
+					.05,
+					.1,
+					.2,
+					.3,
+					.4,
+					.5
+				],
+				effectType: "CommunityPlaytimePct",
+				effectUnit: "pct"
+			},
+			{
+				id: "bali-arches",
+				category: "Architecture",
+				tierNames: [
+					void 0,
+					"Ba'li Arches",
+					"Northop Arches",
+					"Golden Arches",
+					"Apotho Arches",
+					"Eye of the Night"
+				],
+				effects: [
+					void 0,
+					1,
+					2,
+					3,
+					4,
+					6
+				],
+				effectType: "TimeOnSite",
+				effectUnit: "flat"
+			},
+			{
+				id: "gamers-wanted",
+				category: "Architecture",
+				tierNames: [
+					void 0,
+					void 0,
+					"Gamers Wanted",
+					"They're Out There",
+					"Defy Boundaries",
+					"Rise"
+				],
+				effects: [
+					void 0,
+					void 0,
+					1,
+					2,
+					3,
+					4
+				],
+				effectType: "TimeOnSite",
+				effectUnit: "flat"
+			},
+			{
+				id: "omniversal-override",
+				category: "Language",
+				tierNames: [
+					void 0,
+					void 0,
+					"Omniversal Override",
+					"Planetary Tranverser",
+					"Dimensional Articulator",
+					"Multi-Planar Transmuter"
+				],
+				effects: [
+					void 0,
+					void 0,
+					-.02,
+					-.03,
+					-.04,
+					-.05
+				],
+				effectType: "MarketDiscountPct",
+				effectUnit: "pct"
+			},
+			{
+				id: "the-black-rose",
+				category: "Clothing",
+				tierNames: [
+					"The Black Rose",
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					"Dark Gray",
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "UsernameColor",
+				effectUnit: "cosmetic"
+			},
+			{
+				id: "the-fractured-lilly",
+				category: "Precious Gems",
+				tierNames: [
+					"The Fractured Lilly",
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					0,
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "None",
+				effectUnit: "flat"
+			},
+			{
+				id: "the-veiled-thorn",
+				category: "Weapon",
+				tierNames: [
+					"The Veiled Thorn",
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effects: [
+					0,
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0
+				],
+				effectType: "None",
+				effectUnit: "flat"
+			},
+			{
+				id: "audio-archive-stone",
+				category: "Clothing",
+				tierNames: [
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					"Audio Archive Stone"
+				],
+				effects: [
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					void 0,
+					"Tomato"
+				],
+				effectType: "UsernameColor",
+				effectUnit: "cosmetic"
+			}
+		];
+		TIER_NAME_ALIASES = {
+			"Pn295 Recycler": {
+				id: "pn295-unstable-battery",
+				tier: 5
+			},
+			"H'erkow Warrior Script": {
+				id: "herkow-warrior-script",
+				tier: 0
+			}
+		};
+		ARTIFACT_SETS = [
+			{
+				id: "first-contact",
+				name: "First Contact",
+				memberIds: [
+					"sylphin-fission-blade",
+					"pn295",
+					"light-warping"
+				],
+				effects: [{
+					type: "DailyCalendar",
+					value: 1,
+					unit: "flat"
+				}, {
+					type: "UsernameColor",
+					value: 1,
+					unit: "cosmetic"
+				}]
+			},
+			{
+				id: "stanley-excavation",
+				name: "The Stanley Excavation",
+				memberIds: [
+					"chai-stones",
+					"herkow-fertility-robes",
+					"pn295-unstable-battery"
+				],
+				effects: [{
+					type: "SteamQuests",
+					value: 5,
+					unit: "flat"
+				}, {
+					type: "MarketDiscountPct",
+					value: -.15,
+					unit: "pct"
+				}]
+			},
+			{
+				id: "zorathian-renaissance",
+				name: "Zorathian Renaissance",
+				memberIds: [
+					"zorathian-cosmotheque",
+					"flux",
+					"bali-arches"
+				],
+				effects: [{
+					type: "AllArpPct",
+					value: .1,
+					unit: "pct"
+				}, {
+					type: "UsernameColor",
+					value: 1,
+					unit: "cosmetic"
+				}]
+			},
+			{
+				id: "braxtine-garden",
+				name: "Braxtine Garden",
+				memberIds: [
+					"the-black-rose",
+					"the-crimsom-t",
+					"the-nebula-c"
+				],
+				effects: [{
+					type: "AllArpPct",
+					value: 5,
+					unit: "pct"
+				}, {
+					type: "TimeOnSite",
+					value: 100,
+					unit: "flat"
+				}]
+			}
+		];
+		BASE_ACTIVITY = {
+			days: 1,
+			timeOnSiteBasePerDay: 5,
+			watchTwitchBasePerDay: 15,
+			steamQuestBases: [
+				15,
+				25,
+				25
+			],
+			discordPollBase: 5,
+			discordPollsWhenPending: 2,
+			discordPollPostHourUtc: 16,
+			dailyQuestBase: 7,
+			weekendQuestBase: 5,
+			dailyCalendarBasePerDay: 5,
+			steamCommunityEventReward: 20
+		};
+		MONTHLY_CATEGORY_USES = {
+			["WatchTwitch"]: 30,
+			["DailyCalendar"]: 30,
+			["TimeOnSite"]: 30,
+			["SteamQuests"]: 12,
+			["DiscordPoll"]: 20
+		};
+		MONTHLY_ARP_FOR_PCT = 1800;
+		END_GAME_HPC_UPGRADE_ORDER = [
+			"herkow-plasma-chamber",
+			"pn295",
+			"chai-stones",
+			"pn295-unstable-battery",
+			"bali-arches",
+			"sylphin-fission-blade",
+			"zorathian-cosmotheque",
+			"scion-of-the-light"
+		];
+		END_GAME_NO_HPC_UPGRADE_ORDER = [
+			"pn295",
+			"chai-stones",
+			"pn295-unstable-battery",
+			"bali-arches",
+			"sylphin-fission-blade",
+			"zorathian-cosmotheque",
+			"scion-of-the-light"
+		];
+		NEW_GAME_UPGRADE_ORDER = [
+			"bali-arches",
+			"zorathian-cosmotheque",
+			"flux",
+			"scion-of-the-light"
+		];
+		END_GAME_HPC_STANDING = [
+			"herkow-plasma-chamber",
+			"chai-stones",
+			"pn295"
+		];
+		END_GAME_NO_HPC_STANDING = [
+			"pn295",
+			"chai-stones",
+			"bali-arches"
+		];
+		NEW_GAME_STANDING = [
+			"bali-arches",
+			"zorathian-cosmotheque",
+			"flux"
+		];
+		MS_PER_DAY$1 = 864e5;
+		STEAM_QUEST_STATUS_ID_PREFIX = "control-center__steam-quest-status-";
+		STEAM_LIBRARY_SYNC_LABEL = /^(Check Game|Visit Steam|Sync Games)$/i;
+		STEAM_OWNERSHIP_DENIAL = /do not own|don['’]t own|not in your steam library|not in your library|must own this game/i;
+		COMMUNITY_SAMPLE_MAX = 96;
+		COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS = 9e5;
+		COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS = 36e5;
+		COMMUNITY_RATE_MIN_SPAN_MS = 9e5;
+		COMMUNITY_RATE_WINDOW_MS = 864e5;
+		COMMUNITY_TREND_WINDOW_MS = 1728e5;
+		COMMUNITY_TREND_HALF_MIN_MS = 648e5;
+		COMMUNITY_RATIO_MIN = .5;
+		COMMUNITY_RATIO_MAX = 2;
+		COMMUNITY_DECAY_TRUST = .5;
+		COMMUNITY_RATIO_FLAT_EPS = .03;
+		COMMUNITY_MAX_HOURS_PER_DAY = 8e4;
+		ASCE_CACHE_KEY = "asceCommunityHours";
+		ASCE_HOURS_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/stored_hours.json";
+		ASCE_CONFIG_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/configAWA.json";
+		ASCE_CACHE_TTL_MS = 15e5;
+		ASCE_ERROR_TTL_MS = 18e5;
+		ASCE_SAMPLE_MAX = 96;
+		FETCH_TIMEOUT_MS = 8e3;
+		inflightLookup = {};
+		ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
+		SETTINGS_KEY$1 = "artifactOptimizerSettings";
+		HOURS_PER_DAY = 24;
+		MS_PER_HOUR$1 = 36e5;
+		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR$1;
+		DEFAULT_TWITCH_TITLE_PREFER_PATTERN = "drops";
+		TWITCH_PICK_RULES = [
+			"followed",
+			"doubleArpTitle",
+			"doubleArp",
+			"title"
+		];
+		DEFAULT_TWITCH_PICK_RULE_ORDER = [...TWITCH_PICK_RULES];
+		TWITCH_PICK_RULE_LABELS = {
+			followed: "Followed (needs Connect)",
+			doubleArpTitle: "2× ARP + title match",
+			doubleArp: "2× ARP (Featured / Hive / Nexus)",
+			title: "Title match"
+		};
+		NOTIFICATION_TYPE_KEYS = [
+			"swap",
+			"community",
+			"vault",
+			"giveaways"
+		];
+		NOTIFICATION_TYPE_COPY = {
+			swap: {
+				title: "Recommended swap",
+				hint: "When a better loadout is waiting on a 24h lock — not every unlock."
+			},
+			community: {
+				title: "Community Event",
+				hint: "When community hours unlock pending ARP."
+			},
+			vault: {
+				title: "Game Vault",
+				hint: "When the vault opens or new games appear."
+			},
+			giveaways: {
+				title: "New giveaways",
+				hint: "Official Alienware key giveaways — not community giveaways."
+			}
+		};
+		DEFAULT_NOTIFICATION_TYPES = {
+			swap: true,
+			community: true,
+			vault: true,
+			giveaways: true
+		};
+		DEFAULT_ACTIVITIES = {
+			timeOnSite: {
+				enabled: true,
+				frequency: 1
+			},
+			steamQuests: {
+				enabled: true,
+				frequency: 1
+			},
+			watchTwitch: {
+				enabled: true,
+				frequency: 1
+			},
+			dailyCalendar: {
+				enabled: true,
+				frequency: 1
+			},
+			discordPoll: {
+				enabled: true,
+				frequency: 1
+			},
+			dailyQuests: {
+				enabled: true,
+				frequency: 1
+			},
+			steamCommunityEvent: {
+				enabled: true,
+				frequency: 1
+			}
+		};
+		defaultArtifactSettings = {
+			activities: { ...DEFAULT_ACTIVITIES },
+			pendingVaultPurchaseArp: 0,
+			manualArtifacts: [],
+			preferScraped: true,
+			slotCooldowns: [],
+			preferredTwitchStreamers: [],
+			blockedTwitchStreamers: [],
+			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
+			utcDailyEndBufferHours: 1,
+			browserNotifications: false,
+			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
+			allowAccountActions: false,
+			achievementsEnabled: false,
+			marketplaceDiscountPriorityPending: false
+		};
+		STUCK_SLOT_LOCK_HINT = "Still stuck after Refresh? Upgrade a maxed artifact manually (Warrior Script) — 0 fragments";
+		SLOT_POSITIONS = [
+			1,
+			2,
+			3
+		];
+		SNAPSHOT_KEY$1 = "artifactSnapshot";
+		USER_ARTIFACTS_ROOM_PATH = "/user-artifacts-room";
+		ARP_LOG_ROW_SELECTOR = ".card-table-row";
+		ARP_LOG_AFTER_ROWS_SELECTOR = "#arp-logs-per-page, #arp-log-chart";
+		ARP_LOG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+		ARP_LOG_AMOUNT_RE = /^[+]?\d[\d,]*$/;
+		ARP_LOG_TOGGLE_RE = /^[▼▲^▾▴]$/;
+		ARP_LOG_UNSEEN_SCRAPED_AT = new Date(0).toISOString();
+		BATTLE_PASS_SEASON_RE = /\/battle-pass\/(\d+)/;
+		BATTLE_PASS_SEASON_LOOKAHEAD = 6;
+		BATTLE_PASS_PATH_CACHE_MS = 9e5;
+		battlePassPathCache = { at: 0 };
+		BATTLE_PASS_ENDS_RE = /battle\s*pass\s*ends?\s*in\s*(\d{1,3}(?:\s*:\s*\d{1,2}){2,3})/i;
+		CLAIM_QUEUE_GAP_MS = 1500;
+		claimEndpointCache = {};
+		BP_LIVE_SCRAPE_KEY = "ao-bp-live-scrape";
+		MS_PER_MINUTE = 6e4;
+		MS_PER_HOUR = 36e5;
+		MS_PER_DAY = 864e5;
+		TWITCH_MS_PER_ARP = MS_PER_MINUTE;
+		DAILY_QUEST_STATUS_SELECTORS = [
+			"[id^=\"control-center__daily-quest-status-\"]",
+			"[id^=\"control-center__daily-quests-status-\"]",
+			"[id^=\"control-center__weekend-quest-status-\"]",
+			"[id^=\"control-center__quest-status-\"]"
+		];
+		HEADER_NAME = /^(incomplete|complete|status|game|quest|quests|reward|arp)$/i;
+		CONTROL_CENTER_WIDGET = "[id^=\"control-center__\"], a.community-event-banner";
+		MONTHLY_VAULT_CLAIM_USED_RE = /already claimed a game this month/i;
+		VAULT_CLAIMED_BADGE_RE = /\bclaimed\b/i;
+		VAULT_CLAIM_ACTION_RE = /\bclaim\b/i;
+		VAULT_CARD_SELECTORS = [
+			".gamevault-marketplace-product[data-product-price]",
+			".marketplace-game-product[data-product-price]",
+			".pointer.marketplace-game-small",
+			".pointer.marketplace-game-large"
+		].join(", ");
+		FRAGMENT_CARD_SELECTORS = ".product-card.marketplace-product";
+		CLAIMED_RE = /\bclaimed\b/i;
+		OUT_OF_STOCK_RE = /out of stock/i;
+		SITE_STATE_KEY = "artifactSiteState";
+		DEFAULT_CAPS = {
+			timeOnSite: "unknown",
+			steamQuests: "unknown",
+			watchTwitch: "unknown",
+			dailyCalendar: "unknown",
+			discordPoll: "unknown",
+			dailyQuests: "unknown",
+			steamCommunityEvent: "unknown"
+		};
+		KIND_RANK = {
+			action: 0,
+			schedule: 1,
+			info: 2
+		};
+		CHAIN_RANK = {
+			before: 0,
+			equip: 1,
+			after: 2
+		};
+		lifetimeArpPolicy = {
+			id: "lifetimeArp",
+			comparators: [
+				{
+					id: "kind",
+					compare(a, b) {
+						return (KIND_RANK[a.kind] ?? 2) - (KIND_RANK[b.kind] ?? 2);
+					}
+				},
+				{
+					id: "readyAt",
+					compare(a, b) {
+						return a.timing.readyAtMs - b.timing.readyAtMs;
+					}
+				},
+				{
+					id: "chain",
+					compare(a, b) {
+						return (CHAIN_RANK[a.constraints.chain ?? "before"] ?? 0) - (CHAIN_RANK[b.constraints.chain ?? "before"] ?? 0);
+					}
+				},
+				{
+					id: "duration",
+					compare(a, b) {
+						return a.timing.durationMs - b.timing.durationMs;
+					}
+				},
+				{
+					id: "slack",
+					compare(a, b) {
+						return taskDeadlineMs(a) - a.timing.durationMs - (taskDeadlineMs(b) - b.timing.durationMs);
+					}
+				},
+				{
+					id: "arp",
+					compare(a, b) {
+						return (b.value.arp ?? 0) - (a.value.arp ?? 0);
+					}
+				}
+			]
+		};
+		TIME_ON_SITE_DURATION_MS$2 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR;
+		BP_CLAIM_BUFFER_MS = 6e5;
+		deferBattlePassCache = new WeakMap();
+		steamQuests = {
+			key: "steamQuests",
+			cadence: "weekly",
+			completion: "instant",
+			bonusBucket: "steamQuests",
+			isDue(state) {
+				return isActivityPending(state.caps, "steamQuests");
+			},
+			opportunities(input) {
+				const freq = input.frequency ?? 1;
+				const bases = steamBasesInWearWindow(input);
+				if (bases.length === 0) return [];
+				return bases.map((base) => ({
+					baseArp: base * freq,
+					categoryBonus: input.bonuses.steamQuests * freq,
+					availableFromMs: 0,
+					breakdownKey: "steamQuests"
+				}));
+			}
+		};
+		dailyQuests = {
+			key: "dailyQuests",
+			cadence: "utcDaily",
+			completion: "instant",
+			isDue(state) {
+				return isActivityPending(state.caps, "dailyQuests");
+			},
+			opportunities(input) {
+				const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const freq = input.frequency ?? 1;
+				const dayStartsMs = completableUtcDayStarts(waitMs, 0, {
+					todayAvailable: isActivityPending(state.caps, "dailyQuests"),
+					horizonMs,
+					now: nowMs
+				});
+				if (dayStartsMs.length === 0) return [];
+				const opps = [];
+				for (const startMs of dayStartsMs) {
+					const onDay = new Date(nowMs + startMs);
+					opps.push({
+						baseArp: BASE_ACTIVITY.dailyQuestBase * freq,
+						availableFromMs: startMs,
+						breakdownKey: "dailyQuests"
+					});
+					if (onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6) opps.push({
+						baseArp: BASE_ACTIVITY.weekendQuestBase * freq,
+						availableFromMs: startMs,
+						breakdownKey: "weekendQuests"
+					});
+				}
+				return opps;
+			}
+		};
+		watchTwitch = {
+			key: "watchTwitch",
+			cadence: "utcDaily",
+			completion: "timed",
+			bonusBucket: "watchTwitch",
+			isDue(state) {
+				return isActivityAvailable(state.caps, "watchTwitch");
+			},
+			opportunities(input) {
+				const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const twitchFlat = bonuses.watchTwitch;
+				const midnight = msUntilNextUtcMidnight(nowMs);
+				const todayRemaining = twitchWatchRemainingMs(state, twitchFlat) / 6e4;
+				const fullDay = (state.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat;
+				const opps = [];
+				if (todayRemaining > 0 && canCompleteInWearWindow(0, midnight, waitMs, todayRemaining * 6e4, horizonMs)) opps.push({
+					baseArp: todayRemaining,
+					availableFromMs: 0,
+					durationMs: todayRemaining * TWITCH_MS_PER_ARP,
+					breakdownKey: "watchTwitch"
+				});
+				const laterDays = completableUtcDayStarts(waitMs, fullDay * TWITCH_MS_PER_ARP, {
+					todayAvailable: false,
+					now: nowMs,
+					horizonMs
+				});
+				for (const dayStart of laterDays) if (dayStart > 0) opps.push({
+					baseArp: fullDay,
+					availableFromMs: dayStart,
+					durationMs: fullDay * TWITCH_MS_PER_ARP,
+					breakdownKey: "watchTwitch"
+				});
+				return opps;
+			}
+		};
+		TIME_ON_SITE_DURATION_MS$1 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		timeOnSite = {
+			key: "timeOnSite",
+			cadence: "utcDaily",
+			completion: "timed",
+			bonusBucket: "timeOnSite",
+			isDue(state) {
+				return isActivityAvailable(state.caps, "timeOnSite");
+			},
+			opportunities(input) {
+				const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const freq = input.frequency ?? 1;
+				const tosDays = completableUtcDayStarts(waitMs, TIME_ON_SITE_DURATION_MS$1, {
+					todayAvailable: isActivityAvailable(state.caps, "timeOnSite"),
+					horizonMs,
+					now: nowMs
+				});
+				if (tosDays.length === 0) return [];
+				return tosDays.map((dayStart) => ({
+					baseArp: BASE_ACTIVITY.timeOnSiteBasePerDay * freq,
+					categoryBonus: bonuses.timeOnSite * freq,
+					availableFromMs: dayStart,
+					durationMs: TIME_ON_SITE_DURATION_MS$1,
+					breakdownKey: "timeOnSite"
+				}));
+			}
+		};
+		dailyCalendar = {
+			key: "dailyCalendar",
+			cadence: "utcDaily",
+			completion: "autoClaim",
+			bonusBucket: "dailyCalendar",
+			isDue() {
+				return true;
+			},
+			opportunities(input) {
+				const { bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const freq = input.frequency ?? 1;
+				const calendarDays = completableUtcDayStarts(waitMs, 0, {
+					todayAvailable: false,
+					horizonMs,
+					now: nowMs
+				});
+				if (calendarDays.length === 0) return [];
+				return calendarDays.map((dayStart) => ({
+					baseArp: BASE_ACTIVITY.dailyCalendarBasePerDay * freq,
+					categoryBonus: bonuses.dailyCalendar * freq,
+					availableFromMs: dayStart,
+					breakdownKey: "dailyCalendar"
+				}));
+			}
+		};
+		discordPoll = {
+			key: "discordPoll",
+			cadence: "weekdayPoll",
+			completion: "instant",
+			bonusBucket: "discordPoll",
+			isDue(state) {
+				return isActivityPending(state.caps, "discordPoll");
+			},
+			opportunities(input) {
+				const { state, bonuses } = input;
+				if (!isActivityPending(state.caps, "discordPoll")) return [];
+				const freq = input.frequency ?? 1;
+				const polls = BASE_ACTIVITY.discordPollsWhenPending * freq;
+				return [{
+					baseArp: BASE_ACTIVITY.discordPollBase * polls,
+					categoryBonus: bonuses.discordPoll * polls,
+					availableFromMs: 0,
+					breakdownKey: "discordPoll"
+				}];
+			}
+		};
+		ACTIVITIES = {
+			steamQuests,
+			dailyQuests,
+			watchTwitch,
+			timeOnSite,
+			dailyCalendar,
+			discordPoll,
+			steamCommunityEvent: {
+				key: "steamCommunityEvent",
+				cadence: "event",
+				completion: "autoClaim",
+				isDue(state) {
+					const event = state.communityEvent;
+					return Boolean(event?.isLive && canEarnCommunityEventArp(event));
+				},
+				opportunities(input) {
+					const freq = input.frequency ?? 1;
+					const arp = communityEventArp(input);
+					if (arp <= 0) return [];
+					return [{
+						baseArp: arp * freq,
+						availableFromMs: 0,
+						breakdownKey: "steamCommunityEvent"
+					}];
+				}
+			}
+		};
+		UPGRADE_PATH_MAX = 5;
+		VAULT_PRIORITY_DISCOUNT_PCT = .1;
+		lifetimeArpArtifactPolicy = {
+			id: "lifetimeArp",
+			comparators: [],
+			loadoutObjective: (c) => c.weeklyArp
+		};
+		marketplaceDiscountArtifactPolicy = {
+			id: "marketplaceDiscount",
+			comparators: [],
+			loadoutObjective: (c) => {
+				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
+				return c.weeklyArp;
+			}
+		};
+		gameVaultDiscountArtifactPolicy = {
+			id: "gameVaultDiscount",
+			comparators: [],
+			loadoutObjective: (c) => {
+				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
+				return c.weeklyArp;
+			}
+		};
+		BREAKDOWN_LABELS$1 = {
+			timeOnSite: "Time on Site",
+			steamQuests: "Steam Quests",
+			watchTwitch: "Watch Twitch",
+			dailyCalendar: "Daily Calendar",
+			discordPoll: "Discord Poll",
+			dailyQuests: "Daily quests",
+			weekendQuests: "Weekend quests",
+			battlePassClaims: "Battle Pass claims",
+			steamCommunityEvent: "Steam Community Event"
+		};
+		ACTIVITY_TODO_RULES = [
+			{
+				key: "steamQuests",
+				isDue: (caps) => isActivityPending(caps, "steamQuests")
+			},
+			{
+				key: "dailyQuests",
+				isDue: (caps) => isActivityPending(caps, "dailyQuests")
+			},
+			{
+				key: "watchTwitch",
+				isDue: (caps) => isActivityAvailable(caps, "watchTwitch")
+			},
+			{
+				key: "timeOnSite",
+				isDue: (caps) => isActivityAvailable(caps, "timeOnSite")
+			}
+		];
+		UTC_DAILY_KEYS = new Set([
+			"watchTwitch",
+			"dailyQuests",
+			"timeOnSite"
+		]);
+		TIME_ON_SITE_DURATION_MS = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		STEAM_WEEK_MS = 7 * MS_PER_DAY;
+		PLAN_PROVIDERS = [
+			provideCautions,
+			provideBattlePass,
+			provideActivities,
+			provideDiscordPoll,
+			provideEquip
+		];
+		EMPTY_TODO = {
+			tone: "muted",
+			text: "Nothing urgent — check back after activities refresh",
+			urgency: {
+				kind: "info",
+				readyAtMs: 0,
+				durationMs: 0
+			}
+		};
+		MODAL_ID = "alienware-artifact-optimizer";
+		INLINE_ID = "alienware-artifact-optimizer-inline";
+		CC_PANEL_ID = "alienware-artifact-optimizer-cc";
+		ACH_PANEL_ID = "alienware-artifact-optimizer-ach";
+		BP_CLAIM_BAR_ID = "alienware-artifact-optimizer-bp-claim";
+		STYLE_ID$1 = "alienware-artifact-optimizer-styles";
+		BACKDROP_ID = "alienware-artifact-optimizer-backdrop";
+		DIALOG_ID = "alienware-artifact-optimizer-dialog";
+		TWITCH_SETTINGS_ID = "alienware-artifact-optimizer-twitch-settings";
+		TOAST_ID = "alienware-artifact-optimizer-toast";
+		ARTIFACT_TIP_ID = "ao-artifact-tip-float";
+		TOAST_MS = 2200;
+		MODAL_LAYOUT = [
+			["position", "fixed"],
+			["top", "50%"],
+			["left", "50%"],
+			["transform", "translate(-50%, -50%)"],
+			["z-index", "10001"],
+			["width", "min(560px, 94vw)"],
+			["max-height", "90vh"],
+			["overflow-y", "auto"]
+		];
+		BACKDROP_LAYOUT = [
+			["position", "fixed"],
+			["inset", "0"],
+			["background", "rgba(0, 0, 0, 0.85)"],
+			["z-index", "10000"]
+		];
+		boundTipRoots = new WeakSet();
+		DECIDED_BY_PHRASE = {
+			kind: "Ordered ahead of later/scheduled work",
+			readyAt: "Sooner unlock than the next step",
+			chain: "Swap sequencing",
+			duration: "Shorter step first",
+			slack: "Tighter deadline",
+			arp: "Higher ARP than the next step"
+		};
+		dialogState = {};
+		ACCOUNT_ACTIONS_OFF_MESSAGE = "Account actions are off. Enable them in the full panel.";
+		ACHIEVEMENT_AUTOMATION_KEYS = [
+			"visitPages",
+			"profileCosmetics",
+			"watchVideos",
+			"readArticles",
+			"gameVault"
+		];
+		ACHIEVEMENT_AUTOMATION_COPY = {
+			visitPages: {
+				title: "Visit FAQ & Hive",
+				hint: "Loads the FAQ and Hive pages in the background when those visits are still unearned."
+			},
+			profileCosmetics: {
+				title: "Profile & border changes",
+				hint: "Once per UTC day: save About Me if needed, rotate border and avatar via the avatar save API."
+			},
+			readArticles: {
+				title: "Read news articles",
+				hint: "Opens a few Pulse/news posts in the background toward Read Articles."
+			},
+			watchVideos: {
+				title: "Watch videos",
+				hint: "Opens several Arena video pages in the background toward Watch Videos."
+			},
+			gameVault: {
+				title: "Enter Game Vault",
+				hint: "Loads the Game Vault page in the background when Enter Game-Vault is still unearned."
+			}
+		};
+		FAQ_PATH = "/faq-contact";
+		HIVE_PATH = "/page/hive-influencers";
+		NEWS_PATH = "/ucf/News";
+		VIDEOS_PATH = "/ucf/Video";
+		RELAY_PATH = "/relay/my-feed";
+		GAME_VAULT_PATH$1 = "/marketplace/game-vault";
+		PROFILE_PATH = "/account/personalization";
+		ACHIEVEMENTS = [
+			define("Verified Member", "verified", {
+				hint: "Finish email / account verification if AWA still asks for it.",
+				kind: "inform"
+			}),
+			define("Add about me", "profile", {
+				hint: "Add a short About Me on your profile.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				aliases: ["Add about me"],
+				automation: "profileCosmetics"
+			}),
+			define("Add a background (Header Image)", "profile", {
+				hint: "Upload a header/background image on your profile.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile"
+			}),
+			define("Add your first border", "avatar", {
+				group: "border-first",
+				rank: 1,
+				hint: "Equip any profile border once.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Try it on", "avatar", {
+				group: "border-use",
+				rank: 1,
+				hint: "Change your profile border once.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Use 5 different borders", "avatar", {
+				group: "border-use",
+				rank: 2,
+				hint: "Equip 5 different borders over time.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Use 10 different borders", "avatar", {
+				group: "border-use",
+				rank: 3,
+				hint: "Keep rotating borders you have not used yet.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Use 25 different borders", "avatar", {
+				group: "border-use",
+				rank: 4,
+				hint: "Calendar and marketplace borders count toward this.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your border once a day for a week", "avatar", {
+				group: "border-daily",
+				rank: 1,
+				hint: "Change your border each UTC day for 7 days.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your border once a month for a year", "avatar", {
+				group: "border-monthly",
+				rank: 1,
+				hint: "Change your border at least once each calendar month for 12 months.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your avatar items every day for a week", "avatar", {
+				group: "avatar-daily",
+				rank: 1,
+				hint: "Change an avatar item each day for 7 days.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your avatar once a month for 3 months", "avatar", {
+				group: "avatar-monthly",
+				rank: 1,
+				hint: "Change your avatar at least once a month for 3 months.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your avatar once a month for 6 months", "avatar", {
+				group: "avatar-monthly",
+				rank: 2,
+				hint: "Keep a monthly avatar change going for 6 months.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Change your avatar once a month for 1 year", "avatar", {
+				group: "avatar-monthly",
+				rank: 3,
+				hint: "Keep a monthly avatar change going for 12 months.",
+				href: PROFILE_PATH,
+				hrefLabel: "Open profile",
+				automation: "profileCosmetics"
+			}),
+			define("Visit the FAQ page", "visitPages", {
+				hint: "Open the FAQ / support page once.",
+				href: FAQ_PATH,
+				hrefLabel: "Visit FAQ",
+				automation: "visitPages"
+			}),
+			define("Visit the Hive page", "visitPages", {
+				hint: "Open the Hive influencers page once (Community → Hive).",
+				href: HIVE_PATH,
+				hrefLabel: "Visit Hive",
+				automation: "visitPages"
+			}),
+			define("Spend 1 hour on AWA", "timeOnSite", {
+				hint: "Stay signed in on Alienware Arena for a cumulative hour.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Connect Discord", "connections", {
+				hint: "Link Discord in account settings / Arena Connect.",
+				kind: "inform"
+			}),
+			define("Connect your Twitch account", "connections", {
+				hint: "Link Twitch under account connections.",
+				kind: "inform"
+			}),
+			define("Connect your Steam account", "connections", {
+				hint: "Link Steam under account connections.",
+				kind: "inform"
+			}),
+			define("Make your first purchase in the Marketplace", "marketplace", {
+				hint: "Buy anything once in the ARP Marketplace (fragments, cosmetics, etc.).",
+				kind: "inform"
+			}),
+			define("Watch 10 Videos", "watchVideos", {
+				group: "watch-videos",
+				rank: 1,
+				hint: "Watch 10 videos on Alienware Arena.",
+				href: VIDEOS_PATH,
+				hrefLabel: "Open videos",
+				automation: "watchVideos"
+			}),
+			define("Watch 100 Videos", "watchVideos", {
+				group: "watch-videos",
+				rank: 2,
+				hint: "Keep watching Arena videos toward 100.",
+				href: VIDEOS_PATH,
+				hrefLabel: "Open videos",
+				automation: "watchVideos"
+			}),
+			define("Watch 1000 Videos", "watchVideos", {
+				group: "watch-videos",
+				rank: 3,
+				hint: "Long-run video-watch achievement.",
+				href: VIDEOS_PATH,
+				hrefLabel: "Open videos",
+				kind: "inform"
+			}),
+			define("Read 10 News Articles", "readArticles", {
+				group: "read-articles",
+				rank: 1,
+				hint: "Open 10 Pulse / news articles.",
+				href: NEWS_PATH,
+				hrefLabel: "Open news",
+				automation: "readArticles"
+			}),
+			define("Read 100 News Articles", "readArticles", {
+				group: "read-articles",
+				rank: 2,
+				hint: "Keep reading Arena news toward 100.",
+				href: NEWS_PATH,
+				hrefLabel: "Open news",
+				automation: "readArticles"
+			}),
+			define("Read 1000 News Articles", "readArticles", {
+				group: "read-articles",
+				rank: 3,
+				hint: "Long-run article-read achievement.",
+				href: NEWS_PATH,
+				hrefLabel: "Open news",
+				kind: "inform"
+			}),
+			define("Enter Game-Vault", "gameVault", {
+				group: "vault-enter",
+				rank: 1,
+				hint: "Open the Game Vault page once.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				automation: "gameVault"
+			}),
+			define("Enter Game-Vault 5 times", "gameVault", {
+				group: "vault-enter",
+				rank: 2,
+				hint: "Visit Game Vault on 5 different days / entries.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				automation: "gameVault"
+			}),
+			define("Enter Game-Vault 12 times", "gameVault", {
+				group: "vault-enter",
+				rank: 3,
+				hint: "Keep entering Game Vault toward 12 visits.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				automation: "gameVault"
+			}),
+			define("Enter Game-Vault 24 times", "gameVault", {
+				group: "vault-enter",
+				rank: 4,
+				hint: "Keep entering Game Vault toward 24 visits.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				automation: "gameVault"
+			}),
+			define("Get 1 game from game vault", "gameVault", {
+				group: "vault-claim",
+				rank: 1,
+				hint: "Claim one Game Vault title when you have enough ARP.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Get 5 games from game vault", "gameVault", {
+				group: "vault-claim",
+				rank: 2,
+				hint: "Claim 5 Game Vault titles over time.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Get 10 games from game vault", "gameVault", {
+				group: "vault-claim",
+				rank: 3,
+				hint: "Claim 10 Game Vault titles over time.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Post a relay", "relay", {
+				group: "relay-post",
+				rank: 1,
+				hint: "Post one Relay (community post).",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay",
+				aliases: ["Post a Relay"]
+			}),
+			define("Post 10 Relays", "relay", {
+				group: "relay-post",
+				rank: 2,
+				hint: "Post 10 Relays.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("Post 50 relays", "relay", {
+				group: "relay-post",
+				rank: 3,
+				hint: "Post 50 Relays.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("Comment on a relay", "relay", {
+				group: "relay-comment",
+				rank: 1,
+				hint: "Leave a comment on someone else's Relay.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("React to a relay", "relay", {
+				group: "relay-react",
+				rank: 1,
+				hint: "React to one Relay.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("React to 10 relays", "relay", {
+				group: "relay-react",
+				rank: 2,
+				hint: "React to 10 Relays.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("React to 50 relays", "relay", {
+				group: "relay-react",
+				rank: 3,
+				hint: "React to 50 Relays.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("React to 100 relays", "relay", {
+				group: "relay-react",
+				rank: 4,
+				hint: "React to 100 Relays.",
+				href: RELAY_PATH,
+				hrefLabel: "Open Relay"
+			}),
+			define("Vote on your first Arena Connect Poll", "discord", {
+				group: "discord-poll",
+				rank: 1,
+				hint: "Vote on the current Discord / Arena Connect poll (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Vote on 10 Arena Connect polls", "discord", {
+				group: "discord-poll",
+				rank: 2,
+				hint: "Keep voting on weekday Discord polls.",
+				coveredByActionPlan: true
+			}),
+			define("Vote on 50 Arena Connect polls", "discord", {
+				group: "discord-poll",
+				rank: 3,
+				hint: "Long-run Discord poll votes.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Vote on 100 Arena Connect polls", "discord", {
+				group: "discord-poll",
+				rank: 4,
+				hint: "Long-run Discord poll votes.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Vote on 500 Arena Connect polls", "discord", {
+				group: "discord-poll",
+				rank: 5,
+				hint: "Long-run Discord poll votes.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Play all 3 Steam quests", "steamQuests", {
+				group: "steam-all-three",
+				rank: 1,
+				hint: "Finish all three weekly Steam quests (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Play all 3 Steam quests 5 times", "steamQuests", {
+				group: "steam-all-three",
+				rank: 2,
+				hint: "Clear all three Steam quests for 5 weeks.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Play all 3 Steam quests 10 times", "steamQuests", {
+				group: "steam-all-three",
+				rank: 3,
+				hint: "Clear all three Steam quests for 10 weeks.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Play all 3 Steam quests 20 times", "steamQuests", {
+				group: "steam-all-three",
+				rank: 4,
+				hint: "Clear all three Steam quests for 20 weeks.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Play all 3 Steam quests 50 times", "steamQuests", {
+				group: "steam-all-three",
+				rank: 5,
+				hint: "Clear all three Steam quests for 50 weeks.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 10 Steam Quests", "steamQuests", {
+				group: "steam-quest-count",
+				rank: 1,
+				hint: "Complete 10 Steam quests over time.",
+				coveredByActionPlan: true
+			}),
+			define("Steam: Play 25 Steam Quests", "steamQuests", {
+				group: "steam-quest-count",
+				rank: 2,
+				hint: "Complete 25 Steam quests over time.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 50 Steam Quests", "steamQuests", {
+				group: "steam-quest-count",
+				rank: 3,
+				hint: "Complete 50 Steam quests over time.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 100 Steam Quests", "steamQuests", {
+				group: "steam-quest-count",
+				rank: 4,
+				hint: "Complete 100 Steam quests over time.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 365 Steam Quests", "steamQuests", {
+				group: "steam-quest-count",
+				rank: 5,
+				hint: "Complete 365 Steam quests over time.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 10 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 1,
+				hint: "Play tracked Steam hours through Arena quests.",
+				coveredByActionPlan: true
+			}),
+			define("Steam: Play 50 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 2,
+				hint: "Keep playing Steam quests toward 50 hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 125 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 3,
+				hint: "Keep playing Steam quests toward 125 hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 500 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 4,
+				hint: "Long-run Steam hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 1000 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 5,
+				hint: "Long-run Steam hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 2500 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 6,
+				hint: "Long-run Steam hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Steam: Play 10000 hours", "steamHours", {
+				group: "steam-hours",
+				rank: 7,
+				hint: "Long-run Steam hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Watch 10 hours of Twitch on Nexus channels", "twitchNexus", {
+				group: "twitch-nexus",
+				rank: 1,
+				hint: "Watch Twitch via Arena on Nexus channels (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Watch 100 hours of Twitch on Nexus channels", "twitchNexus", {
+				group: "twitch-nexus",
+				rank: 2,
+				hint: "Long-run Nexus Twitch hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Watch 1000 Hours of Twitch.tv on Nexus channels", "twitchNexus", {
+				group: "twitch-nexus",
+				rank: 3,
+				hint: "Long-run Nexus Twitch hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Watch 10 hours of Twitch.tv on Hive channels", "twitchHive", {
+				group: "twitch-hive",
+				rank: 1,
+				hint: "Watch Twitch via Arena on Hive channels.",
+				coveredByActionPlan: true
+			}),
+			define("Watch 100 Hours of Twitch.tv on Hive channels", "twitchHive", {
+				group: "twitch-hive",
+				rank: 2,
+				hint: "Long-run Hive Twitch hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Watch 1000 Hours of Twitch.tv on Hive channels", "twitchHive", {
+				group: "twitch-hive",
+				rank: 3,
+				hint: "Long-run Hive Twitch hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Get your first border from Calendar rewards", "calendarBorders", {
+				group: "calendar-borders",
+				rank: 1,
+				hint: "Claim Daily Calendar until a border drops (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Get all the borders from a monthly calendar", "calendarBorders", {
+				group: "calendar-borders",
+				rank: 2,
+				hint: "Do not miss Daily Calendar days this month.",
+				coveredByActionPlan: true
+			}),
+			define("Get all borders from calendar for 3 months", "calendarBorders", {
+				group: "calendar-borders",
+				rank: 3,
+				hint: "Perfect calendar months stack.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Get all borders from calendar for 6 months", "calendarBorders", {
+				group: "calendar-borders",
+				rank: 4,
+				hint: "Perfect calendar months stack.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Get all borders from calendar for 1 year", "calendarBorders", {
+				group: "calendar-borders",
+				rank: 5,
+				hint: "Perfect calendar months stack.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Receive all 28-day rewards in a single month", "streaks", {
+				group: "streaks-28",
+				rank: 1,
+				hint: "Claim every Daily Calendar day in the 28-day track.",
+				coveredByActionPlan: true
+			}),
+			define("Receive all 28-day rewards for 3 months", "streaks", {
+				group: "streaks-28",
+				rank: 2,
+				hint: "Keep a perfect 28-day calendar streak for 3 months.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Receive all 28-day rewards for 6 months", "streaks", {
+				group: "streaks-28",
+				rank: 3,
+				hint: "Keep a perfect 28-day calendar streak for 6 months.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Receive all 28-day rewards for 1 year", "streaks", {
+				group: "streaks-28",
+				rank: 4,
+				hint: "Keep a perfect 28-day calendar streak for 12 months.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Be a member for 1 year", "years", {
+				group: "years",
+				rank: 1,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 2 years", "years", {
+				group: "years",
+				rank: 2,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 3 years", "years", {
+				group: "years",
+				rank: 3,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 4 years", "years", {
+				group: "years",
+				rank: 4,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 5 years", "years", {
+				group: "years",
+				rank: 5,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 6 years", "years", {
+				group: "years",
+				rank: 6,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 7 years", "years", {
+				group: "years",
+				rank: 7,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 8 years", "years", {
+				group: "years",
+				rank: 8,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 9 years", "years", {
+				group: "years",
+				rank: 9,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Be a member for 10 years", "years", {
+				group: "years",
+				rank: 10,
+				hint: "Passive — wait for the anniversary.",
+				kind: "inform"
+			}),
+			define("Reach Tier 2", "tiers", {
+				group: "tiers",
+				rank: 1,
+				hint: "Earn lifetime ARP to raise your Arena tier.",
+				kind: "inform"
+			}),
+			define("Reach Tier 3", "tiers", {
+				group: "tiers",
+				rank: 2,
+				hint: "Earn lifetime ARP to raise your Arena tier.",
+				kind: "inform"
+			}),
+			define("Reach Tier 4", "tiers", {
+				group: "tiers",
+				rank: 3,
+				hint: "Earn lifetime ARP to raise your Arena tier.",
+				kind: "inform"
+			}),
+			define("Reach Tier 5", "tiers", {
+				group: "tiers",
+				rank: 4,
+				hint: "Earn lifetime ARP to raise your Arena tier.",
+				kind: "inform"
+			}),
+			define("Enter A Comm Event", "communityEvents", {
+				group: "community-events-onboard",
+				rank: 1,
+				hint: "Join any live Community Event once (onboarding).",
+				coveredByActionPlan: true,
+				aliases: ["Enter a Comm Event", "Enter a Community Event"]
+			}),
+			define("Participate in a Community Event", "communityEvents", {
+				group: "community-events",
+				rank: 1,
+				hint: "Play required hours in a live Community Event (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Participate in 2 Community Events", "communityEvents", {
+				group: "community-events",
+				rank: 2,
+				hint: "Join the next live Community Event.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Participate in 5 Community Events", "communityEvents", {
+				group: "community-events",
+				rank: 3,
+				hint: "Join live Community Events as they appear.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Participate in 10 Community Events", "communityEvents", {
+				group: "community-events",
+				rank: 4,
+				hint: "Join live Community Events as they appear.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Participate in 20 Community Events", "communityEvents", {
+				group: "community-events",
+				rank: 5,
+				hint: "Join live Community Events as they appear.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Finish all required personal hours for a community event", "communityHours", {
+				group: "community-hours",
+				rank: 1,
+				hint: "Finish the personal-hours track on a live event.",
+				coveredByActionPlan: true
+			}),
+			define("Finish 20 personal hours for community events", "communityHours", {
+				group: "community-hours",
+				rank: 2,
+				hint: "Keep playing Community Event hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Finish 50 personal hours for community events", "communityHours", {
+				group: "community-hours",
+				rank: 3,
+				hint: "Keep playing Community Event hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Finish 100 personal hours for community events", "communityHours", {
+				group: "community-hours",
+				rank: 4,
+				hint: "Keep playing Community Event hours.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Equip an artifact", "artifacts", {
+				group: "artifact-equip",
+				rank: 1,
+				hint: "Equip any artifact in the Showroom (also in What to do).",
+				coveredByActionPlan: true
+			}),
+			define("Equip 5 artifacts", "artifacts", {
+				group: "artifact-equip",
+				rank: 2,
+				hint: "Equip 5 different artifacts over time.",
+				coveredByActionPlan: true
+			}),
+			define("Equip 15 artifacts", "artifacts", {
+				group: "artifact-equip",
+				rank: 3,
+				hint: "Equip 15 different artifacts over time.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Upgrade an artifact", "artifacts", {
+				group: "artifact-upgrade",
+				rank: 1,
+				hint: "Spend fragments to upgrade any artifact.",
+				coveredByActionPlan: true
+			}),
+			define("Upgrade 3 artifacts", "artifacts", {
+				group: "artifact-upgrade",
+				rank: 2,
+				hint: "Upgrade 3 different artifacts.",
+				coveredByActionPlan: true
+			}),
+			define("Upgrade 7 Artifacts", "artifacts", {
+				group: "artifact-upgrade",
+				rank: 3,
+				hint: "Upgrade 7 different artifacts.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Fully Upgrade an artifact", "artifacts", {
+				group: "artifact-max",
+				rank: 1,
+				hint: "Take one artifact to max tier.",
+				coveredByActionPlan: true
+			}),
+			define("Fully Upgrade 3 artifacts", "artifacts", {
+				group: "artifact-max",
+				rank: 2,
+				hint: "Max 3 artifacts.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Fully Upgrade 5 artifacts", "artifacts", {
+				group: "artifact-max",
+				rank: 3,
+				hint: "Max 5 artifacts.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Spend 100 ARP", "spendArp", {
+				group: "spend-arp",
+				rank: 1,
+				hint: "Spend ARP in Game Vault or the marketplace.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Spend 1000 ARP", "spendArp", {
+				group: "spend-arp",
+				rank: 2,
+				hint: "Keep claiming vault / marketplace spends.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Spend 5000 ARP", "spendArp", {
+				group: "spend-arp",
+				rank: 3,
+				hint: "Keep claiming vault / marketplace spends.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Spend 10000 ARP", "spendArp", {
+				group: "spend-arp",
+				rank: 4,
+				hint: "Keep claiming vault / marketplace spends.",
+				href: GAME_VAULT_PATH$1,
+				hrefLabel: "Open vault",
+				kind: "inform"
+			}),
+			define("Earn 5 fragments", "fragments", {
+				group: "fragments",
+				rank: 1,
+				hint: "Fragments drop from daily play and Battle Pass — already covered by daily ARP work.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Earn 15 fragments", "fragments", {
+				group: "fragments",
+				rank: 2,
+				hint: "Keep doing daily ARP sources.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Earn 30 fragments", "fragments", {
+				group: "fragments",
+				rank: 3,
+				hint: "Keep doing daily ARP sources.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			}),
+			define("Earn 50 fragments", "fragments", {
+				group: "fragments",
+				rank: 4,
+				hint: "Keep doing daily ARP sources.",
+				coveredByActionPlan: true,
+				kind: "inform"
+			})
+		];
+		new Map(ACHIEVEMENTS.map((achievement) => [achievement.id, achievement]));
+		ACHIEVEMENT_BY_TITLE = new Map();
+		for (const achievement of ACHIEVEMENTS) {
+			ACHIEVEMENT_BY_TITLE.set(normalizeAchievementTitle(achievement.title), achievement);
+			const aliases = achievement.aliases ?? [];
+			for (const alias of aliases) ACHIEVEMENT_BY_TITLE.set(normalizeAchievementTitle(alias), achievement);
+		}
+		RELAY_POST_THRESHOLDS = [
+			{
+				id: "post-a-relay",
+				title: "Post a relay",
+				count: 1
+			},
+			{
+				id: "post-10-relays",
+				title: "Post 10 Relays",
+				count: 10
+			},
+			{
+				id: "post-50-relays",
+				title: "Post 50 relays",
+				count: 50
+			}
+		];
+		SETTINGS_KEY = "achievementSettings";
+		COOLDOWNS_KEY = "achievementCooldowns";
+		DEFAULT_AUTOMATIONS = {
+			visitPages: false,
+			profileCosmetics: false,
+			watchVideos: false,
+			readArticles: false,
+			gameVault: false
+		};
+		defaultAchievementSettings = {
+			runAutomatically: false,
+			automations: { ...DEFAULT_AUTOMATIONS }
+		};
+		SNAPSHOT_KEY = "achievementSnapshot";
+		FORCE_REFRESH_COOLDOWN_MS$1 = 5e3;
+		IFRAME_TIMEOUT_MS = 8e3;
+		IFRAME_SETTLE_MS$1 = 400;
+		PERSONALIZATION_PATH = "/account/personalization";
+		AUTOMATION_ARTICLE_LIMIT = 10;
+		AUTOMATION_VIDEO_LIMIT = 10;
+		AUTOMATION_VISIT_TIMEOUT_MS = 5e3;
+		AUTOMATION_BATCH_BUDGET_MS = 2e4;
+		NOT_EARNED_PATTERN = /not earned yet/i;
+		COUNT_MARKER = " achievements";
+		CARD_SELECTOR = [
+			".achievement-card",
+			".achievement",
+			".achievements-item",
+			".member-achievement",
+			".achievement-item"
+		].join(", ");
+		MIN_FRESH_ITEM_COUNT = 15;
+		profileCosmeticsLock = { isRunning: false };
+		MAX_ACTION_TODOS = 8;
+		MAX_INFORM_TODOS = 3;
+		BORDER_GROUPS = new Set([
+			"border-first",
+			"border-use",
+			"border-daily",
+			"border-monthly"
+		]);
+		AVATAR_GROUPS = new Set(["avatar-daily", "avatar-monthly"]);
+		ABOUT_ME_ID = "add-about-me";
+		OFFICIAL_GIVEAWAYS_PATH = "/ucf/Giveaway";
+		ESI_GIVEAWAY_PATH = "/esi/featured-tile-data/Giveaway";
+		MAX_ESI_PAGES = 10;
+		SHOW_GIVEAWAY_HREF = /\/ucf\/show\/(\d+)\/(?:[\w.-]+\/)*Giveaway\/([\w.-]+)/i;
+		LISTING_PATH = /\/ucf\/Giveaway\/?$/i;
+		IFRAME_WAIT_MS = 15e3;
+		IFRAME_SETTLE_MS = 600;
+		NOTIFY_LOG_KEY = "artifactOptimizerNotifyLog";
+		NOTIFY_ICON = "https://raw.githubusercontent.com/UpDownLeftDie/AWA-Toolkit/main/icon.png";
+		NOTIFY_TITLE = "AWA Toolkit";
+		FIRED_KEEP_MS = 1728e5;
+		ZOMBIE_MS = 864e5;
+		SHOWROOM_PATH = "/user-artifacts-room";
+		VAULT_PATH = "/game-vault";
+		CONTROL_CENTER_PATH$1 = "/control-center";
+		pendingTimers = new Map();
+		notifyRuntime = {
+			syncGeneration: 0,
+			didBindWake: false,
+			shouldForceGiveawayCheck: false
+		};
+		NOTIFY_KINDS = [
+			"swap",
+			"vault",
+			"community",
+			"giveaway"
+		];
+		GIVEAWAY_CHECK_MS = 9e5;
+		SEEN_GIVEAWAY_KEEP = 300;
+		STALE_MS = 216e5;
+		SLOT_LOCK_STALE_MS = 3e5;
+		ARP_LOG_STALE_MS = 216e5;
+		FORCE_REFRESH_COOLDOWN_MS = 5e3;
+		EQUIP_CONFIRM_RETRY_MS = 750;
+		BATTLE_PASS_STALE_MS = 36e5;
+		COMMUNITY_EVENT_PENDING_STALE_MS = STALE_MS;
+		CONTROL_CENTER_PATH = "/control-center";
+		GAME_VAULT_PATH = "/marketplace/game-vault";
+		MARKETPLACE_FRAGMENTS_PATH = "/marketplace/?type=fragment";
+		ARP_LOG_PATH = "/account/arp-log";
+		QUEST_SETUP_PATH = "/steam/questsetup";
+		ARP_LOG_MAX_ROWS = 300;
+		ARP_LOG_DEFAULT_DAYS = 7;
+		ARP_LOG_LIVE_EVENT_DAYS = 14;
+		TWITCH_CLIENT_ID = "szzptip0rj2y93u9c4dxw51o5zqi12";
+		TWITCH_SCOPES = ["user:read:follows"];
+		TWITCH_ID_BASE = "https://id.twitch.tv";
+		TWITCH_API_BASE = "https://api.twitch.tv/helix";
+		TWITCH_HIVE_TEAM = "alienwarehive";
+		TWITCH_NEXUS_TEAM = "alienwarenexus";
+		TWITCH_FETCH_TIMEOUT_MS = 12e3;
+		TWITCH_MANUAL_REFRESH_MIN_AGE_MS = 3e5;
+		TWITCH_MANUAL_REFRESH_COOLDOWN_MS = 6e4;
+		HelixHttpError = class extends Error {
+			status;
+			body;
+			constructor(message, status, body) {
+				super(message);
+				this.status = status;
+				this.body = body;
+				this.name = "HelixHttpError";
+			}
+		};
+		AUTH_KEY = "twitchHelixAuth";
+		REFRESH_SKEW_MS = 6e4;
+		FOLLOWS_CACHE_KEY = "twitchFollowedLogins";
+		FOLLOWS_TTL_MS = 12e5;
+		BATCH_SIZE = 100;
+		TITLE_CACHE_KEY = "twitchStreamTitles";
+		TITLE_CACHE_TTL_MS = 9e5;
+		titleCache = {
+			hydrated: false,
+			entries: new Map(),
+			persistTimer: void 0,
+			inFlight: void 0,
+			inFlightKey: ""
+		};
+		TEAMS_CACHE_KEY = "awaTwitchTeamRosters";
+		manualRefreshGate = {
+			lastAt: 0,
+			timer: void 0
+		};
+		TITLE_ATTR = "data-ao-twitch-title";
+		GAME_ATTR = "data-ao-twitch-game";
+		FOLLOWING_ATTR = "data-ao-twitch-following";
+		AUTH_HOST_ID = "ao-twitch-page-auth";
+		TWITCH_HOST$1 = /(^|\.)twitch\.tv$/i;
+		MISSING_HELIX_RETRY_MS = 3e3;
+		missingInfoRetry = { timer: void 0 };
+		BP_CLAIM_ALL_PENDING_KEY = "ao-bp-claim-all";
+		BP_CLAIM_SKIP_ARP_VALUE = "skip-arp";
+		gatheredCache = {};
+		SKELETON_BAR_WIDTHS = [
+			"88%",
+			"72%",
+			"64%",
+			"48%"
+		];
+		ACTIVITY_LABELS = {
+			timeOnSite: "Time on Site",
+			steamQuests: "Steam Quests",
+			watchTwitch: "Watch Twitch",
+			dailyCalendar: "Daily Calendar",
+			discordPoll: "Discord Poll",
+			dailyQuests: "Daily / weekend quests",
+			steamCommunityEvent: "Steam Community Event"
+		};
+		BREAKDOWN_LABELS = {
+			...ACTIVITY_LABELS,
+			dailyQuests: "Daily quests",
+			weekendQuests: "Weekend quests",
+			battlePassClaims: "Battle Pass claims"
+		};
+		QUESTS_PATH = "/quests";
+		TWITCH_HOST = /(^|\.)twitch\.tv$/i;
+		DOUBLE_ARP_GROUPS = new Set([
+			"featured",
+			"hive",
+			"nexus"
+		]);
+		DEFAULT_INLINE_PANEL_IDS = {
+			equipId: "ao-inline-equip",
+			openId: "ao-inline-open"
+		};
+	}));
+	init_panels_BtZhVtBl();
 	var defaultSettings = {
 		higherTier: "hide",
 		autoSyncTier: true,

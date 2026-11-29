@@ -25,7 +25,9 @@ import {
   NOTIFICATION_TYPE_COPY,
   NOTIFICATION_TYPE_KEYS,
   saveArtifactSettings,
+  TWITCH_PICK_RULE_LABELS,
   type ArtifactOptimizerSettings,
+  type TwitchPickRule,
 } from '../settings';
 import {
   battlePassRemainingMs,
@@ -38,6 +40,7 @@ import {
   shouldShowBattlePassClaimAll,
   shouldSkipArpInBattlePassClaimAll,
 } from '../siteState/battlePass';
+import { renderTwitchAuthControlsHtml } from '../twitch/connectUi';
 import { wrapArtifactNames } from './artifactTip';
 import {
   artifactsForDisplay,
@@ -344,6 +347,47 @@ function renderVaultDiscountRestore(result: OptimizerResult): string {
     Game Vault discount recs skipped for this rotation
     <button type="button" class="ao-secondary" data-ao-restore-vault>Restore</button>
   </div>`;
+}
+
+function renderTwitchPickRuleList(order: readonly TwitchPickRule[]): string {
+  const items = order
+    .map(
+      (rule, index) => `
+    <li class="ao-pick-rule" data-rule="${escapeHtml(rule)}">
+      <span class="ao-pick-rule-label">${escapeHtml(TWITCH_PICK_RULE_LABELS[rule])}</span>
+      <button type="button" class="ao-secondary ao-pick-rule-move" data-ao-pick-move="up" ${
+        index === 0 ? 'disabled' : ''
+      } aria-label="Move up">↑</button>
+      <button type="button" class="ao-secondary ao-pick-rule-move" data-ao-pick-move="down" ${
+        index === order.length - 1 ? 'disabled' : ''
+      } aria-label="Move down">↓</button>
+    </li>`,
+    )
+    .join('');
+  return `<ol id="ao-twitch-pick-rules" class="ao-pick-rules">${items}</ol>`;
+}
+
+/**
+Preferred / never-watch / pick order / title pattern — shared by Advanced and
+the Twitch settings popup.
+*/
+export function renderTwitchSettingsFieldsHtml(
+  settings: ArtifactOptimizerSettings,
+): string {
+  return `
+      <div class="ao-heading">Preferred Twitch streamers</div>
+      <div class="ao-muted">One login per line. Live preferred channels always open first (top to bottom). Soft rules below run next; random is last.</div>
+      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Never watch</div>
+      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
+      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Open stream priority</div>
+      <div class="ao-muted">Reorder soft rules (↑↓). Preferred list stays first; Never watch always excludes; random always last.</div>
+      ${renderTwitchPickRuleList(settings.twitchPickRuleOrder)}
+      <div class="ao-heading">Prefer title pattern</div>
+      <div class="ao-muted">Case-insensitive RegExp for title-match rules (needs Twitch connect for titles). Default <code>drops</code>. Blank skips those rules.</div>
+      <input type="text" id="ao-twitch-title-pattern" class="ao-textarea" value="${escapeHtml(settings.twitchTitlePreferPattern)}" placeholder="drops"/>
+  `;
 }
 
 async function applyVaultDiscountDismiss(cycleId: string): Promise<void> {
@@ -796,12 +840,10 @@ export function renderResultBody(
           settings.manualFragments,
         )}" placeholder="auto"/>
       </div>
-      <div class="ao-heading">Preferred Twitch streamers</div>
-      <div class="ao-muted">One login per line. Live preferred channels open first (top to bottom). If none are live: random Featured/Hive/Nexus with "drops" in the title, then any Featured/Hive/Nexus, then any "drops" title, then a random remaining stream.</div>
-      <textarea id="ao-preferred-twitch" class="ao-textarea" rows="4" placeholder="ludwig">${escapeHtml(settings.preferredTwitchStreamers.join('\n'))}</textarea>
-      <div class="ao-heading">Never watch</div>
-      <div class="ao-muted">One login per line. These channels are never opened — including when they appear on the preferred list.</div>
-      <textarea id="ao-blocked-twitch" class="ao-textarea" rows="4" placeholder="example_channel">${escapeHtml(settings.blockedTwitchStreamers.join('\n'))}</textarea>
+      <div class="ao-heading">Twitch connect</div>
+      <div class="ao-muted">Optional. Restores stream titles on Quests / Twitch live / Control Center, prefers channels you follow, and caches Hive/Nexus team rosters. Opens Twitch Device Code authorize once. Same Open-stream options are also in the Twitch settings popup (⚙).</div>
+      ${renderTwitchAuthControlsHtml()}
+      ${renderTwitchSettingsFieldsHtml(settings)}
       <div class="ao-heading">UTC daily cutoff</div>
       <div class="ao-muted">Hours before 00:00 UTC to keep free for Twitch / Time on Site. Raise this if a 24h All-ARP% lock would leave too little time after it ends (a +1 community bump is not worth squeezing Twitch).</div>
       <div class="ao-row">
