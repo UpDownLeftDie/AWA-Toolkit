@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.7.4
+// @version      2.8.0
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -46,7 +46,66 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var settingsPopup_DnTxs8VN_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var autoEquip_FBZGONzN_exports = __exportAll({
+		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
+		scheduleAutoEquip: () => scheduleAutoEquip
+	});
+	function readyEquipTodo(todos) {
+		return todos.find((todo) => todo.equipCombo !== void 0);
+	}
+	function equipFingerprint(comboKey, result) {
+		return `${comboKey}:${((comboKey === "allArp" ? result.allArpLoadout : result.best)?.artifacts ?? []).map((artifact) => artifact.instanceId).toSorted((left, right) => left - right).join(",")}`;
+	}
+	function comboForKey(key, result) {
+		return key === "allArp" ? result.allArpLoadout : result.best;
+	}
+	function labelForKey(key) {
+		return key === "allArp" ? "All-ARP%" : "recommended";
+	}
+	async function applyReadyEquip(source, comboKey) {
+		const fingerprint = equipFingerprint(comboKey, source.result);
+		if (runtime.failedFingerprint === fingerprint || runtime.isApplying) return;
+		runtime.isApplying = true;
+		const generation = runtime.generation;
+		try {
+			showAoToast(`Auto-equipping ${labelForKey(comboKey)}…`);
+			if (await didConfirmAndApplyCombo(comboForKey(comboKey, source.result), source.result.current, source.settings, labelForKey(comboKey), {
+				result: source.result,
+				skipConfirm: true
+			})) delete runtime.failedFingerprint;
+			else if (runtime.generation === generation) runtime.failedFingerprint = fingerprint;
+		} finally {
+			runtime.isApplying = false;
+		}
+	}
+	function scheduleAutoEquip(source) {
+		runtime.generation += 1;
+		const generation = runtime.generation;
+		if (!isAutoEquipEnabled(source.settings)) {
+			delete runtime.failedFingerprint;
+			return;
+		}
+		const { todos } = buildActionPlanDetailed(source.result, source.settings, source.siteState, "nowMs" in source ? source.nowMs : Date.now());
+		const ready = readyEquipTodo(todos);
+		if (!ready?.equipCombo || runtime.generation !== generation) return;
+		applyReadyEquip(source, ready.equipCombo);
+	}
+	async function onSwapScheduleDueForAutoEquip() {
+		try {
+			scheduleAutoEquip(await gatherData({ remote: true }));
+		} catch (error) {
+			console.warn("[AWA Toolkit] Auto-equip after swap schedule failed", error);
+		}
+	}
+	var runtime;
+	var init_autoEquip_FBZGONzN = __esmMin((() => {
+		init_panels_Cs42EQH6();
+		runtime = {
+			isApplying: false,
+			generation: 0
+		};
+	}));
+	var settingsPopup_BQkZYbV3_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -106,8 +165,8 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_DnTxs8VN = __esmMin((() => {
-		init_panels_D7YNRUGC();
+	var init_settingsPopup_BQkZYbV3 = __esmMin((() => {
+		init_panels_Cs42EQH6();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -1785,6 +1844,7 @@
 		if (typeof parsed.utcDailyEndBufferHours === "number") settings.utcDailyEndBufferHours = clampUtcDailyEndBufferHours(parsed.utcDailyEndBufferHours);
 		if (typeof parsed.browserNotifications === "boolean") settings.browserNotifications = parsed.browserNotifications;
 		if (typeof parsed.allowAccountActions === "boolean") settings.allowAccountActions = parsed.allowAccountActions;
+		if (typeof parsed.autoEquipArtifacts === "boolean") settings.autoEquipArtifacts = parsed.autoEquipArtifacts;
 		if (typeof parsed.achievementsEnabled === "boolean") settings.achievementsEnabled = parsed.achievementsEnabled;
 		settings.notificationTypes = mergeNotificationTypes(settings.notificationTypes, parsed.notificationTypes);
 	}
@@ -1970,6 +2030,9 @@
 	}
 	function areAccountActionsEnabled(settings) {
 		return settings.allowAccountActions;
+	}
+	function isAutoEquipEnabled(settings) {
+		return settings.allowAccountActions && settings.autoEquipArtifacts;
 	}
 	function areAchievementsEnabled(settings) {
 		return settings.achievementsEnabled;
@@ -8351,7 +8414,8 @@
       outline: 2px solid #00bc8c;
       outline-offset: 3px;
     }
-    .ao-notify-types {
+    .ao-notify-types,
+    .ao-account-action-subs {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -8359,7 +8423,8 @@
       padding-top: 10px;
       border-top: 1px solid #333;
     }
-    .ao-notify-types[data-off] {
+    .ao-notify-types[data-off],
+    .ao-account-action-subs[data-off] {
       opacity: 0.45;
       pointer-events: none;
     }
@@ -11868,10 +11933,19 @@
 	}
 	function collectUpcomingEvents(source, now) {
 		const events = [];
-		if (isKindEnabled(source, "swap")) events.push(swapNotifyEvent(source, now));
-		if (isKindEnabled(source, "vault")) events.push(vaultNotifyEvent(source, now));
-		if (isKindEnabled(source, "community")) events.push(communityNotifyEvent(source, now));
+		if (shouldScheduleSwap(source)) events.push(swapNotifyEvent(source, now));
+		if (source.settings.browserNotifications && isKindEnabled(source, "vault")) events.push(vaultNotifyEvent(source, now));
+		if (source.settings.browserNotifications && isKindEnabled(source, "community")) events.push(communityNotifyEvent(source, now));
 		return events.filter((event) => event !== void 0);
+	}
+	function shouldShowNotifyForEvent(source, kind) {
+		return source.settings.browserNotifications && isKindEnabled(source, kind);
+	}
+	function triggerAutoEquipOnSwapDue(source) {
+		if (!isAutoEquipEnabled(source.settings)) return;
+		Promise.resolve().then(() => (init_autoEquip_FBZGONzN(), autoEquip_FBZGONzN_exports)).then((autoEquip) => {
+			autoEquip.onSwapScheduleDueForAutoEquip();
+		});
 	}
 	function vaultItemKey(game) {
 		return `${game.name}:${game.price}`;
@@ -11960,9 +12034,12 @@
 	function isVaultStillRelevant(event, source) {
 		return event.id.startsWith("vault-item:") || gameVaultOpensAtMs(source.siteState) !== void 0;
 	}
+	function shouldScheduleSwap(source) {
+		return isAutoEquipEnabled(source.settings) || source.settings.browserNotifications && isKindEnabled(source, "swap");
+	}
 	function isEventStillRelevant(event, source) {
-		if (!isKindEnabled(source, event.kind)) return false;
-		if (event.kind === "swap") return isSwapStillRelevant(event, source);
+		if (event.kind === "swap") return shouldScheduleSwap(source) && isSwapStillRelevant(event, source);
+		if (!source.settings.browserNotifications || !isKindEnabled(source, event.kind)) return false;
 		return event.kind === "vault" ? isVaultStillRelevant(event, source) : event.kind !== "community" || isCommunityStillRelevant(source);
 	}
 	function mergeUpcomingIntoLog(log, upcoming, source, now) {
@@ -11985,12 +12062,15 @@
 				continue;
 			}
 			if (generation !== notifyRuntime.syncGeneration) return false;
-			if (didShowBrowserNotification({
-				title: event.title,
-				text: event.body,
-				tag: event.id,
-				url: event.url
-			})) log.fired[id] = Date.now();
+			if (event.kind === "swap") triggerAutoEquipOnSwapDue(source);
+			if (shouldShowNotifyForEvent(source, event.kind)) {
+				if (didShowBrowserNotification({
+					title: event.title,
+					text: event.body,
+					tag: event.id,
+					url: event.url
+				})) log.fired[id] = Date.now();
+			} else if (event.kind === "swap") log.fired[id] = Date.now();
 			Reflect.deleteProperty(log.scheduled, id);
 		}
 		return true;
@@ -12023,7 +12103,7 @@
 	}
 	function wakeScheduledNotifications() {
 		const source = notifyRuntime.lastSource;
-		if (!source?.settings.browserNotifications) return;
+		if (!source || !source.settings.browserNotifications && !isAutoEquipEnabled(source.settings)) return;
 		syncBrowserNotifications(source);
 	}
 	function bindWakeListeners() {
@@ -12045,20 +12125,23 @@
 	}
 	async function syncBrowserNotifications(source) {
 		notifyRuntime.syncGeneration += 1;
-		if (!source.settings.browserNotifications) {
+		const isNotifyOn = source.settings.browserNotifications;
+		const isAutoEquipOn = isAutoEquipEnabled(source.settings);
+		if (!isNotifyOn && !isAutoEquipOn) {
 			clearPendingTimers();
 			clearGiveawayPoll();
 			return;
 		}
 		const generation = notifyRuntime.syncGeneration;
 		bindWakeListeners();
-		armGiveawayPoll();
+		if (isNotifyOn) armGiveawayPoll();
+		else clearGiveawayPoll();
 		const now = Date.now();
 		const log = await loadNotifyLog();
 		if (generation !== notifyRuntime.syncGeneration) return;
 		const upcoming = collectUpcomingEvents(source, now);
-		if (isKindEnabled(source, "vault")) upcoming.push(...collectNewVaultItems(source, log, now));
-		if (isKindEnabled(source, "giveaway")) upcoming.push(...await collectNewGiveaways(log, now));
+		if (isNotifyOn && isKindEnabled(source, "vault")) upcoming.push(...collectNewVaultItems(source, log, now));
+		if (isNotifyOn && isKindEnabled(source, "giveaway")) upcoming.push(...await collectNewGiveaways(log, now));
 		if (generation !== notifyRuntime.syncGeneration) return;
 		mergeUpcomingIntoLog(log, upcoming, source, now);
 		if (!didFireDueEvents(log, source, generation, now)) return;
@@ -13388,7 +13471,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_DnTxs8VN(), settingsPopup_DnTxs8VN_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_BQkZYbV3(), settingsPopup_BQkZYbV3_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14352,12 +14435,16 @@
 		attachLoadoutDisplayOrder(data.result, data.settings);
 		gatheredCache.current = data;
 		scheduleBrowserNotifications(data);
+		Promise.resolve().then(() => (init_autoEquip_FBZGONzN(), autoEquip_FBZGONzN_exports)).then((autoEquip) => {
+			autoEquip.scheduleAutoEquip(data);
+		});
 		return data;
 	}
 	async function warmNotificationSchedule() {
 		if (!hasGmStorage() || gatheredCache.current) return;
 		try {
-			if (!(await getArtifactSettings()).browserNotifications) return;
+			const settings = await getArtifactSettings();
+			if (!(settings.allowAccountActions && settings.autoEquipArtifacts) && !settings.browserNotifications) return;
 			await gatherData({ remote: false });
 		} catch {}
 	}
@@ -14801,6 +14888,15 @@
 			hint: "Equip artifacts, upgrade, and claim Battle Pass for you. Use at your own risk.",
 			isChecked: areActionsEnabled
 		})}
+      <div class="ao-account-action-subs"${areActionsEnabled ? "" : " data-off=\"\""}>
+        ${renderNotifySwitch({
+			id: "ao-auto-equip",
+			title: "Auto-equip recommended",
+			hint: "Equips ready swaps (and deferred “Equip in …” when the wait ends) without asking. Aggressive — starts 24h locks on its own.",
+			isChecked: settings.autoEquipArtifacts,
+			isSmall: true
+		})}
+      </div>
     </div>
     <div class="ao-notify">
       ${renderNotifySwitch({
@@ -14939,7 +15035,7 @@
 		await saveArtifactSettings(patch);
 	}
 	async function confirmAndApplyLoadout(result, settings) {
-		await confirmAndApplyCombo(result.best, result.current, settings, "recommended", result);
+		await confirmAndApplyCombo(result.best, result.current, settings, "recommended", { result });
 	}
 	async function didClearMarketplaceDiscountPriorityAfterEquip(worn) {
 		if (!(await getArtifactSettings()).marketplaceDiscountPriorityPending) return false;
@@ -14955,43 +15051,51 @@
 			now: plan.now.filter((change) => applied.some((row) => row.artifactId === change.artifactId && row.position === change.position))
 		});
 	}
-	async function confirmAndApplyCombo(combo, current, settings, label, result) {
-		if (!await didAllowAccountActions()) return;
+	async function confirmAndApplyCombo(combo, current, settings, label, options) {
+		await didConfirmAndApplyCombo(combo, current, settings, label, options);
+	}
+	async function didConfirmAndApplyCombo(combo, current, settings, label, options) {
+		const result = options?.result;
+		const isSkipConfirm = options?.skipConfirm === true;
+		if (isSkipConfirm) {
+			if (!areAccountActionsEnabled(settings)) return false;
+		} else if (!await didAllowAccountActions()) return false;
 		if (!combo || combo.artifacts.length === 0) {
-			await showAoAlert(`No ${label} loadout available.`);
-			return;
+			if (!isSkipConfirm) await showAoAlert(`No ${label} loadout available.`);
+			return false;
 		}
-		const resolved = await resolveLoadoutPlan(combo, current, settings, label, result);
-		if (!resolved) return;
+		const resolved = await resolveLoadoutPlan(combo, current, settings, label, {
+			...result !== void 0 && { result },
+			skipConfirm: isSkipConfirm
+		});
+		if (!resolved) return false;
 		const currentlyEquipped = (current?.artifacts ?? []).filter((artifact) => artifact.equippedPosition !== void 0).map((artifact) => ({
 			artifactId: artifact.instanceId,
 			position: artifact.equippedPosition
 		}));
 		const { allOk, results, applied } = await applyLoadout(resolved.now, currentlyEquipped);
 		const worn = wornAfterAppliedEquip(current, combo, resolved, applied);
-		if (allOk) {
+		if (allOk || applied.length > 0) {
 			if (applied.length > 0) await confirmShowroomLoadout(applied);
 			await didClearMarketplaceDiscountPriorityAfterEquip(worn);
-			notifyLoadoutResult(true, results, label);
-			return;
+			notifyLoadoutResult(allOk, results, label);
+			return applied.length > 0;
 		}
-		if (applied.length > 0) {
-			await confirmShowroomLoadout(applied);
-			await didClearMarketplaceDiscountPriorityAfterEquip(worn);
-			notifyLoadoutResult(false, results, label);
-			return;
-		}
+		return didRecoverFailedEquip(resolved, label, results);
+	}
+	async function didRecoverFailedEquip(resolved, label, results) {
 		const { snapshot, didChange } = await resyncShowroomSnapshot();
 		await reloadOptimizerFromCache();
 		if (snapshot !== void 0 && resolved.now.every((target) => snapshot.artifacts.some((artifact) => artifact.instanceId === target.artifactId && artifact.equippedPosition === target.position))) {
 			showAoToast("Those artifacts were already equipped. Recommendations updated.");
-			return;
+			return false;
 		}
 		if (didChange) {
 			showAoToast("Showroom was out of date. Recommendations updated.");
-			return;
+			return false;
 		}
 		notifyLoadoutResult(false, results, label);
+		return false;
 	}
 	function namedLoadout(label, activeSetNames) {
 		return !activeSetNames || activeSetNames.length === 0 ? label : `${label} (${activeSetNames.join(", ")})`;
@@ -15017,10 +15121,11 @@
 		const loadout = result?.allArpLoadout?.artifacts;
 		return loadout && loadout.length > 0 ? loadout : void 0;
 	}
-	async function resolveAllArpWhenRecommendedEquipped(current, settings, result, recommendedPlan) {
+	async function resolveAllArpWhenRecommendedEquipped(current, settings, result, recommendedPlan, options) {
+		const isSkipConfirm = options?.skipConfirm === true;
 		const allArp = allArpTargetArtifacts(result);
 		if (!allArp || isSameLoadout(current?.artifacts, allArp)) {
-			await explainNothingToEquip("recommended", recommendedPlan, settings, {
+			if (!isSkipConfirm) await explainNothingToEquip("recommended", recommendedPlan, settings, {
 				activeSetNames: loadoutSetNames(current?.artifacts),
 				...result?.slotLocks && { slotLocks: result.slotLocks }
 			});
@@ -15029,32 +15134,40 @@
 		const allArpLabel = loadoutLabel(allArp);
 		const allArpSetNames = loadoutSetNames(allArp);
 		const unlockedPlan = planLoadoutChanges(allArp, current, settings, result?.slotLocks);
-		if (unlockedPlan.now.length > 0) return await didConfirmNormalEquip(unlockedPlan, "All-ARP%", settings, {
-			activeSetNames: allArpSetNames,
-			...result?.slotLocks && { slotLocks: result.slotLocks }
-		}) ? unlockedPlan : void 0;
-		await explainNothingToEquip("recommended", unlockedPlan, settings, {
+		if (unlockedPlan.now.length > 0) {
+			if (isSkipConfirm) return unlockedPlan;
+			return await didConfirmNormalEquip(unlockedPlan, "All-ARP%", settings, {
+				activeSetNames: allArpSetNames,
+				...result?.slotLocks && { slotLocks: result.slotLocks }
+			}) ? unlockedPlan : void 0;
+		}
+		if (!isSkipConfirm) await explainNothingToEquip("recommended", unlockedPlan, settings, {
 			allArpLabel: namedLoadout(allArpLabel, allArpSetNames),
 			activeSetNames: loadoutSetNames(current?.artifacts),
 			...result?.slotLocks && { slotLocks: result.slotLocks }
 		});
 	}
-	async function resolveLoadoutPlan(combo, current, settings, label, result) {
+	async function resolveLoadoutPlan(combo, current, settings, label, options) {
+		const result = options?.result;
+		const isSkipConfirm = options?.skipConfirm === true;
 		const plan = planLoadoutChanges(combo.artifacts, current, settings, result?.slotLocks);
 		const activeSetNames = loadoutSetNames(combo.artifacts);
-		if (plan.now.length > 0) return await didConfirmNormalEquip(plan, label, settings, {
-			activeSetNames,
-			...result?.slotLocks && { slotLocks: result.slotLocks }
-		}) ? plan : void 0;
+		if (plan.now.length > 0) {
+			if (isSkipConfirm) return plan;
+			return await didConfirmNormalEquip(plan, label, settings, {
+				activeSetNames,
+				...result?.slotLocks && { slotLocks: result.slotLocks }
+			}) ? plan : void 0;
+		}
 		if (plan.later.length > 0) {
-			await explainNothingToEquip(label, plan, settings, {
+			if (!isSkipConfirm) await explainNothingToEquip(label, plan, settings, {
 				activeSetNames,
 				...result?.slotLocks && { slotLocks: result.slotLocks }
 			});
 			return;
 		}
-		if (label === "recommended") return resolveAllArpWhenRecommendedEquipped(current, settings, result, plan);
-		await explainNothingToEquip(label, plan, settings, {
+		if (label === "recommended" && !isSkipConfirm) return resolveAllArpWhenRecommendedEquipped(current, settings, result, plan, { skipConfirm: isSkipConfirm });
+		if (!isSkipConfirm) await explainNothingToEquip(label, plan, settings, {
 			activeSetNames,
 			...result?.slotLocks && { slotLocks: result.slotLocks }
 		});
@@ -15140,6 +15253,15 @@
 		}
 		types.dataset.off = "";
 	}
+	function syncAccountActionSubsEnabled(root, isMasterOn) {
+		const subs = root.querySelector(".ao-account-action-subs");
+		if (!(subs instanceof HTMLElement)) return;
+		if (isMasterOn) {
+			delete subs.dataset.off;
+			return;
+		}
+		subs.dataset.off = "";
+	}
 	function syncAchievementsSubEnabled(root, isOn) {
 		const sub = root.querySelector(":scope .ao-body");
 		if (!sub) return;
@@ -15197,6 +15319,7 @@
 			(async () => {
 				if (!input.checked) {
 					await saveArtifactSettings({ allowAccountActions: false });
+					syncAccountActionSubsEnabled(root, false);
 					await reloadOptimizerFromCache();
 					return;
 				}
@@ -15213,6 +15336,32 @@
 					return;
 				}
 				await saveArtifactSettings({ allowAccountActions: true });
+				syncAccountActionSubsEnabled(root, true);
+				await reloadOptimizerFromCache();
+			})();
+		});
+		root.querySelector("#ao-auto-equip")?.addEventListener("change", (event) => {
+			const input = event.currentTarget;
+			if (!(input instanceof HTMLInputElement)) return;
+			(async () => {
+				if (!input.checked) {
+					await saveArtifactSettings({ autoEquipArtifacts: false });
+					await reloadOptimizerFromCache();
+					return;
+				}
+				if (!await didConfirmAoDialog([
+					"Auto-equip will change your loadout as soon as the action plan says a swap is ready.",
+					"",
+					"That starts a 24h lock on every changed slot. Only turn this on if you want the toolkit to act on its own."
+				].join("\n"), {
+					title: "Enable auto-equip?",
+					confirmLabel: "Enable auto-equip",
+					isDanger: true
+				})) {
+					input.checked = false;
+					return;
+				}
+				await saveArtifactSettings({ autoEquipArtifacts: true });
 				await reloadOptimizerFromCache();
 			})();
 		});
@@ -15333,7 +15482,7 @@
 	function bindEquipTodoButtons(root, result, settings) {
 		for (const button of root.querySelectorAll(".ao-equip-btn")) button.addEventListener("click", () => {
 			const isAllArp = button.dataset.equip === "allArp";
-			confirmAndApplyCombo(isAllArp ? result.allArpLoadout : result.best, result.current, settings, isAllArp ? "All-ARP%" : "recommended", result);
+			confirmAndApplyCombo(isAllArp ? result.allArpLoadout : result.best, result.current, settings, isAllArp ? "All-ARP%" : "recommended", { result });
 		});
 	}
 	function bindUpgradeButtons(root, onChanged) {
@@ -15922,7 +16071,7 @@
 		});
 		bindEquipTodoButtons(tree, data.result, data.settings);
 		tree.querySelector("#ao-cc-equip-allarp")?.addEventListener("click", () => {
-			confirmAndApplyCombo(data.result.allArpLoadout, data.result.current, data.settings, "All-ARP%", data.result);
+			confirmAndApplyCombo(data.result.allArpLoadout, data.result.current, data.settings, "All-ARP%", { result: data.result });
 		});
 		bindUpgradeButtons(tree, () => Promise.resolve());
 		bindClaimAllButtons(tree);
@@ -16221,7 +16370,7 @@
 		warmNotificationSchedule();
 	}
 	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_D7YNRUGC = __esmMin((() => {
+	var init_panels_Cs42EQH6 = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -17013,6 +17162,7 @@
 			browserNotifications: false,
 			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
 			allowAccountActions: false,
+			autoEquipArtifacts: false,
 			achievementsEnabled: false,
 			marketplaceDiscountPriorityPending: false
 		};
@@ -18543,7 +18693,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_D7YNRUGC();
+	init_panels_Cs42EQH6();
 	var defaultSettings = {
 		higherTier: "hide",
 		autoSyncTier: true,

@@ -7,6 +7,7 @@ import {
 } from "./officialGiveaways";
 import {
   getArtifactSettings,
+  isAutoEquipEnabled,
   isNotificationTypeEnabled,
   saveArtifactSettings,
   type ArtifactOptimizerSettings,
@@ -454,18 +455,37 @@ function collectUpcomingEvents(
   now: number,
 ): ScheduledNotify[] {
   const events: (ScheduledNotify | undefined)[] = [];
-  if (isKindEnabled(source, "swap")) {
+  if (shouldScheduleSwap(source)) {
     events.push(swapNotifyEvent(source, now));
   }
-  if (isKindEnabled(source, "vault")) {
+  if (source.settings.browserNotifications && isKindEnabled(source, "vault")) {
     events.push(vaultNotifyEvent(source, now));
   }
-  if (isKindEnabled(source, "community")) {
+  if (
+    source.settings.browserNotifications &&
+    isKindEnabled(source, "community")
+  ) {
     events.push(communityNotifyEvent(source, now));
   }
   return events.filter(
     (event): event is ScheduledNotify => event !== undefined,
   );
+}
+
+function shouldShowNotifyForEvent(
+  source: NotificationSource,
+  kind: NotifyKind,
+): boolean {
+  return source.settings.browserNotifications && isKindEnabled(source, kind);
+}
+
+function triggerAutoEquipOnSwapDue(source: NotificationSource): void {
+  if (!isAutoEquipEnabled(source.settings)) {
+    return;
+  }
+  void import("./autoEquip").then((autoEquip) => {
+    void autoEquip.onSwapScheduleDueForAutoEquip();
+  });
 }
 
 function vaultItemKey(game: GameVaultItem): string {
@@ -606,17 +626,26 @@ function isVaultStillRelevant(
   return event.id.startsWith("vault-item:") || gameVaultOpensAtMs(source.siteState) !== undefined;
 }
 
+function shouldScheduleSwap(source: NotificationSource): boolean {
+  return (
+    isAutoEquipEnabled(source.settings) ||
+    (source.settings.browserNotifications && isKindEnabled(source, "swap"))
+  );
+}
+
 function isEventStillRelevant(
   event: ScheduledNotify,
   source: NotificationSource,
 ): boolean {
-  if (!isKindEnabled(source, event.kind)) {
+  if (event.kind === "swap") {
+    return shouldScheduleSwap(source) && isSwapStillRelevant(event, source);
+  }
+  if (!source.settings.browserNotifications || !isKindEnabled(source, event.kind)) {
     return false;
   }
-  if (event.kind === "swap") {
-    return isSwapStillRelevant(event, source);
-  }
-  return event.kind === "vault" ? isVaultStillRelevant(event, source) : event.kind !== "community" || isCommunityStillRelevant(source);
+  return event.kind === "vault"
+    ? isVaultStillRelevant(event, source)
+    : event.kind !== "community" || isCommunityStillRelevant(source);
 }
 
 function mergeUpcomingIntoLog(
@@ -658,13 +687,21 @@ function didFireDueEvents(
     if (generation !== notifyRuntime.syncGeneration) {
       return false;
     }
-    const didFire = didShowBrowserNotification({
-      title: event.title,
-      text: event.body,
-      tag: event.id,
-      url: event.url,
-    });
-    if (didFire) {
+    if (event.kind === "swap") {
+      triggerAutoEquipOnSwapDue(source);
+    }
+    if (shouldShowNotifyForEvent(source, event.kind)) {
+      const didFire = didShowBrowserNotification({
+        title: event.title,
+        text: event.body,
+        tag: event.id,
+        url: event.url,
+      });
+      if (didFire) {
+        log.fired[id] = Date.now();
+      }
+    } else if (event.kind === "swap") {
+      // Auto-equip consumed this due swap without a desktop ping.
       log.fired[id] = Date.now();
     }
     Reflect.deleteProperty(log.scheduled, id);
@@ -714,7 +751,11 @@ function armGiveawayPoll(): void {
 
 function wakeScheduledNotifications(): void {
   const source = notifyRuntime.lastSource;
-  if (!source?.settings.browserNotifications) {
+  if (
+    !source ||
+    (!source.settings.browserNotifications &&
+      !isAutoEquipEnabled(source.settings))
+  ) {
     return;
   }
   void syncBrowserNotifications(source);
@@ -746,24 +787,30 @@ async function syncBrowserNotifications(
   source: NotificationSource,
 ): Promise<void> {
   notifyRuntime.syncGeneration += 1;
-  if (!source.settings.browserNotifications) {
+  const isNotifyOn = source.settings.browserNotifications;
+  const isAutoEquipOn = isAutoEquipEnabled(source.settings);
+  if (!isNotifyOn && !isAutoEquipOn) {
     clearPendingTimers();
     clearGiveawayPoll();
     return;
   }
   const generation = notifyRuntime.syncGeneration;
   bindWakeListeners();
-  armGiveawayPoll();
+  if (isNotifyOn) {
+    armGiveawayPoll();
+  } else {
+    clearGiveawayPoll();
+  }
   const now = Date.now();
   const log = await loadNotifyLog();
   if (generation !== notifyRuntime.syncGeneration) {
     return;
   }
   const upcoming = collectUpcomingEvents(source, now);
-  if (isKindEnabled(source, "vault")) {
+  if (isNotifyOn && isKindEnabled(source, "vault")) {
     upcoming.push(...collectNewVaultItems(source, log, now));
   }
-  if (isKindEnabled(source, "giveaway")) {
+  if (isNotifyOn && isKindEnabled(source, "giveaway")) {
     upcoming.push(...(await collectNewGiveaways(log, now)));
   }
   if (generation !== notifyRuntime.syncGeneration) {

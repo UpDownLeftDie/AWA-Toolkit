@@ -312,6 +312,10 @@ export function rememberGathered(data: GatheredData): GatheredData {
   attachLoadoutDisplayOrder(data.result, data.settings);
   gatheredCache.current = data;
   scheduleBrowserNotifications(data);
+  // Dynamic import avoids gather → autoEquip → actions → gather cycle.
+  void import('../autoEquip').then((autoEquip) => {
+    autoEquip.scheduleAutoEquip(data);
+  });
   return data;
 }
 
@@ -326,7 +330,9 @@ export async function warmNotificationSchedule(): Promise<void> {
   }
   try {
     const settings = await getArtifactSettings();
-    if (!settings.browserNotifications) {
+    const isAutoEquipOn =
+      settings.allowAccountActions && settings.autoEquipArtifacts;
+    if (!isAutoEquipOn && !settings.browserNotifications) {
       return;
     }
     await gatherData({ remote: false });

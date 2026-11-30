@@ -10,8 +10,8 @@ import {
   saveNotificationType,
 } from '../notifications';
 import {
-  hasMarketDiscountArtifacts,
   hasMarketDiscount,
+  hasMarketDiscountArtifacts,
   lockWindowArpLossLines,
   pickHighestWeeklyArpCombo,
   type OptimizerResult,
@@ -27,6 +27,7 @@ import {
   type OwnedArtifact,
 } from '../scraper';
 import {
+  areAccountActionsEnabled,
   clampUtcDailyEndBufferHours,
   compileTwitchTitlePreferRegex,
   getArtifactSettings,
@@ -129,9 +130,8 @@ export async function didPersistTwitchFormSettings(
       twitchInput.value,
     );
   }
-  const blockedTwitchInput = root.querySelector<HTMLTextAreaElement>(
-    '#ao-blocked-twitch',
-  );
+  const blockedTwitchInput =
+    root.querySelector<HTMLTextAreaElement>('#ao-blocked-twitch');
   if (blockedTwitchInput) {
     patch.blockedTwitchStreamers = parsePreferredTwitchStreamers(
       blockedTwitchInput.value,
@@ -203,7 +203,9 @@ export async function confirmAndApplyLoadout(
     result.current,
     settings,
     'recommended',
-    result,
+    {
+      result,
+    },
   );
 }
 
@@ -260,25 +262,43 @@ export async function confirmAndApplyCombo(
   current: ScoredCombo | undefined,
   settings: ArtifactOptimizerSettings,
   label: string,
-  result?: OptimizerResult,
+  options?: { result?: OptimizerResult; skipConfirm?: boolean },
 ): Promise<void> {
-  if (!(await didAllowAccountActions())) {
-    return;
+  await didConfirmAndApplyCombo(combo, current, settings, label, options);
+}
+
+/**
+Same as `confirmAndApplyCombo`, returning whether any slot was applied.
+*/
+export async function didConfirmAndApplyCombo(
+  combo: ScoredCombo | undefined,
+  current: ScoredCombo | undefined,
+  settings: ArtifactOptimizerSettings,
+  label: string,
+  options?: { result?: OptimizerResult; skipConfirm?: boolean },
+): Promise<boolean> {
+  const result = options?.result;
+  const isSkipConfirm = options?.skipConfirm === true;
+  if (isSkipConfirm) {
+    if (!areAccountActionsEnabled(settings)) {
+      return false;
+    }
+  } else if (!(await didAllowAccountActions())) {
+    return false;
   }
   if (!combo || combo.artifacts.length === 0) {
-    await showAoAlert(`No ${label} loadout available.`);
-    return;
+    if (!isSkipConfirm) {
+      await showAoAlert(`No ${label} loadout available.`);
+    }
+    return false;
   }
 
-  const resolved = await resolveLoadoutPlan(
-    combo,
-    current,
-    settings,
-    label,
-    result,
-  );
+  const resolved = await resolveLoadoutPlan(combo, current, settings, label, {
+    ...(result !== undefined && { result }),
+    skipConfirm: isSkipConfirm,
+  });
   if (!resolved) {
-    return;
+    return false;
   }
 
   const currentlyEquipped = (current?.artifacts ?? [])
@@ -296,20 +316,22 @@ export async function confirmAndApplyCombo(
     currentlyEquipped,
   );
   const worn = wornAfterAppliedEquip(current, combo, resolved, applied);
-  if (allOk) {
+  if (allOk || applied.length > 0) {
     if (applied.length > 0) {
       await confirmShowroomLoadout(applied);
     }
     await didClearMarketplaceDiscountPriorityAfterEquip(worn);
-    notifyLoadoutResult(true, results, label);
-    return;
+    notifyLoadoutResult(allOk, results, label);
+    return applied.length > 0;
   }
-  if (applied.length > 0) {
-    await confirmShowroomLoadout(applied);
-    await didClearMarketplaceDiscountPriorityAfterEquip(worn);
-    notifyLoadoutResult(false, results, label);
-    return;
-  }
+  return didRecoverFailedEquip(resolved, label, results);
+}
+
+async function didRecoverFailedEquip(
+  resolved: LoadoutChangePlan,
+  label: string,
+  results: { ok: boolean; error?: string; message?: string }[],
+): Promise<boolean> {
   const { snapshot, didChange } = await resyncShowroomSnapshot();
   await reloadOptimizerFromCache();
   const isAlreadyOn =
@@ -325,13 +347,14 @@ export async function confirmAndApplyCombo(
     showAoToast(
       'Those artifacts were already equipped. Recommendations updated.',
     );
-    return;
+    return false;
   }
   if (didChange) {
     showAoToast('Showroom was out of date. Recommendations updated.');
-    return;
+    return false;
   }
   notifyLoadoutResult(false, results, label);
+  return false;
 }
 
 function namedLoadout(
@@ -399,13 +422,17 @@ async function resolveAllArpWhenRecommendedEquipped(
   settings: ArtifactOptimizerSettings,
   result: OptimizerResult | undefined,
   recommendedPlan: LoadoutChangePlan,
+  options?: { skipConfirm?: boolean },
 ): Promise<LoadoutChangePlan | undefined> {
+  const isSkipConfirm = options?.skipConfirm === true;
   const allArp = allArpTargetArtifacts(result);
   if (!allArp || isSameLoadout(current?.artifacts, allArp)) {
-    await explainNothingToEquip('recommended', recommendedPlan, settings, {
-      activeSetNames: loadoutSetNames(current?.artifacts),
-      ...(result?.slotLocks && { slotLocks: result.slotLocks }),
-    });
+    if (!isSkipConfirm) {
+      await explainNothingToEquip('recommended', recommendedPlan, settings, {
+        activeSetNames: loadoutSetNames(current?.artifacts),
+        ...(result?.slotLocks && { slotLocks: result.slotLocks }),
+      });
+    }
     return undefined;
   }
 
@@ -418,6 +445,9 @@ async function resolveAllArpWhenRecommendedEquipped(
     result?.slotLocks,
   );
   if (unlockedPlan.now.length > 0) {
+    if (isSkipConfirm) {
+      return unlockedPlan;
+    }
     const isOk = await didConfirmNormalEquip(
       unlockedPlan,
       'All-ARP%',
@@ -430,11 +460,13 @@ async function resolveAllArpWhenRecommendedEquipped(
     return isOk ? unlockedPlan : undefined;
   }
 
-  await explainNothingToEquip('recommended', unlockedPlan, settings, {
-    allArpLabel: namedLoadout(allArpLabel, allArpSetNames),
-    activeSetNames: loadoutSetNames(current?.artifacts),
-    ...(result?.slotLocks && { slotLocks: result.slotLocks }),
-  });
+  if (!isSkipConfirm) {
+    await explainNothingToEquip('recommended', unlockedPlan, settings, {
+      allArpLabel: namedLoadout(allArpLabel, allArpSetNames),
+      activeSetNames: loadoutSetNames(current?.artifacts),
+      ...(result?.slotLocks && { slotLocks: result.slotLocks }),
+    });
+  }
   return undefined;
 }
 
@@ -443,8 +475,10 @@ async function resolveLoadoutPlan(
   current: ScoredCombo | undefined,
   settings: ArtifactOptimizerSettings,
   label: string,
-  result?: OptimizerResult,
+  options?: { result?: OptimizerResult; skipConfirm?: boolean },
 ): Promise<LoadoutChangePlan | undefined> {
+  const result = options?.result;
+  const isSkipConfirm = options?.skipConfirm === true;
   const plan = planLoadoutChanges(
     combo.artifacts,
     current,
@@ -453,6 +487,9 @@ async function resolveLoadoutPlan(
   );
   const activeSetNames = loadoutSetNames(combo.artifacts);
   if (plan.now.length > 0) {
+    if (isSkipConfirm) {
+      return plan;
+    }
     const isOk = await didConfirmNormalEquip(plan, label, settings, {
       activeSetNames,
       ...(result?.slotLocks && { slotLocks: result.slotLocks }),
@@ -461,27 +498,33 @@ async function resolveLoadoutPlan(
   }
 
   if (plan.later.length > 0) {
-    await explainNothingToEquip(label, plan, settings, {
-      activeSetNames,
-      ...(result?.slotLocks && { slotLocks: result.slotLocks }),
-    });
+    if (!isSkipConfirm) {
+      await explainNothingToEquip(label, plan, settings, {
+        activeSetNames,
+        ...(result?.slotLocks && { slotLocks: result.slotLocks }),
+      });
+    }
     return undefined;
   }
 
   // Recommended complete — offer All-ARP% when that loadout still differs.
-  if (label === 'recommended') {
+  // Auto-equip only follows explicit action-plan equip steps, not this offer.
+  if (label === 'recommended' && !isSkipConfirm) {
     return resolveAllArpWhenRecommendedEquipped(
       current,
       settings,
       result,
       plan,
+      { skipConfirm: isSkipConfirm },
     );
   }
 
-  await explainNothingToEquip(label, plan, settings, {
-    activeSetNames,
-    ...(result?.slotLocks && { slotLocks: result.slotLocks }),
-  });
+  if (!isSkipConfirm) {
+    await explainNothingToEquip(label, plan, settings, {
+      activeSetNames,
+      ...(result?.slotLocks && { slotLocks: result.slotLocks }),
+    });
+  }
   return undefined;
 }
 
@@ -632,6 +675,21 @@ function syncNotifyTypesEnabled(root: HTMLElement, isMasterOn: boolean): void {
   types.dataset.off = '';
 }
 
+function syncAccountActionSubsEnabled(
+  root: HTMLElement,
+  isMasterOn: boolean,
+): void {
+  const subs = root.querySelector('.ao-account-action-subs');
+  if (!(subs instanceof HTMLElement)) {
+    return;
+  }
+  if (isMasterOn) {
+    delete subs.dataset.off;
+    return;
+  }
+  subs.dataset.off = '';
+}
+
 function syncAchievementsSubEnabled(root: HTMLElement, isOn: boolean): void {
   const sub = root.querySelector<HTMLElement>(':scope .ao-body');
   if (!sub) {
@@ -671,7 +729,9 @@ function notificationBlockedHelp(): string {
 function syncTwitchPickRuleMoveButtons(list: Element): void {
   const items = [...list.querySelectorAll('.ao-pick-rule')];
   for (const [index, item] of items.entries()) {
-    const up = item.querySelector<HTMLButtonElement>('[data-ao-pick-move="up"]');
+    const up = item.querySelector<HTMLButtonElement>(
+      '[data-ao-pick-move="up"]',
+    );
     const down = item.querySelector<HTMLButtonElement>(
       '[data-ao-pick-move="down"]',
     );
@@ -736,6 +796,7 @@ export function bindDynamicBody(
       void (async () => {
         if (!input.checked) {
           await saveArtifactSettings({ allowAccountActions: false });
+          syncAccountActionSubsEnabled(root, false);
           await reloadOptimizerFromCache();
           return;
         }
@@ -756,6 +817,40 @@ export function bindDynamicBody(
           return;
         }
         await saveArtifactSettings({ allowAccountActions: true });
+        syncAccountActionSubsEnabled(root, true);
+        await reloadOptimizerFromCache();
+      })();
+    });
+  root
+    .querySelector<HTMLInputElement>('#ao-auto-equip')
+    ?.addEventListener('change', (event) => {
+      const input = event.currentTarget;
+      if (!(input instanceof HTMLInputElement)) {
+        return;
+      }
+      void (async () => {
+        if (!input.checked) {
+          await saveArtifactSettings({ autoEquipArtifacts: false });
+          await reloadOptimizerFromCache();
+          return;
+        }
+        const didAgree = await didConfirmAoDialog(
+          [
+            'Auto-equip will change your loadout as soon as the action plan says a swap is ready.',
+            '',
+            'That starts a 24h lock on every changed slot. Only turn this on if you want the toolkit to act on its own.',
+          ].join('\n'),
+          {
+            title: 'Enable auto-equip?',
+            confirmLabel: 'Enable auto-equip',
+            isDanger: true,
+          },
+        );
+        if (!didAgree) {
+          input.checked = false;
+          return;
+        }
+        await saveArtifactSettings({ autoEquipArtifacts: true });
         await reloadOptimizerFromCache();
       })();
     });
@@ -951,7 +1046,7 @@ export function bindEquipTodoButtons(
         result.current,
         settings,
         isAllArp ? 'All-ARP%' : 'recommended',
-        result,
+        { result },
       );
     });
   }

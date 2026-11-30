@@ -1039,7 +1039,7 @@ function paintControlCenterPanel(
       data.result.current,
       data.settings,
       "All-ARP%",
-      data.result,
+      { result: data.result },
     );
   });
   // No-op: handleUpgradeClick already force-reinjects this same panel after

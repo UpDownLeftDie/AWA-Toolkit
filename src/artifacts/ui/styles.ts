@@ -999,7 +999,8 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
       outline: 2px solid #00bc8c;
       outline-offset: 3px;
     }
-    .ao-notify-types {
+    .ao-notify-types,
+    .ao-account-action-subs {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1007,7 +1008,8 @@ function buildPanelShadowCss(variant: PanelShadowVariant): string {
       padding-top: 10px;
       border-top: 1px solid #333;
     }
-    .ao-notify-types[data-off] {
+    .ao-notify-types[data-off],
+    .ao-account-action-subs[data-off] {
       opacity: 0.45;
       pointer-events: none;
     }

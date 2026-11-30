@@ -789,6 +789,17 @@ export function renderResultBody(
         hint: 'Equip artifacts, upgrade, and claim Battle Pass for you. Use at your own risk.',
         isChecked: areActionsEnabled,
       })}
+      <div class="ao-account-action-subs"${
+        areActionsEnabled ? '' : ' data-off=""'
+      }>
+        ${renderNotifySwitch({
+          id: 'ao-auto-equip',
+          title: 'Auto-equip recommended',
+          hint: 'Equips ready swaps (and deferred “Equip in …” when the wait ends) without asking. Aggressive — starts 24h locks on its own.',
+          isChecked: settings.autoEquipArtifacts,
+          isSmall: true,
+        })}
+      </div>
     </div>
     <div class="ao-notify">
       ${renderNotifySwitch({

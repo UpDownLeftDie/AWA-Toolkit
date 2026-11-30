@@ -148,6 +148,11 @@ export interface ArtifactOptimizerSettings {
   */
   allowAccountActions: boolean;
   /**
+  When Account actions is on, equip ready recommended swaps without asking.
+  Off by default — burns 24h locks automatically. Nested under account actions.
+  */
+  autoEquipArtifacts: boolean;
+  /**
   Show the Achievements helper (progress scrape + next unlock steps).
   Off by default. Automations are separate switches.
   */
@@ -218,6 +223,7 @@ export const defaultArtifactSettings: ArtifactOptimizerSettings = {
   browserNotifications: false,
   notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
   allowAccountActions: false,
+  autoEquipArtifacts: false,
   achievementsEnabled: false,
   marketplaceDiscountPriorityPending: false,
 };
@@ -352,6 +358,9 @@ function applyParsedSettings(
   }
   if (typeof parsed.allowAccountActions === 'boolean') {
     settings.allowAccountActions = parsed.allowAccountActions;
+  }
+  if (typeof parsed.autoEquipArtifacts === 'boolean') {
+    settings.autoEquipArtifacts = parsed.autoEquipArtifacts;
   }
   if (typeof parsed.achievementsEnabled === 'boolean') {
     settings.achievementsEnabled = parsed.achievementsEnabled;
@@ -751,6 +760,15 @@ export function areAccountActionsEnabled(
   settings: ArtifactOptimizerSettings,
 ): boolean {
   return settings.allowAccountActions;
+}
+
+/**
+Ready loadout swaps equip without confirm. Requires Account actions.
+*/
+export function isAutoEquipEnabled(
+  settings: ArtifactOptimizerSettings,
+): boolean {
+  return settings.allowAccountActions && settings.autoEquipArtifacts;
 }
 
 /**
