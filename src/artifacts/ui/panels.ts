@@ -38,7 +38,13 @@ import {
   bindClaimAllButtons,
   consumePendingBattlePassClaimAll,
 } from "./battlePassClaim";
-import { showAoToast } from "./dialog";
+import { didConfirmAoDialog, showAoAlert, showAoToast } from "./dialog";
+import {
+  downloadBackupJson,
+  exportBackup,
+  importBackup,
+  parseBackupPayload,
+} from "../../storage/backup";
 import {
   bindAchievementAutomationSwitches,
   bindAchievementHelperSwitch,
@@ -188,6 +194,108 @@ function resolveShowroomInsertTarget():
   return parent ? { parent, before: target.nextSibling } : undefined;
 }
 
+async function pickAndImportBackup(
+  afterImport: () => Promise<void>,
+): Promise<void> {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "application/json,.json";
+  const file = await new Promise<File | undefined>((resolve) => {
+    let isSettled = false;
+    const finish = (picked: File | undefined): void => {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      removeEventListener("focus", onWindowFocus);
+      resolve(picked);
+    };
+    const onWindowFocus = (): void => {
+      // File dialog closed without change (cancel) — settle after focus returns.
+      setTimeout(() => {
+        finish(input.files?.[0]);
+      }, 300);
+    };
+    input.addEventListener(
+      "change",
+      () => {
+        finish(input.files?.[0]);
+      },
+      { once: true },
+    );
+    addEventListener("focus", onWindowFocus, { once: true });
+    input.click();
+  });
+  if (!file) {
+    return;
+  }
+
+  let text: string;
+  try {
+    text = await file.text();
+  } catch (error) {
+    await showAoAlert(
+      `Could not read file: ${error instanceof Error ? error.message : String(error)}`,
+      "Import failed",
+    );
+    return;
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text) as unknown;
+  } catch {
+    await showAoAlert("Backup file is not valid JSON.", "Import failed");
+    return;
+  }
+
+  let backup;
+  try {
+    backup = parseBackupPayload(payload);
+  } catch (error) {
+    await showAoAlert(
+      error instanceof Error ? error.message : String(error),
+      "Import failed",
+    );
+    return;
+  }
+
+  const isConfirmed = await didConfirmAoDialog(
+    "Import slot cooldowns and settings from this backup?\n\nTwitch login, notification history, and scrape caches are not included. Prefer Account actions / automations on one PC at a time.",
+    {
+      title: "Import backup",
+      confirmLabel: "Import",
+      detailBox: {
+        title: "Backup",
+        lines: [
+          `Exported ${backup.exportedAt}`,
+          `From version ${backup.appVersion}`,
+          `Keys: ${Object.keys(backup.values).join(", ") || "(none)"}`,
+        ],
+      },
+    },
+  );
+  if (!isConfirmed) {
+    return;
+  }
+
+  try {
+    const result = await importBackup(backup);
+    showAoToast(
+      result.appliedKeys.length > 0
+        ? `Imported ${String(result.appliedKeys.length)} setting group(s).`
+        : "Backup had nothing to apply.",
+    );
+    await afterImport();
+  } catch (error) {
+    console.error("[AWA Toolkit] Import failed:", error);
+    await showAoAlert(
+      `Could not import backup: ${error instanceof Error ? error.message : String(error)}`,
+      "Import failed",
+    );
+  }
+}
+
 function bindModalEvents(
   modal: OptimizerModal,
   initial: Awaited<ReturnType<typeof gatherData>>,
@@ -273,6 +381,32 @@ function bindModalEvents(
     });
 
   tree()
+    .querySelector("#ao-export")
+    ?.addEventListener("click", () => {
+      void (async () => {
+        try {
+          const backup = await exportBackup();
+          downloadBackupJson(backup);
+          showAoToast("Backup downloaded.");
+        } catch (error) {
+          console.error("[AWA Toolkit] Export failed:", error);
+          await showAoAlert(
+            `Could not export backup: ${error instanceof Error ? error.message : String(error)}`,
+            "Export failed",
+          );
+        }
+      })();
+    });
+
+  tree()
+    .querySelector("#ao-import")
+    ?.addEventListener("click", () => {
+      void pickAndImportBackup(async () => {
+        await refreshView({ force: true });
+      });
+    });
+
+  tree()
     .querySelector("#ao-equip")
     ?.addEventListener("click", () => {
       void confirmAndApplyLoadout(cache.result, cache.settings);
@@ -343,6 +477,9 @@ async function openOptimizerModal(): Promise<void> {
           <button type="button" id="ao-equip" hidden>Equip Recommended</button>
           <button type="button" id="ao-refresh" class="ao-secondary">Refresh</button>
           <button type="button" id="ao-save" class="ao-secondary">Save Settings</button>
+          <span class="ao-actions-sep" aria-hidden="true"></span>
+          <button type="button" id="ao-export" class="ao-secondary" title="Download cooldowns and settings for another computer">Export</button>
+          <button type="button" id="ao-import" class="ao-secondary" title="Import cooldowns and settings from a backup file">Import</button>
           <button type="button" id="ao-close" class="ao-danger">Close</button>
         </div>
       </div>

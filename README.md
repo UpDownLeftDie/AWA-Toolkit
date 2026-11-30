@@ -18,6 +18,8 @@ Needs a userscript manager ([Violentmonkey](https://violentmonkey.github.io/) re
 
 Open the user menu gear → **Artifact Optimizer** or **Filter Settings**. On Control Center, an injected panel shows a prioritized **What to do** list.
 
+**Backup / multi-PC** — Manager sync keeps the *script* updated (Violentmonkey does not sync GM storage). Use **Export** / **Import** in the Artifact Optimizer footer to copy slot cooldowns and settings between computers. Twitch Connect, notification history, and scrape caches stay local — re-Connect Twitch on each machine, and prefer Account actions / automations on one live PC at a time.
+
 ## Artifact Optimizer
 
 Reads your Showroom, Control Center, Battle Pass, Game Vault, ARP Log, and (when live) Steam Community Event. Panels paint from cache first, then refresh in the background when stale (~6h).
@@ -42,7 +44,7 @@ Choices are remembered across posts.
 
 ## Limitations
 
-* Slot cooldowns are inferred from Showroom lock icons and a local log — the server does not expose them.
+* Slot cooldowns are inferred from Showroom lock icons and a local log — the server does not expose them. Copy them to another computer with Export / Import in the Artifact Optimizer.
 * Notifications only schedule while an AWA tab is open.
 * Some activity signals are best-effort (“still available” when markup differs).
 * Steam Quests / Community Events need the game owned on the linked Steam account (not family sharing). Paid games are skipped; free / $0 titles stay listed. **Check Game** / **Visit Steam** / **Sync Games** means ownership has not shown up yet.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.8.0
+// @version      2.9.0
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -20,6 +20,7 @@
 // @grant        GM.notification
 // @grant        GM.openInTab
 // @grant        GM.setValue
+// @grant        GM_info
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
 // @grant        window.focus
@@ -46,7 +47,7 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var autoEquip_FBZGONzN_exports = __exportAll({
+	var autoEquip_8NYLGXd5_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
@@ -98,14 +99,14 @@
 		}
 	}
 	var runtime;
-	var init_autoEquip_FBZGONzN = __esmMin((() => {
-		init_panels_Cs42EQH6();
+	var init_autoEquip_8NYLGXd5 = __esmMin((() => {
+		init_panels_C_g71oP8();
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
 	}));
-	var settingsPopup_BQkZYbV3_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_C02BhCAW_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -165,8 +166,8 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_BQkZYbV3 = __esmMin((() => {
-		init_panels_Cs42EQH6();
+	var init_settingsPopup_C02BhCAW = __esmMin((() => {
+		init_panels_C_g71oP8();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -1499,11 +1500,11 @@
 	function hasPendingAsceRefresh() {
 		return inflightLookup.promise !== void 0;
 	}
-	function isRecord$5(value) {
+	function isRecord$6(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function isAsceCache(value) {
-		return isRecord$5(value) && typeof value.at === "string";
+		return isRecord$6(value) && typeof value.at === "string";
 	}
 	function gmGetJson(url) {
 		return new Promise((resolve) => {
@@ -1586,7 +1587,7 @@
 		return Date.UTC(year, month - 1, day, hour, 0, 0);
 	}
 	function parseAsceHourPoint(value) {
-		if (!isRecord$5(value)) return;
+		if (!isRecord$6(value)) return;
 		const hours = value.value;
 		const hour = value.hour;
 		const timestamp = value.timestamp;
@@ -1632,7 +1633,7 @@
 		if (!Array.isArray(rows)) return [];
 		const byHours = new Map();
 		for (const row of rows) {
-			if (!isRecord$5(row)) continue;
+			if (!isRecord$6(row)) continue;
 			const hours = row.current_hours;
 			if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) continue;
 			const label = typeof row.milestone_message === "string" && row.milestone_message.trim().length > 0 ? row.milestone_message.trim() : `${hours.toLocaleString()}h`;
@@ -1646,7 +1647,7 @@
 		return byHours.values().toArray().toSorted(byHoursAscending);
 	}
 	function parseAsceConfig(raw) {
-		if (!isRecord$5(raw)) return {
+		if (!isRecord$6(raw)) return {
 			gates: [],
 			unlockedHours: []
 		};
@@ -2002,12 +2003,12 @@
 		await saveArtifactSettings({ slotCooldowns: rest });
 	}
 	function isCompleteSlotLockMap(slotLocks) {
-		return SLOT_POSITIONS.every((position) => typeof slotLocks[position] === "boolean");
+		return SLOT_POSITIONS$1.every((position) => typeof slotLocks[position] === "boolean");
 	}
 	async function syncSlotLocksFromScrape(slotLocks, now = Date.now()) {
 		const previous = (await getArtifactSettings()).slotCooldowns;
 		const next = [];
-		for (const position of SLOT_POSITIONS) {
+		for (const position of SLOT_POSITIONS$1) {
 			if (slotLocks[position] !== true) continue;
 			const existing = previous.find((entry) => entry.position === position);
 			if (existing) {
@@ -11732,7 +11733,7 @@
 			hasSeededVaultItems: false
 		};
 	}
-	function isRecord$4(value) {
+	function isRecord$5(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function isNotifyKind(value) {
@@ -11744,7 +11745,7 @@
 		return ids.length > 0 ? ids : void 0;
 	}
 	function parseScheduledNotify(value) {
-		if (!isRecord$4(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
+		if (!isRecord$5(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
 		const event = {
 			id: value.id,
 			kind: value.kind,
@@ -11760,7 +11761,7 @@
 		return event;
 	}
 	function scheduledFromUnknown(value) {
-		if (!isRecord$4(value)) return {};
+		if (!isRecord$5(value)) return {};
 		const scheduled = {};
 		for (const [id, item] of Object.entries(value)) {
 			const event = parseScheduledNotify(item);
@@ -11784,7 +11785,7 @@
 		return log;
 	}
 	function firedFromUnknown(value) {
-		if (!isRecord$4(value)) return {};
+		if (!isRecord$5(value)) return {};
 		const fired = {};
 		for (const [id, at] of Object.entries(value)) if (typeof at === "number") fired[id] = at;
 		return fired;
@@ -11794,7 +11795,7 @@
 		if (!raw) return emptyLog();
 		try {
 			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-			return isRecord$4(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
+			return isRecord$5(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
 		} catch (error) {
 			console.error("[AWA Toolkit] Error parsing notification log:", error);
 			return emptyLog();
@@ -11943,7 +11944,7 @@
 	}
 	function triggerAutoEquipOnSwapDue(source) {
 		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_FBZGONzN(), autoEquip_FBZGONzN_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_8NYLGXd5(), autoEquip_8NYLGXd5_exports)).then((autoEquip) => {
 			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
@@ -12744,7 +12745,7 @@
 		await saveSiteState(next);
 		return next;
 	}
-	function isRecord$3(value) {
+	function isRecord$4(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function gmRequest(options) {
@@ -12809,23 +12810,23 @@
 		const response = await helixGet(pathWithQuery, accessToken);
 		if (response.status === 401) throw new HelixHttpError("Unauthorized", response.status, response.responseText);
 		if (response.status < 200 || response.status >= 300) throw new HelixHttpError(`Helix ${response.status}`, response.status, response.responseText);
-		if (!isRecord$3(response.json) || !Array.isArray(response.json.data)) throw new HelixHttpError("Unexpected Helix payload", response.status, response.responseText);
-		const pagination = isRecord$3(response.json.pagination) ? response.json.pagination : void 0;
+		if (!isRecord$4(response.json) || !Array.isArray(response.json.data)) throw new HelixHttpError("Unexpected Helix payload", response.status, response.responseText);
+		const pagination = isRecord$4(response.json.pagination) ? response.json.pagination : void 0;
 		const cursor = pagination && typeof pagination.cursor === "string" ? pagination.cursor : void 0;
 		return {
 			data: response.json.data,
 			...cursor !== void 0 && { pagination: { cursor } }
 		};
 	}
-	function isRecord$2(value) {
+	function isRecord$3(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function isTwitchAuthSession(value) {
-		if (!isRecord$2(value)) return false;
+		if (!isRecord$3(value)) return false;
 		return typeof value.accessToken === "string" && typeof value.refreshToken === "string" && typeof value.expiresAt === "number" && typeof value.userId === "string" && typeof value.login === "string";
 	}
 	function parseTokenResponse(json) {
-		if (!isRecord$2(json)) return;
+		if (!isRecord$3(json)) return;
 		const accessToken = json.access_token;
 		const refreshToken = json.refresh_token;
 		const expiresIn = json.expires_in;
@@ -12916,7 +12917,7 @@
 			client_id: TWITCH_CLIENT_ID,
 			scopes: scopesParameter()
 		});
-		if (!isRecord$2(response.json)) throw new HelixHttpError("Device code start failed", response.status, response.responseText);
+		if (!isRecord$3(response.json)) throw new HelixHttpError("Device code start failed", response.status, response.responseText);
 		const deviceCode = response.json.device_code;
 		const userCode = response.json.user_code;
 		const verificationUri = response.json.verification_uri;
@@ -12937,7 +12938,7 @@
 		});
 	}
 	function devicePollMessage(json) {
-		if (!isRecord$2(json)) return;
+		if (!isRecord$3(json)) return;
 		return typeof json.message === "string" ? json.message : void 0;
 	}
 	async function pollTwitchDeviceToken(device, options = {}) {
@@ -12965,11 +12966,11 @@
 		}
 		throw new Error("Twitch connect timed out");
 	}
-	function isRecord$1(value) {
+	function isRecord$2(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function isFollowsCache(value) {
-		if (!isRecord$1(value)) return false;
+		if (!isRecord$2(value)) return false;
 		return typeof value.at === "number" && typeof value.userId === "string" && Array.isArray(value.logins) && value.logins.every((login) => typeof login === "string");
 	}
 	async function loadFollowsCache() {
@@ -13048,11 +13049,11 @@
 			return cached?.userId === session.userId ? "fresh" : "disconnected";
 		}
 	}
-	function isRecord(value) {
+	function isRecord$1(value) {
 		return typeof value === "object" && value !== null;
 	}
 	function normalizeStreamCacheEntry(value) {
-		if (!isRecord(value) || typeof value.title !== "string" || typeof value.at !== "number") return;
+		if (!isRecord$1(value) || typeof value.title !== "string" || typeof value.at !== "number") return;
 		return {
 			title: value.title,
 			game: typeof value.game === "string" ? value.game : "",
@@ -13060,7 +13061,7 @@
 		};
 	}
 	function isPersistedStreamCache(value) {
-		if (!isRecord(value) || value.version !== 3 || !isRecord(value.entries)) return false;
+		if (!isRecord$1(value) || value.version !== 3 || !isRecord$1(value.entries)) return false;
 		return Object.values(value.entries).every((entry) => normalizeStreamCacheEntry(entry) !== void 0);
 	}
 	function hasLivePayload(entry) {
@@ -13471,7 +13472,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_BQkZYbV3(), settingsPopup_BQkZYbV3_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_C02BhCAW(), settingsPopup_C02BhCAW_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14435,7 +14436,7 @@
 		attachLoadoutDisplayOrder(data.result, data.settings);
 		gatheredCache.current = data;
 		scheduleBrowserNotifications(data);
-		Promise.resolve().then(() => (init_autoEquip_FBZGONzN(), autoEquip_FBZGONzN_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_8NYLGXd5(), autoEquip_8NYLGXd5_exports)).then((autoEquip) => {
 			autoEquip.scheduleAutoEquip(data);
 		});
 		return data;
@@ -15490,6 +15491,325 @@
 			handleUpgradeClick(Number(button.dataset.id), onChanged);
 		});
 	}
+	function isFilterMode(value) {
+		return typeof value === "string" && FILTER_MODES.has(value);
+	}
+	function isSettingsRecord(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function filterModeFromSaved(parsed, modeKey, legacyHideKey, fallback) {
+		if (isFilterMode(parsed[modeKey])) return parsed[modeKey];
+		const legacyHide = parsed[legacyHideKey];
+		if (typeof legacyHide === "boolean") return legacyHide ? "hide" : "off";
+		return fallback;
+	}
+	async function getSettings() {
+		const savedSettings = await _GM.getValue("filterSettings");
+		const settings = { ...defaultSettings };
+		if (!savedSettings) return settings;
+		try {
+			const parsedUnknown = typeof savedSettings === "string" ? JSON.parse(savedSettings) : savedSettings;
+			if (!isSettingsRecord(parsedUnknown)) return settings;
+			const parsed = parsedUnknown;
+			settings.higherTier = filterModeFromSaved(parsed, "higherTier", "hideTierRestricted", defaultSettings.higherTier);
+			settings.outOfStock = filterModeFromSaved(parsed, "outOfStock", "hideOutOfStock", defaultSettings.outOfStock);
+			settings.claimed = filterModeFromSaved(parsed, "claimed", "hideClaimed", defaultSettings.claimed);
+			settings.closedGiveaways = filterModeFromSaved(parsed, "closedGiveaways", "hideClosedGiveaways", defaultSettings.closedGiveaways);
+			settings.enteredGiveaways = isFilterMode(parsed.enteredGiveaways) ? parsed.enteredGiveaways : defaultSettings.enteredGiveaways;
+			if (typeof parsed.autoSyncTier === "boolean") settings.autoSyncTier = parsed.autoSyncTier;
+			if (parsed.userTier !== void 0) {
+				const tierValue = Number(parsed.userTier);
+				if (!Number.isNaN(tierValue)) settings.userTier = tierValue;
+			}
+		} catch (error) {
+			console.error("Error parsing saved settings:", error);
+			return defaultSettings;
+		}
+		return settings;
+	}
+	async function saveSettings(settings) {
+		const newSettings = {
+			...await getSettings(),
+			...settings
+		};
+		await _GM.setValue("filterSettings", JSON.stringify(newSettings));
+	}
+	function extractTier(text) {
+		const match = /Tier\s*(\d+)/i.exec(text);
+		return match?.[1] ? Number(match[1]) : void 0;
+	}
+	function readPageUserTier() {
+		return readPageArpTier();
+	}
+	async function checkAndStoreTier() {
+		let userTier = readPageUserTier();
+		if (userTier === void 0 && document.readyState !== "complete") {
+			await new Promise((resolve) => {
+				window.addEventListener("load", () => {
+					resolve();
+				}, { once: true });
+			});
+			userTier = readPageUserTier();
+		}
+		if (userTier === void 0) return;
+		await saveSettings({ userTier });
+		console.log("Stored user tier:", userTier);
+	}
+	function isRecord(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function resolveAppVersion(override) {
+		if (override !== void 0 && override.length > 0) return override;
+		try {
+			const version = GM_info.script.version;
+			if (typeof version === "string" && version.length > 0) return version;
+		} catch {}
+		return "unknown";
+	}
+	function changedAtMs(iso) {
+		const ms = Date.parse(iso);
+		return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+	}
+	function cloneSlotCooldown(entry) {
+		const next = {
+			position: entry.position,
+			changedAt: entry.changedAt
+		};
+		if (entry.artifactInstanceId !== void 0) next.artifactInstanceId = entry.artifactInstanceId;
+		if (entry.estimated === true) next.estimated = true;
+		return next;
+	}
+	function pickSlotCooldown(local, imported) {
+		if (!local) return imported ? cloneSlotCooldown(imported) : void 0;
+		if (!imported) return cloneSlotCooldown(local);
+		const isLocalEstimated = local.estimated === true;
+		const isImportedEstimated = imported.estimated === true;
+		if (!isLocalEstimated && isImportedEstimated) return cloneSlotCooldown(local);
+		if (isLocalEstimated && !isImportedEstimated) return cloneSlotCooldown(imported);
+		return cloneSlotCooldown(changedAtMs(local.changedAt) <= changedAtMs(imported.changedAt) ? local : imported);
+	}
+	function mergeSlotCooldowns(local, imported) {
+		const result = [];
+		for (const position of SLOT_POSITIONS) {
+			const picked = pickSlotCooldown(local.find((entry) => entry.position === position), imported.find((entry) => entry.position === position));
+			if (picked) result.push(picked);
+		}
+		return result;
+	}
+	function laterString(a, b) {
+		if (a === void 0 || a.length === 0) return b !== void 0 && b.length > 0 ? b : void 0;
+		if (b === void 0 || b.length === 0) return a;
+		return a >= b ? a : b;
+	}
+	function maxFiniteNumber(a, b) {
+		if (a === void 0) return b;
+		if (b === void 0) return a;
+		return Math.max(a, b);
+	}
+	function firstNonEmptyString(preferred, fallback) {
+		if (preferred !== void 0 && preferred.length > 0) return preferred;
+		if (fallback !== void 0 && fallback.length > 0) return fallback;
+	}
+	function galleryIdForWinningDate(options) {
+		const { winningDate, localDate, localId, importedDate, importedId } = options;
+		if (winningDate !== void 0 && winningDate === localDate && localId !== void 0) return localId;
+		if (winningDate !== void 0 && winningDate === importedDate && importedId !== void 0) return importedId;
+		return maxFiniteNumber(localId, importedId);
+	}
+	function mergeCosmeticRotation(next, options) {
+		const localDate = options.local[options.dateKey];
+		const importedDate = options.imported[options.dateKey];
+		const winningDate = laterString(localDate, importedDate);
+		if (winningDate !== void 0) next[options.dateKey] = winningDate;
+		const galleryId = galleryIdForWinningDate({
+			winningDate,
+			localDate,
+			localId: options.local[options.galleryKey],
+			importedDate,
+			importedId: options.imported[options.galleryKey]
+		});
+		if (galleryId !== void 0) next[options.galleryKey] = galleryId;
+	}
+	function mergeRelayAbortFields(next, local, imported) {
+		const abortAt = laterString(local.relayPostsAbortedAt, imported.relayPostsAbortedAt);
+		if (abortAt === void 0) return;
+		next.relayPostsAbortedAt = abortAt;
+		let reason;
+		if (abortAt === local.relayPostsAbortedAt && local.relayPostsAbortReason !== void 0) reason = local.relayPostsAbortReason;
+		else if (abortAt === imported.relayPostsAbortedAt && imported.relayPostsAbortReason !== void 0) reason = imported.relayPostsAbortReason;
+		else reason = local.relayPostsAbortReason ?? imported.relayPostsAbortReason;
+		if (reason !== void 0 && reason.length > 0) next.relayPostsAbortReason = reason;
+	}
+	function assignLaterDates(next, local, imported) {
+		for (const key of ACHIEVEMENT_DATE_KEYS) {
+			const value = laterString(local[key], imported[key]);
+			if (value !== void 0) next[key] = value;
+		}
+	}
+	function assignMaxNumbers(next, local, imported) {
+		for (const key of ACHIEVEMENT_MAX_NUMBER_KEYS) {
+			const value = maxFiniteNumber(local[key], imported[key]);
+			if (value !== void 0) next[key] = value;
+		}
+	}
+	function assignPathUnions(next, local, imported) {
+		for (const key of ACHIEVEMENT_PATH_KEYS) {
+			const merged = appendVisitedPaths(local[key], imported[key] ?? []);
+			if (merged.length > 0) next[key] = merged;
+		}
+	}
+	function mergeAchievementCooldowns(local, imported) {
+		const next = {};
+		assignLaterDates(next, local, imported);
+		assignMaxNumbers(next, local, imported);
+		assignPathUnions(next, local, imported);
+		mergeCosmeticRotation(next, {
+			dateKey: "borderRotatedDate",
+			galleryKey: "borderGalleryId",
+			local,
+			imported
+		});
+		mergeCosmeticRotation(next, {
+			dateKey: "avatarRotatedDate",
+			galleryKey: "avatarGalleryId",
+			local,
+			imported
+		});
+		const pending = firstNonEmptyString(local.relayPendingDeleteId, imported.relayPendingDeleteId);
+		if (pending !== void 0) next.relayPendingDeleteId = pending;
+		mergeRelayAbortFields(next, local, imported);
+		return next;
+	}
+	function isSlotCooldownEntry(value) {
+		if (!isRecord(value)) return false;
+		const position = value.position;
+		return SLOT_POSITIONS.has(position) && typeof value.changedAt === "string" && value.changedAt.length > 0;
+	}
+	function slotCooldownsFromUnknown(value) {
+		if (!Array.isArray(value)) return [];
+		return value.filter((entry) => isSlotCooldownEntry(entry)).map((entry) => cloneSlotCooldown(entry));
+	}
+	function parseBackupPayload(raw) {
+		if (!isRecord(raw)) throw new Error("Backup must be a JSON object.");
+		const schemaVersion = raw.schemaVersion;
+		if (schemaVersion !== 1) throw new Error(`Unsupported backup schemaVersion ${String(schemaVersion)} (expected ${String(1)}).`);
+		const valuesRaw = raw.values;
+		if (!isRecord(valuesRaw)) throw new Error("Backup values must be an object.");
+		const values = {};
+		for (const key of BACKUP_VALUE_KEYS) if (Object.hasOwn(valuesRaw, key)) values[key] = valuesRaw[key];
+		return {
+			schemaVersion: 1,
+			appVersion: typeof raw.appVersion === "string" && raw.appVersion.length > 0 ? raw.appVersion : "unknown",
+			exportedAt: typeof raw.exportedAt === "string" && raw.exportedAt.length > 0 ? raw.exportedAt : new Date().toISOString(),
+			values
+		};
+	}
+	async function readUcfFlag(key) {
+		const raw = await _GM.getValue(key);
+		if (raw === void 0 || raw === "") return;
+		if (typeof raw === "boolean") return raw;
+		if (raw === "true" || raw === "1") return true;
+		if (raw === "false" || raw === "0") return false;
+	}
+	async function exportBackup(options) {
+		const [artifactSettings, achievementSettings, achievementCooldowns, filterSettings, ucfReadingMode, ucfClassicTables] = await Promise.all([
+			getArtifactSettings(),
+			getAchievementSettings(),
+			loadAutomationCooldowns(),
+			getSettings(),
+			readUcfFlag(UCF_READING_KEY),
+			readUcfFlag(UCF_TABLES_KEY)
+		]);
+		const values = {
+			artifactOptimizerSettings: artifactSettings,
+			achievementSettings,
+			achievementCooldowns,
+			filterSettings
+		};
+		if (ucfReadingMode !== void 0) values.ucfReadingMode = ucfReadingMode;
+		if (ucfClassicTables !== void 0) values.ucfClassicTables = ucfClassicTables;
+		return {
+			schemaVersion: 1,
+			appVersion: resolveAppVersion(options?.appVersion),
+			exportedAt: (options?.now ?? new Date()).toISOString(),
+			values
+		};
+	}
+	function downloadFileName(backup) {
+		const day = backup.exportedAt.slice(0, ISO_DATE_PREFIX_LENGTH);
+		return day.length === ISO_DATE_PREFIX_LENGTH ? `awa-toolkit-backup-${day}.json` : "awa-toolkit-backup.json";
+	}
+	function downloadBackupJson(backup) {
+		const blob = new Blob([`${JSON.stringify(backup, void 0, JSON_INDENT_SPACES)}\n`], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = downloadFileName(backup);
+		document.body.append(anchor);
+		anchor.click();
+		anchor.remove();
+		URL.revokeObjectURL(url);
+	}
+	async function importArtifactSettings(raw) {
+		if (!isRecord(raw)) return;
+		const local = await getArtifactSettings();
+		const importedCooldowns = slotCooldownsFromUnknown(raw.slotCooldowns);
+		await saveArtifactSettings({
+			...raw,
+			slotCooldowns: mergeSlotCooldowns(local.slotCooldowns, importedCooldowns)
+		});
+	}
+	async function importAchievementSettings(raw) {
+		if (!isRecord(raw)) return;
+		const patch = {};
+		if (typeof raw.runAutomatically === "boolean") patch.runAutomatically = raw.runAutomatically;
+		if (isRecord(raw.automations)) patch.automations = raw.automations;
+		if (patch.runAutomatically === void 0 && patch.automations === void 0) return;
+		await saveAchievementSettings(patch);
+	}
+	async function importAchievementCooldowns(raw) {
+		if (!isRecord(raw)) return;
+		const merged = mergeAchievementCooldowns(await loadAutomationCooldowns(), raw);
+		await _GM.setValue(ACHIEVEMENT_COOLDOWNS_KEY, JSON.stringify(merged));
+	}
+	async function importFilterSettings(raw) {
+		if (!isRecord(raw)) return;
+		await saveSettings(raw);
+	}
+	async function importUcfFlag(key, raw) {
+		if (typeof raw !== "boolean") return;
+		await _GM.setValue(key, raw);
+	}
+	async function importBackup(payload) {
+		const backup = parseBackupPayload(payload);
+		const appliedKeys = [];
+		const { values } = backup;
+		if (values.artifactOptimizerSettings !== void 0) {
+			await importArtifactSettings(values.artifactOptimizerSettings);
+			appliedKeys.push("artifactOptimizerSettings");
+		}
+		if (values.achievementSettings !== void 0) {
+			await importAchievementSettings(values.achievementSettings);
+			appliedKeys.push("achievementSettings");
+		}
+		if (values.achievementCooldowns !== void 0) {
+			await importAchievementCooldowns(values.achievementCooldowns);
+			appliedKeys.push("achievementCooldowns");
+		}
+		if (values.filterSettings !== void 0) {
+			await importFilterSettings(values.filterSettings);
+			appliedKeys.push("filterSettings");
+		}
+		if (values.ucfReadingMode !== void 0) {
+			await importUcfFlag(UCF_READING_KEY, values.ucfReadingMode);
+			appliedKeys.push("ucfReadingMode");
+		}
+		if (values.ucfClassicTables !== void 0) {
+			await importUcfFlag(UCF_TABLES_KEY, values.ucfClassicTables);
+			appliedKeys.push("ucfClassicTables");
+		}
+		return { appliedKeys };
+	}
 	function ensureOptimizerBackdrop() {
 		let backdrop = document.querySelector(`#${BACKDROP_ID}`);
 		if (!backdrop) {
@@ -15540,6 +15860,72 @@
 			before: target.nextSibling
 		} : void 0;
 	}
+	async function pickAndImportBackup(afterImport) {
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = "application/json,.json";
+		const file = await new Promise((resolve) => {
+			let isSettled = false;
+			const finish = (picked) => {
+				if (isSettled) return;
+				isSettled = true;
+				removeEventListener("focus", onWindowFocus);
+				resolve(picked);
+			};
+			const onWindowFocus = () => {
+				setTimeout(() => {
+					finish(input.files?.[0]);
+				}, 300);
+			};
+			input.addEventListener("change", () => {
+				finish(input.files?.[0]);
+			}, { once: true });
+			addEventListener("focus", onWindowFocus, { once: true });
+			input.click();
+		});
+		if (!file) return;
+		let text;
+		try {
+			text = await file.text();
+		} catch (error) {
+			await showAoAlert(`Could not read file: ${error instanceof Error ? error.message : String(error)}`, "Import failed");
+			return;
+		}
+		let payload;
+		try {
+			payload = JSON.parse(text);
+		} catch {
+			await showAoAlert("Backup file is not valid JSON.", "Import failed");
+			return;
+		}
+		let backup;
+		try {
+			backup = parseBackupPayload(payload);
+		} catch (error) {
+			await showAoAlert(error instanceof Error ? error.message : String(error), "Import failed");
+			return;
+		}
+		if (!await didConfirmAoDialog("Import slot cooldowns and settings from this backup?\n\nTwitch login, notification history, and scrape caches are not included. Prefer Account actions / automations on one PC at a time.", {
+			title: "Import backup",
+			confirmLabel: "Import",
+			detailBox: {
+				title: "Backup",
+				lines: [
+					`Exported ${backup.exportedAt}`,
+					`From version ${backup.appVersion}`,
+					`Keys: ${Object.keys(backup.values).join(", ") || "(none)"}`
+				]
+			}
+		})) return;
+		try {
+			const result = await importBackup(backup);
+			showAoToast(result.appliedKeys.length > 0 ? `Imported ${String(result.appliedKeys.length)} setting group(s).` : "Backup had nothing to apply.");
+			await afterImport();
+		} catch (error) {
+			console.error("[AWA Toolkit] Import failed:", error);
+			await showAoAlert(`Could not import backup: ${error instanceof Error ? error.message : String(error)}`, "Import failed");
+		}
+	}
 	function bindModalEvents(modal, initial) {
 		let cache = initial;
 		const tree = () => modalTree(modal);
@@ -15582,6 +15968,22 @@
 				await refreshView({ persist: false });
 				showAoToast("Settings saved.");
 			})();
+		});
+		tree().querySelector("#ao-export")?.addEventListener("click", () => {
+			(async () => {
+				try {
+					downloadBackupJson(await exportBackup());
+					showAoToast("Backup downloaded.");
+				} catch (error) {
+					console.error("[AWA Toolkit] Export failed:", error);
+					await showAoAlert(`Could not export backup: ${error instanceof Error ? error.message : String(error)}`, "Export failed");
+				}
+			})();
+		});
+		tree().querySelector("#ao-import")?.addEventListener("click", () => {
+			pickAndImportBackup(async () => {
+				await refreshView({ force: true });
+			});
 		});
 		tree().querySelector("#ao-equip")?.addEventListener("click", () => {
 			confirmAndApplyLoadout(cache.result, cache.settings);
@@ -15631,6 +16033,9 @@
           <button type="button" id="ao-equip" hidden>Equip Recommended</button>
           <button type="button" id="ao-refresh" class="ao-secondary">Refresh</button>
           <button type="button" id="ao-save" class="ao-secondary">Save Settings</button>
+          <span class="ao-actions-sep" aria-hidden="true"></span>
+          <button type="button" id="ao-export" class="ao-secondary" title="Download cooldowns and settings for another computer">Export</button>
+          <button type="button" id="ao-import" class="ao-secondary" title="Import cooldowns and settings from a backup file">Import</button>
           <button type="button" id="ao-close" class="ao-danger">Close</button>
         </div>
       </div>
@@ -16369,8 +16774,8 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_Cs42EQH6 = __esmMin((() => {
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_C_g71oP8 = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -17167,7 +17572,7 @@
 			marketplaceDiscountPriorityPending: false
 		};
 		STUCK_SLOT_LOCK_HINT = "Still stuck after Refresh? Upgrade a maxed artifact manually (Warrior Script) — 0 fragments";
-		SLOT_POSITIONS = [
+		SLOT_POSITIONS$1 = [
 			1,
 			2,
 			3
@@ -18688,89 +19093,66 @@
 			weekendQuests: "Weekend quests",
 			battlePassClaims: "Battle Pass claims"
 		};
+		defaultSettings = {
+			higherTier: "hide",
+			autoSyncTier: true,
+			outOfStock: "hide",
+			claimed: "hide",
+			closedGiveaways: "hide",
+			enteredGiveaways: "hide"
+		};
+		FILTER_MODES = new Set([
+			"off",
+			"dim",
+			"hide"
+		]);
+		BACKUP_VALUE_KEYS = [
+			"artifactOptimizerSettings",
+			"achievementSettings",
+			"achievementCooldowns",
+			"filterSettings",
+			"ucfReadingMode",
+			"ucfClassicTables"
+		];
+		UCF_READING_KEY = "ucfReadingMode";
+		UCF_TABLES_KEY = "ucfClassicTables";
+		ACHIEVEMENT_COOLDOWNS_KEY = "achievementCooldowns";
+		SLOT_POSITIONS = new Set([
+			1,
+			2,
+			3
+		]);
+		ISO_DATE_PREFIX_LENGTH = 10;
+		JSON_INDENT_SPACES = 2;
+		ACHIEVEMENT_DATE_KEYS = [
+			"aboutMeSubmittedMonth",
+			"visitPagesDate",
+			"watchVideosDate",
+			"readArticlesDate",
+			"gameVaultDate",
+			"watchVideosCompletedAt",
+			"readArticlesCompletedAt",
+			"relayLastCreateAt",
+			"relayReactionsCompletedAt",
+			"relayLastReactAt"
+		];
+		ACHIEVEMENT_MAX_NUMBER_KEYS = [
+			"watchListingPage",
+			"readListingPage",
+			"relayReactListingPage",
+			"relayReactCreditedCount"
+		];
+		ACHIEVEMENT_PATH_KEYS = [
+			"watchVisitedPaths",
+			"readVisitedPaths",
+			"relayReactedPostIds"
+		];
 		DEFAULT_INLINE_PANEL_IDS = {
 			equipId: "ao-inline-equip",
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_Cs42EQH6();
-	var defaultSettings = {
-		higherTier: "hide",
-		autoSyncTier: true,
-		outOfStock: "hide",
-		claimed: "hide",
-		closedGiveaways: "hide",
-		enteredGiveaways: "hide"
-	};
-	var FILTER_MODES = new Set([
-		"off",
-		"dim",
-		"hide"
-	]);
-	function isFilterMode(value) {
-		return typeof value === "string" && FILTER_MODES.has(value);
-	}
-	function isSettingsRecord(value) {
-		return typeof value === "object" && value !== null;
-	}
-	function filterModeFromSaved(parsed, modeKey, legacyHideKey, fallback) {
-		if (isFilterMode(parsed[modeKey])) return parsed[modeKey];
-		const legacyHide = parsed[legacyHideKey];
-		if (typeof legacyHide === "boolean") return legacyHide ? "hide" : "off";
-		return fallback;
-	}
-	async function getSettings() {
-		const savedSettings = await _GM.getValue("filterSettings");
-		const settings = { ...defaultSettings };
-		if (!savedSettings) return settings;
-		try {
-			const parsedUnknown = typeof savedSettings === "string" ? JSON.parse(savedSettings) : savedSettings;
-			if (!isSettingsRecord(parsedUnknown)) return settings;
-			const parsed = parsedUnknown;
-			settings.higherTier = filterModeFromSaved(parsed, "higherTier", "hideTierRestricted", defaultSettings.higherTier);
-			settings.outOfStock = filterModeFromSaved(parsed, "outOfStock", "hideOutOfStock", defaultSettings.outOfStock);
-			settings.claimed = filterModeFromSaved(parsed, "claimed", "hideClaimed", defaultSettings.claimed);
-			settings.closedGiveaways = filterModeFromSaved(parsed, "closedGiveaways", "hideClosedGiveaways", defaultSettings.closedGiveaways);
-			settings.enteredGiveaways = isFilterMode(parsed.enteredGiveaways) ? parsed.enteredGiveaways : defaultSettings.enteredGiveaways;
-			if (typeof parsed.autoSyncTier === "boolean") settings.autoSyncTier = parsed.autoSyncTier;
-			if (parsed.userTier !== void 0) {
-				const tierValue = Number(parsed.userTier);
-				if (!Number.isNaN(tierValue)) settings.userTier = tierValue;
-			}
-		} catch (error) {
-			console.error("Error parsing saved settings:", error);
-			return defaultSettings;
-		}
-		return settings;
-	}
-	async function saveSettings(settings) {
-		const newSettings = {
-			...await getSettings(),
-			...settings
-		};
-		await _GM.setValue("filterSettings", JSON.stringify(newSettings));
-	}
-	function extractTier(text) {
-		const match = /Tier\s*(\d+)/i.exec(text);
-		return match?.[1] ? Number(match[1]) : void 0;
-	}
-	function readPageUserTier() {
-		return readPageArpTier();
-	}
-	async function checkAndStoreTier() {
-		let userTier = readPageUserTier();
-		if (userTier === void 0 && document.readyState !== "complete") {
-			await new Promise((resolve) => {
-				window.addEventListener("load", () => {
-					resolve();
-				}, { once: true });
-			});
-			userTier = readPageUserTier();
-		}
-		if (userTier === void 0) return;
-		await saveSettings({ userTier });
-		console.log("Stored user tier:", userTier);
-	}
+	init_panels_C_g71oP8();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";
 	var FILTER_STATE_ATTR = "data-awa-filter";
