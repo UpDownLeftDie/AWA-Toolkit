@@ -30,10 +30,13 @@ import {
   waitForControlCenterDocument,
 } from "./caps";
 import {
+  communityEventSignature,
+  isCommunityEventDocumentReady,
   mergeCommunityEventScrape,
   reconcileCommunityEventWithArpLog,
   scrapeCommunityEventFromDocument,
   scrapeLiveCommunityEventBanner,
+  waitForCommunityEventDocument,
 } from "./communityEvent";
 import { applyDailyQuestsFromDocument } from "./dailyQuests";
 import {
@@ -268,6 +271,9 @@ export async function refreshSiteStateFromPage(): Promise<SiteState> {
   if (location.pathname.includes("/battle-pass")) {
     await waitForBattlePassDocument();
   }
+  if (location.pathname.includes("/steam/community-event")) {
+    await waitForCommunityEventDocument();
+  }
   if (
     location.pathname.includes("/control-center") &&
     !location.pathname.includes("/battle-pass")
@@ -290,7 +296,7 @@ hook instead of importing `asce.ts` here (circular with this module).
 */
 function watchLiveSiteStatePage(options: {
   isPage: boolean;
-  datasetFlag: "aoBpWatch" | "aoCcWatch" | "aoArpWatch";
+  datasetFlag: "aoBpWatch" | "aoCcWatch" | "aoArpWatch" | "aoCeWatch";
   isReady: (document_: Document) => boolean;
   signature: (document_: Document) => string;
   waitForReady: () => Promise<void>;
@@ -471,6 +477,24 @@ export function watchArpLogPage(
   });
 }
 
+/**
+Keep community-event personal hours / unlock badges / awards in sync while
+the live page paints (`#personal-hours`, carousel). One-shot scrapes at
+document-start miss client-filled hours and leave All-ARP% unscheduled.
+*/
+export function watchCommunityEventPage(
+  onPersist?: (state: SiteState) => void | Promise<void>,
+): void {
+  watchLiveSiteStatePage({
+    isPage: location.pathname.includes("/steam/community-event"),
+    datasetFlag: "aoCeWatch",
+    isReady: isCommunityEventDocumentReady,
+    signature: communityEventSignature,
+    waitForReady: waitForCommunityEventDocument,
+    ...(onPersist && { onPersist }),
+  });
+}
+
 export async function applySteamFreeToPlayResolution(
   next: SiteState,
 ): Promise<void> {
@@ -614,7 +638,15 @@ export {
   parseCommunityEventProgress,
   scrapeCommunityEventFromDocument,
   scrapeCommunityEvent,
+  isCommunityEventDocumentReady,
+  communityEventSignature,
+  waitForCommunityEventDocument,
+  communityEventPersonalNeedMs,
+  communityEventPlayStartByMs,
+  communityEventClaimableArpInWearWindow,
+  resolveCommunityEventPlayPlan,
 } from "./communityEvent";
+export type { CommunityEventPlayPlan } from "./communityEvent";
 export type { GameVaultItem } from "./gameVault";
 export {
   vaultPayArp,

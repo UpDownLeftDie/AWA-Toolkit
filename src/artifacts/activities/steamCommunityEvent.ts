@@ -1,53 +1,29 @@
 import {
-  breakDownCommunityEventPending,
   canEarnCommunityEventArp,
-  estimateCommunityUnlockAt,
-  isCommunityGateMet,
-  isPersonalHoursMet,
+  communityEventClaimableArpInWearWindow,
 } from '../siteState';
 import { COOLDOWN_MS } from '../settings';
 import type { ActivityModule, OpportunitiesInput, Opportunity } from './types';
 
 /**
-Community Event ARP that this 24h lock will still be wearing when it grants.
+Community Event ARP that this wear window will still be wearing when it grants.
 
-Ported from `communityEventArpInSwapWindow` in scoring.ts.
-
-Personal-hours-not-met: player-controlled — score it (equip All-ARP% first).
-Waiting-on-community: per milestone, only if that gate's ASCE ETA lands
-while this loadout is worn (`waitMs` until equip, then 24h).
+Delegates to `communityEventClaimableArpInWearWindow`: personal grind is
+assumed to start at equip time, so dual-gate milestones count when the
+claim (`max(personalReady, communityEta)`) lands in `[waitMs, waitMs+horizon]`.
 */
 function communityEventArp(input: OpportunitiesInput): number {
-  const { state, waitMs, horizonMs = COOLDOWN_MS } = input;
+  const { state, waitMs, horizonMs = COOLDOWN_MS, nowMs } = input;
   const event = state.communityEvent;
   if (!event?.isLive || !canEarnCommunityEventArp(event)) {
     return 0;
   }
-  const pending = breakDownCommunityEventPending(event);
-  let arp = pending.waitingPersonalArp;
-  for (const milestone of event.milestones) {
-    if (
-      milestone.isAwarded ||
-      milestone.arpReward <= 0 ||
-      !isPersonalHoursMet(milestone, event.personalHours) ||
-      isCommunityGateMet(milestone, event.communityHours)
-    ) {
-      continue;
-    }
-    const target = milestone.communityHoursRequired;
-    if (target === undefined) {
-      continue;
-    }
-    const eta = estimateCommunityUnlockAt(event, target);
-    if (
-      eta !== undefined &&
-      eta.etaMs >= waitMs &&
-      eta.etaMs <= waitMs + horizonMs
-    ) {
-      arp += milestone.arpReward;
-    }
-  }
-  return arp;
+  return communityEventClaimableArpInWearWindow(
+    event,
+    waitMs,
+    horizonMs,
+    nowMs,
+  );
 }
 
 export const steamCommunityEvent: ActivityModule = {

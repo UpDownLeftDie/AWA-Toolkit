@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.9.0
+// @version      2.9.1
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -47,7 +47,7 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var autoEquip_8NYLGXd5_exports = __exportAll({
+	var autoEquip_BImop4qr_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
@@ -99,14 +99,14 @@
 		}
 	}
 	var runtime;
-	var init_autoEquip_8NYLGXd5 = __esmMin((() => {
-		init_panels_C_g71oP8();
+	var init_autoEquip_BImop4qr = __esmMin((() => {
+		init_panels_Bv_MtpIP();
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
 	}));
-	var settingsPopup_C02BhCAW_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_Cs6L7uF__exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -166,8 +166,8 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_C02BhCAW = __esmMin((() => {
-		init_panels_C_g71oP8();
+	var init_settingsPopup_Cs6L7uF_ = __esmMin((() => {
+		init_panels_Bv_MtpIP();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -610,14 +610,14 @@
 	}
 	function nextDiscordPollPostAt(now = new Date()) {
 		for (let offset = 0; offset <= 7; offset += 1) {
-			const post = utcAtHour(new Date(now.getTime() + offset * MS_PER_DAY$1), BASE_ACTIVITY.discordPollPostHourUtc);
+			const post = utcAtHour(new Date(now.getTime() + offset * MS_PER_DAY), BASE_ACTIVITY.discordPollPostHourUtc);
 			if (isUtcWeekday(post) && post.getTime() > now.getTime()) return post;
 		}
 		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
 	}
 	function lastDiscordPollPostAt(now = new Date()) {
 		for (let offset = 0; offset <= 7; offset += 1) {
-			const post = utcAtHour(new Date(now.getTime() - offset * MS_PER_DAY$1), BASE_ACTIVITY.discordPollPostHourUtc);
+			const post = utcAtHour(new Date(now.getTime() - offset * MS_PER_DAY), BASE_ACTIVITY.discordPollPostHourUtc);
 			if (isUtcWeekday(post) && post.getTime() <= now.getTime()) return post;
 		}
 		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
@@ -861,9 +861,36 @@
 		});
 	}
 	function personalHoursFromMilestones(milestones, scrapedHours) {
-		let hours = scrapedHours;
+		if (scrapedHours > 0) return scrapedHours;
+		let hours = 0;
 		for (const milestone of milestones) if (milestone.isAwarded && milestone.personalHoursRequired > hours) hours = milestone.personalHoursRequired;
 		return hours;
+	}
+	function revokeAwardsExceedingPersonalHours(milestones, personalHours) {
+		return milestones.map((milestone) => {
+			if (!milestone.isAwarded || milestone.arpReward <= 0 || isPersonalHoursMet(milestone, personalHours)) return milestone;
+			return {
+				...milestone,
+				isAwarded: false
+			};
+		});
+	}
+	function personalHoursCapFromUnlockedUnawarded(milestones, communityHours) {
+		let minRequired;
+		for (const milestone of milestones) {
+			if (milestone.isAwarded || milestone.arpReward <= 0 || milestone.personalHoursRequired <= 0 || !isCommunityGateMet(milestone, communityHours)) continue;
+			minRequired = minRequired === void 0 ? milestone.personalHoursRequired : Math.min(minRequired, milestone.personalHoursRequired);
+		}
+		return minRequired === void 0 ? void 0 : Math.max(0, minRequired - 1);
+	}
+	function resolvePersonalHoursAfterMerge(milestones, personalHours, communityHours) {
+		let hours = personalHours;
+		const cap = personalHoursCapFromUnlockedUnawarded(milestones, communityHours);
+		if (cap !== void 0 && hours > cap) hours = cap;
+		return {
+			milestones: revokeAwardsExceedingPersonalHours(milestones, hours),
+			personalHours: hours
+		};
 	}
 	function isPersonalHoursMet(milestone, personalHours) {
 		return milestone.personalHoursRequired <= personalHours;
@@ -904,6 +931,63 @@
 		const moreHours = Math.max(0, needHours - event.personalHours);
 		const head = formatCommunityEventArp(waitingPersonalArp, allArpPct);
 		return moreHours <= 0 || needHours <= 0 ? `${head} unlocked — not awarded yet` : `${head} unlocked — play ${moreHours}h more (${event.personalHours}h / ${needHours}h)`;
+	}
+	function communityEventPersonalNeedMs(event) {
+		let needHours = 0;
+		for (const milestone of event.milestones) {
+			if (milestone.isAwarded || milestone.arpReward <= 0 || isPersonalHoursMet(milestone, event.personalHours)) continue;
+			if (milestone.personalHoursRequired > needHours) needHours = milestone.personalHoursRequired;
+		}
+		return Math.max(0, needHours - event.personalHours) * MS_PER_HOUR$1;
+	}
+	function communityEventPlayStartByMs(event, nowMs = Date.now()) {
+		let earliest;
+		for (const milestone of event.milestones) {
+			if (milestone.isAwarded || milestone.arpReward <= 0 || isPersonalHoursMet(milestone, event.personalHours) || isCommunityGateMet(milestone, event.communityHours)) continue;
+			const target = milestone.communityHoursRequired;
+			if (target === void 0) continue;
+			const eta = estimateCommunityUnlockAt(event, target, nowMs);
+			if (eta === void 0) continue;
+			const needMs = Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR$1;
+			const startBy = eta.etaMs - needMs;
+			earliest = earliest === void 0 ? startBy : Math.min(earliest, startBy);
+		}
+		return earliest;
+	}
+	function communityEventMilestoneClaimAtMs(event, milestone, waitMs, nowMs) {
+		if (milestone.isAwarded || milestone.arpReward <= 0) return;
+		const isPersonalMet = isPersonalHoursMet(milestone, event.personalHours);
+		const isCommunityMet = isCommunityGateMet(milestone, event.communityHours);
+		if (isPersonalMet && isCommunityMet) return;
+		const needPlayMs = isPersonalMet ? 0 : Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR$1;
+		if (isCommunityMet) return waitMs + needPlayMs;
+		const target = milestone.communityHoursRequired;
+		if (target === void 0) return;
+		const eta = estimateCommunityUnlockAt(event, target, nowMs);
+		if (eta === void 0) return;
+		return Math.max(waitMs + needPlayMs, eta.etaMs);
+	}
+	function communityEventClaimableArpInWearWindow(event, waitMs = 0, horizonMs = MS_PER_DAY$1, nowMs = Date.now()) {
+		if (!event.isLive || !canEarnCommunityEventArp(event)) return 0;
+		let arp = 0;
+		for (const milestone of event.milestones) {
+			const claimAt = communityEventMilestoneClaimAtMs(event, milestone, waitMs, nowMs);
+			if (claimAt !== void 0 && claimAt >= waitMs && claimAt <= waitMs + horizonMs) arp += milestone.arpReward;
+		}
+		return arp;
+	}
+	function resolveCommunityEventPlayPlan(event, options) {
+		const nowMs = options.nowMs ?? Date.now();
+		const needPlayMs = communityEventPersonalNeedMs(event);
+		const startByMs = communityEventPlayStartByMs(event, nowMs);
+		const nextCommunityEtaMs = estimateNextCommunityUnlock(event, nowMs)?.etaMs;
+		const shouldHoldPlayForAllArp = needPlayMs > 0 && options.hasAllArpInventory && !options.hasAllArpEquipped;
+		return {
+			needPlayMs,
+			...startByMs !== void 0 && { startByMs },
+			...nextCommunityEtaMs !== void 0 && { nextCommunityEtaMs },
+			shouldHoldPlayForAllArp
+		};
 	}
 	function describeCommunityEventPendingParts(event, allArpPct = 0) {
 		const { imminentArp, waitingCommunityArp, waitingPersonalArp } = breakDownCommunityEventPending(event);
@@ -1035,7 +1119,7 @@
 		return merged.values().toArray().toSorted((left, right) => (left.communityHoursRequired ?? left.index) - (right.communityHoursRequired ?? right.index));
 	}
 	function inferPersonalHoursRequired(existing) {
-		const known = existing.filter((milestone) => milestone.arpReward > 0).map((milestone) => milestone.personalHoursRequired);
+		const known = existing.filter((milestone) => milestone.arpReward > 0 && milestone.personalHoursRequired > 0).map((milestone) => milestone.personalHoursRequired);
 		return known.length === 0 ? 1 : Math.max(...known);
 	}
 	function splitMilestonesByHours(existing) {
@@ -1097,9 +1181,12 @@
 		const next = { ...merged };
 		if (previous && isSameEvent && merged.personalHours <= 0 && previous.personalHours > 0) next.personalHours = previous.personalHours;
 		if (isSameEvent && previous) {
-			next.milestones = applySequentialCommunityAwards(applyCommunityHoursUnlocks(mergeCommunityEventMilestones(next.milestones, previous.milestones), next.communityHours));
-			next.personalHours = personalHoursFromMilestones(next.milestones, next.personalHours);
+			const mergedMilestones = applySequentialCommunityAwards(applyCommunityHoursUnlocks(mergeCommunityEventMilestones(next.milestones, previous.milestones), next.communityHours));
+			const resolved = resolvePersonalHoursAfterMerge(mergedMilestones, personalHoursFromMilestones(mergedMilestones, next.personalHours), next.communityHours);
+			next.milestones = resolved.milestones;
+			next.personalHours = resolved.personalHours;
 			next.pendingArp = computePendingCommunityEventArp(next.personalHours, next.milestones, next.communityHours);
+			next.awardedArp = computeAwardedCommunityEventArp(next.milestones);
 		}
 		if (next.personalHours > 0 || isSameEvent && previous?.playEligibility === "eligible" && merged.playEligibility !== "ineligible") next.playEligibility = "eligible";
 		if (isSameEvent && previous?.communityHoursSource === "asce" && previous.communityHours !== void 0 && (next.communityHours === void 0 || next.communityHours < previous.communityHours)) {
@@ -1268,28 +1355,44 @@
 	function sumCommunityEventRewardsFromArpLog(arpLog) {
 		return arpLog ? arpLog.recent.filter((entry) => isCommunityEventRewardAction(entry.action)).reduce((sum, entry) => sum + entry.arp, 0) : 0;
 	}
+	function alignAwardsToReceivedLog(milestones, receivedArp) {
+		let remaining = receivedArp;
+		return milestones.map((milestone) => {
+			if (!milestone.isAwarded || milestone.arpReward <= 0) return milestone;
+			if (remaining >= milestone.arpReward) {
+				remaining -= milestone.arpReward;
+				return milestone;
+			}
+			return {
+				...milestone,
+				isAwarded: false
+			};
+		});
+	}
 	function reconcileCommunityEventWithArpLog(event, arpLog) {
 		const receivedArpFromLog = sumCommunityEventRewardsFromArpLog(arpLog);
-		const milestones = event.milestones.map((milestone) => ({
+		let milestones = event.milestones.map((milestone) => ({
 			...milestone,
 			isCommunityUnlocked: milestone.isCommunityUnlocked || milestone.isAwarded
 		})).toSorted((left, right) => left.index - right.index);
+		if (receivedArpFromLog > 0) milestones = alignAwardsToReceivedLog(milestones, receivedArpFromLog);
+		let resolved = resolvePersonalHoursAfterMerge(milestones, event.personalHours, event.communityHours);
+		milestones = resolved.milestones.map((milestone) => ({ ...milestone }));
+		const personalHours = resolved.personalHours;
 		let remainingReceived = receivedArpFromLog;
 		for (const milestone of milestones) if (milestone.isAwarded && milestone.arpReward > 0) remainingReceived = Math.max(0, remainingReceived - milestone.arpReward);
 		for (const milestone of milestones) {
-			if (milestone.isAwarded || milestone.arpReward <= 0 || !isPersonalHoursMet(milestone, event.personalHours) || remainingReceived < milestone.arpReward) continue;
+			if (milestone.isAwarded || milestone.arpReward <= 0 || !isPersonalHoursMet(milestone, personalHours) || !isCommunityGateMet(milestone, event.communityHours) || remainingReceived < milestone.arpReward) continue;
 			milestone.isAwarded = true;
-			milestone.isCommunityUnlocked = true;
 			remainingReceived -= milestone.arpReward;
 		}
-		const nextMilestones = applySequentialCommunityAwards(milestones);
-		const hours = personalHoursFromMilestones(nextMilestones, event.personalHours);
+		resolved = resolvePersonalHoursAfterMerge(applySequentialCommunityAwards(milestones), personalHours, event.communityHours);
 		const next = {
 			...event,
-			personalHours: hours,
-			milestones: nextMilestones,
-			pendingArp: computePendingCommunityEventArp(hours, nextMilestones, event.communityHours),
-			awardedArp: computeAwardedCommunityEventArp(nextMilestones)
+			personalHours: resolved.personalHours,
+			milestones: resolved.milestones,
+			pendingArp: computePendingCommunityEventArp(resolved.personalHours, resolved.milestones, event.communityHours),
+			awardedArp: computeAwardedCommunityEventArp(resolved.milestones)
 		};
 		if (receivedArpFromLog > 0) next.receivedArpFromLog = receivedArpFromLog;
 		return next;
@@ -1309,14 +1412,22 @@
 		const value = token ? Number(token) : NaN;
 		return Number.isFinite(value) ? value : void 0;
 	}
+	function hasLabeledRowCheck(scope) {
+		return Boolean(scope.querySelector(CHECK_ICON_SELECTOR)) || /[✓✔]/.test(scope.textContent);
+	}
+	function hasLabeledRowLock(scope) {
+		const text = scope.textContent;
+		return Boolean(scope.querySelector(LOCK_ICON_SELECTOR)) || text.includes("🔒") || text.includes("🔏");
+	}
 	function isLabeledRowComplete(cell, label) {
 		const needle = `${label}:`;
 		const other = label === "Personal" ? "Community:" : "Personal:";
-		const scope = [...cell.querySelectorAll("p, div, li, span, tr, td")].find((node) => {
+		const row = [...cell.querySelectorAll("p, div, li, span, tr, td")].find((node) => {
 			const text = node.textContent;
 			return text.includes(needle) && !text.includes(other);
-		}) ?? cell;
-		return Boolean(scope.querySelector(".fa-check, .fa-check-circle, .fa-square-check, .bi-check, .bi-check-lg")) || /[✓✔]/.test(scope.textContent);
+		});
+		if (!row || hasLabeledRowLock(row)) return false;
+		return hasLabeledRowCheck(row);
 	}
 	function milestoneCellText(cell) {
 		const parts = [cell.textContent];
@@ -1330,7 +1441,7 @@
 		if (milestoneMarker === -1) return;
 		const index = Number(text.slice(milestoneMarker + 10).split(" ", 1)[0]);
 		if (!Number.isFinite(index)) return;
-		const personalHoursRequired = parseLabeledHours(text, "Personal") ?? 0;
+		const personalHoursRequired = parseLabeledHours(text, "Personal") ?? index;
 		const communityHours = parseLabeledHours(text, "Community");
 		const rawHeading = firstNonEmpty(cell.querySelector(":scope h3")?.textContent.trim(), cell.querySelector(":scope img[alt]")?.getAttribute("alt")?.trim());
 		let arpReward = 0;
@@ -1476,19 +1587,19 @@
 		}
 		milestones.sort((left, right) => left.index - right.index);
 		const awardedMilestones = applySequentialCommunityAwards(milestones);
-		const safeHours = personalHoursFromMilestones(awardedMilestones, personalHoursFloor);
 		const titleMatch = parseCommunityEventTitle(document_);
 		const progress = parseCommunityEventProgress(document_);
-		const playEligibility = scrapeSteamPlayEligibilityFromDocument(document_, { personalHours: safeHours });
+		const resolved = resolvePersonalHoursAfterMerge(awardedMilestones, personalHoursFromMilestones(awardedMilestones, personalHoursFloor), progress.communityHours);
+		const playEligibility = scrapeSteamPlayEligibilityFromDocument(document_, { personalHours: resolved.personalHours });
 		const steamAppId = scrapeSteamAppIdFromDocument(document_);
 		const state = {
 			scrapedAt: new Date().toISOString(),
 			url,
 			isLive,
-			personalHours: safeHours,
-			milestones: awardedMilestones,
-			pendingArp: computePendingCommunityEventArp(safeHours, awardedMilestones, progress.communityHours),
-			awardedArp: computeAwardedCommunityEventArp(awardedMilestones),
+			personalHours: resolved.personalHours,
+			milestones: resolved.milestones,
+			pendingArp: computePendingCommunityEventArp(resolved.personalHours, resolved.milestones, progress.communityHours),
+			awardedArp: computeAwardedCommunityEventArp(resolved.milestones),
 			playEligibility
 		};
 		if (steamAppId !== void 0) state.steamAppId = steamAppId;
@@ -1496,6 +1607,46 @@
 		if (progress.communityHours !== void 0) state.communityHours = progress.communityHours;
 		if (progress.communityHoursCap !== void 0) state.communityHoursCap = progress.communityHoursCap;
 		return state;
+	}
+	function isCommunityEventDocumentReady(document_) {
+		if (!document_.querySelector(".carousel-cell")) return false;
+		const hours = document_.querySelector("#personal-hours")?.textContent.trim();
+		if (hours && /\d/.test(hours)) return true;
+		const scripts = [...document_.querySelectorAll("script:not([src])")].map((script) => script.textContent).join("\n");
+		return /personalPlaytime\s*=\s*\d+/i.test(scripts);
+	}
+	function communityEventSignature(document_) {
+		if (!isCommunityEventDocumentReady(document_)) return "";
+		const event = scrapeCommunityEventFromDocument(document_, typeof location === "undefined" ? "/steam/community-event" : location.pathname);
+		return [
+			event.personalHours,
+			event.communityHours ?? "",
+			event.pendingArp,
+			event.awardedArp,
+			event.milestones.map((milestone) => `${milestone.index}:${milestone.isAwarded ? 1 : 0}:${milestone.isCommunityUnlocked ? 1 : 0}:${milestone.arpReward}`).join(",")
+		].join("|");
+	}
+	async function waitForCommunityEventDocument(timeoutMs = 12e3) {
+		if (isCommunityEventDocumentReady(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (isCommunityEventDocumentReady(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true,
+				characterData: true
+			});
+		});
 	}
 	function hasPendingAsceRefresh() {
 		return inflightLookup.promise !== void 0;
@@ -1912,7 +2063,7 @@
 		return Number.isFinite(hours) ? Math.min(12, Math.max(0, hours)) : 1;
 	}
 	function utcDailyEndBufferMs(settings) {
-		return clampUtcDailyEndBufferHours(settings.utcDailyEndBufferHours) * MS_PER_HOUR$1;
+		return clampUtcDailyEndBufferHours(settings.utcDailyEndBufferHours) * MS_PER_HOUR;
 	}
 	async function getArtifactSettings() {
 		const raw = await _GM.getValue(SETTINGS_KEY$1);
@@ -4121,6 +4272,7 @@
 		const previous = await loadSiteState() ?? emptySiteState();
 		if (location.pathname.includes("/arp-log")) await waitForArpLogDocument();
 		if (location.pathname.includes("/battle-pass")) await waitForBattlePassDocument();
+		if (location.pathname.includes("/steam/community-event")) await waitForCommunityEventDocument();
 		if (location.pathname.includes("/control-center") && !location.pathname.includes("/battle-pass")) await waitForControlCenterDocument();
 		const next = {
 			...previous,
@@ -4239,6 +4391,16 @@
 			isReady: isArpLogDocumentReady,
 			signature: arpLogSignature,
 			waitForReady: waitForArpLogDocument,
+			...onPersist && { onPersist }
+		});
+	}
+	function watchCommunityEventPage(onPersist) {
+		watchLiveSiteStatePage({
+			isPage: location.pathname.includes("/steam/community-event"),
+			datasetFlag: "aoCeWatch",
+			isReady: isCommunityEventDocumentReady,
+			signature: communityEventSignature,
+			waitForReady: waitForCommunityEventDocument,
 			...onPersist && { onPersist }
 		});
 	}
@@ -4532,7 +4694,7 @@
 		const starts = [];
 		if (options.todayAvailable && canCompleteInWearWindow(0, midnight, waitMs, durationMs, horizonMs)) starts.push(0);
 		for (let day = 0; day < 3; day += 1) {
-			const dayStart = midnight + day * MS_PER_DAY;
+			const dayStart = midnight + day * MS_PER_DAY$1;
 			if (dayStart >= waitMs + horizonMs) break;
 			if (canCompleteInWearWindow(dayStart, dayStart + 864e5, waitMs, durationMs, horizonMs)) starts.push(dayStart);
 		}
@@ -4757,18 +4919,10 @@
 		return bases;
 	}
 	function communityEventArp(input) {
-		const { state, waitMs, horizonMs = COOLDOWN_MS } = input;
+		const { state, waitMs, horizonMs = COOLDOWN_MS, nowMs } = input;
 		const event = state.communityEvent;
 		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
-		let arp = breakDownCommunityEventPending(event).waitingPersonalArp;
-		for (const milestone of event.milestones) {
-			if (milestone.isAwarded || milestone.arpReward <= 0 || !isPersonalHoursMet(milestone, event.personalHours) || isCommunityGateMet(milestone, event.communityHours)) continue;
-			const target = milestone.communityHoursRequired;
-			if (target === void 0) continue;
-			const eta = estimateCommunityUnlockAt(event, target);
-			if (eta !== void 0 && eta.etaMs >= waitMs && eta.etaMs <= waitMs + horizonMs) arp += milestone.arpReward;
-		}
-		return arp;
+		return communityEventClaimableArpInWearWindow(event, waitMs, horizonMs, nowMs);
 	}
 	function battlePassBoostAllArpExtra(readyBoosts, allArpPct) {
 		if (readyBoosts <= 0 || allArpPct <= 0) return 0;
@@ -4779,18 +4933,10 @@
 		if (allArpPct <= 0 || readyBoosts <= 0) return false;
 		return battlePassBoostAllArpExtra(readyBoosts, allArpPct) + lockNetVsFlat > 0;
 	}
-	function communityEventArpInSwapWindow(siteState, waitMs = 0) {
+	function communityEventArpInSwapWindow(siteState, waitMs = 0, nowMs = Date.now()) {
 		const event = siteState.communityEvent;
 		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
-		let arp = breakDownCommunityEventPending(event).waitingPersonalArp;
-		for (const milestone of event.milestones) {
-			if (milestone.isAwarded || milestone.arpReward <= 0 || !isPersonalHoursMet(milestone, event.personalHours) || isCommunityGateMet(milestone, event.communityHours)) continue;
-			const target = milestone.communityHoursRequired;
-			if (target === void 0) continue;
-			const eta = estimateCommunityUnlockAt(event, target);
-			if (eta !== void 0 && eta.etaMs >= waitMs && eta.etaMs <= waitMs + 864e5) arp += milestone.arpReward;
-		}
-		return arp;
+		return communityEventClaimableArpInWearWindow(event, waitMs, COOLDOWN_MS, nowMs);
 	}
 	function scoreActivityOpportunities(breakdown, opps) {
 		const byKey = new Map();
@@ -5105,7 +5251,7 @@
 			untilMs: midnight
 		} : {
 			fromMs: dayStartMs,
-			untilMs: dayStartMs + MS_PER_DAY
+			untilMs: dayStartMs + MS_PER_DAY$1
 		};
 	}
 	function isAutoClaimForcedIntoLock(dayStartMs, waitMs) {
@@ -5120,7 +5266,7 @@
 		let delta = 0;
 		const twitchDays = [];
 		if (twitchWatchRemainingMs(siteState, flat.watchTwitch) > 0) twitchDays.push(0);
-		twitchDays.push(midnight, midnight + MS_PER_DAY);
+		twitchDays.push(midnight, midnight + MS_PER_DAY$1);
 		for (const dayStart of twitchDays) {
 			if (dayStart > waitMs + 864e5) continue;
 			const isToday = dayStart === 0;
@@ -5130,15 +5276,15 @@
 		const tosDays = [
 			0,
 			midnight,
-			midnight + MS_PER_DAY
+			midnight + MS_PER_DAY$1
 		].filter((dayStart) => (dayStart > 0 || isActivityAvailable(siteState.caps, "timeOnSite")) && isTimedDailyForcedIntoLock(dayStart, waitMs, TIME_ON_SITE_DURATION_MS$2, midnight, deadlineBufferMs));
 		if (tosDays.length > 0) delta += tosDays.length * (timeOnSiteDayArp(allArp) - timeOnSiteDayArp(flat));
-		const calendarDays = [midnight, midnight + MS_PER_DAY].filter((dayStart) => isAutoClaimForcedIntoLock(dayStart, waitMs));
+		const calendarDays = [midnight, midnight + MS_PER_DAY$1].filter((dayStart) => isAutoClaimForcedIntoLock(dayStart, waitMs));
 		if (calendarDays.length > 0) delta += calendarDays.length * (dailyCalendarDayArp(allArp) - dailyCalendarDayArp(flat));
 		const questDays = [
 			0,
 			midnight,
-			midnight + MS_PER_DAY
+			midnight + MS_PER_DAY$1
 		].filter((dayStart) => {
 			const isTodayDue = dayStart === 0 && isActivityAvailable(siteState.caps, "dailyQuests");
 			return (dayStart !== 0 || isTodayDue) && isTimedDailyForcedIntoLock(dayStart, waitMs, 0, midnight, deadlineBufferMs);
@@ -5851,10 +5997,10 @@
 		return bySlot.values().toArray();
 	}
 	function formatMs(ms) {
-		const days = Math.floor(ms / MS_PER_DAY);
-		const hours = Math.floor(ms % MS_PER_DAY / MS_PER_HOUR);
+		const days = Math.floor(ms / MS_PER_DAY$1);
+		const hours = Math.floor(ms % MS_PER_DAY$1 / MS_PER_HOUR$1);
 		if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-		const mins = Math.floor(ms % MS_PER_HOUR / MS_PER_MINUTE);
+		const mins = Math.floor(ms % MS_PER_HOUR$1 / MS_PER_MINUTE);
 		if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
 		if (hours > 0) return `${hours}h`;
 		return mins > 0 ? `${mins}m` : "<1m";
@@ -6313,22 +6459,18 @@
 		if (!isActivityEnabled$1(settings, rule.key)) return false;
 		return rule.key === "watchTwitch" ? watchRemainingMs > 0 && isActivityAvailable(siteState.caps, "watchTwitch") : rule.isDue(siteState.caps);
 	}
-	function waitingPersonalPlayMs(event) {
-		let needHours = 0;
-		for (const milestone of event.milestones) {
-			if (milestone.isAwarded || milestone.arpReward <= 0 || !isCommunityGateMet(milestone, event.communityHours) || isPersonalHoursMet(milestone, event.personalHours)) continue;
-			if (milestone.personalHoursRequired > needHours) needHours = milestone.personalHoursRequired;
+	function communityEventTodoUrgency(event, pending, etaMs, playPlan) {
+		const needPlayMs = playPlan.needPlayMs > 0 ? playPlan.needPlayMs : communityEventPersonalNeedMs(event);
+		if (needPlayMs > 0 || pending.waitingPersonalArp > 0) {
+			const arp = Math.max(pending.waitingPersonalArp, pending.waitingCommunityArp);
+			return actionUrgency({
+				kind: "action",
+				readyAtMs: 0,
+				durationMs: needPlayMs,
+				arp: arp > 0 ? arp : pending.waitingPersonalArp,
+				chain: playPlan.shouldHoldPlayForAllArp ? "after" : "before"
+			});
 		}
-		return Math.max(0, needHours - event.personalHours) * 36e5;
-	}
-	function communityEventTodoUrgency(event, pending, etaMs) {
-		if (pending.waitingPersonalArp > 0) return actionUrgency({
-			kind: "action",
-			readyAtMs: 0,
-			durationMs: waitingPersonalPlayMs(event),
-			arp: pending.waitingPersonalArp,
-			chain: "after"
-		});
 		const waitingArp = pending.waitingCommunityArp + pending.imminentArp + pending.waitingPersonalArp;
 		if (etaMs === void 0) return actionUrgency({
 			kind: "info",
@@ -6344,18 +6486,26 @@
 			arp: waitingArp
 		});
 	}
-	function pushCommunityEventTodo(todos, siteState, settings, allArpPct = 0, nowMs = Date.now()) {
+	function pushCommunityEventTodo(todos, siteState, settings, options = {}) {
 		const event = siteState.communityEvent;
 		if (!isActivityEnabled$1(settings, "steamCommunityEvent") || !event?.isLive || !canEarnCommunityEventArp(event)) return;
 		const pending = breakDownCommunityEventPending(event);
 		if (pending.pendingCount <= 0 && nextLockedCommunityArpMilestone(event) === void 0) return;
+		const nowMs = options.nowMs ?? Date.now();
+		const allArpPct = options.allArpPct ?? 0;
+		const playPlan = resolveCommunityEventPlayPlan(event, {
+			allArpWaitMs: options.allArpWaitMs ?? 0,
+			hasAllArpInventory: options.hasAllArpInventory === true,
+			hasAllArpEquipped: options.hasAllArpEquipped === true,
+			nowMs
+		});
 		const { text, later } = describeCommunityEventPendingParts(event, allArpPct);
 		const reasons = [];
 		if (later) reasons.push({ text: later });
 		if (event.libraryPending) reasons.push({ text: STEAM_LIBRARY_PENDING_HINT });
 		const todo = {
 			text: `Community Event: ${text}`,
-			urgency: communityEventTodoUrgency(event, pending, estimateNextCommunityUnlock(event, nowMs)?.etaMs)
+			urgency: communityEventTodoUrgency(event, pending, estimateNextCommunityUnlock(event, nowMs)?.etaMs, playPlan)
 		};
 		if (reasons.length > 0) todo.reasons = reasons;
 		todos.push(todo);
@@ -6425,7 +6575,13 @@
 				nowMs
 			});
 		}
-		pushCommunityEventTodo(buckets.other, siteState, settings, current?.allArpPct ?? 0, nowMs);
+		pushCommunityEventTodo(buckets.other, siteState, settings, {
+			allArpPct: current?.allArpPct ?? 0,
+			nowMs,
+			allArpWaitMs: waitMs,
+			hasAllArpInventory: result.hasAllArpOwned === true,
+			hasAllArpEquipped: result.hasAllArpEquipped === true
+		});
 		return {
 			beforeSwap: sortTodosByUtcDeadline(buckets.beforeSwap),
 			afterNow: sortTodosByUtcDeadline(buckets.afterNow),
@@ -6654,20 +6810,23 @@
 			later: laterUpgrades
 		};
 	}
-	function pushEquipPlanTodos(todos, options) {
-		const { best, siteState, isMatchingLoadout, isLocked, waitMs, hasOwnedAllArp, hasAllArpEquipped, upgrades } = options;
-		if (best && isMatchingLoadout) {
-			const equippedIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
-			todos.push(...upgradeTodosFor(upgrades, equippedIds));
-			return;
-		}
+	function pushLockedCommunityAllArpTodos(todos, options) {
+		const { siteState, isLocked, waitMs, hasOwnedAllArp, hasAllArpEquipped, nowMs = Date.now() } = options;
+		if (!hasOwnedAllArp || hasAllArpEquipped || !isLocked) return;
 		const event = siteState.communityEvent;
-		const pending = event && canEarnCommunityEventArp(event) ? breakDownCommunityEventPending(event) : void 0;
-		if (hasOwnedAllArp && !hasAllArpEquipped && isLocked && pending && pending.waitingPersonalArp > 0) {
+		if (!event || !canEarnCommunityEventArp(event)) return;
+		const pending = breakDownCommunityEventPending(event);
+		const playPlan = resolveCommunityEventPlayPlan(event, {
+			allArpWaitMs: waitMs,
+			hasAllArpInventory: hasOwnedAllArp,
+			hasAllArpEquipped,
+			nowMs
+		});
+		if (playPlan.shouldHoldPlayForAllArp && (pending.waitingPersonalArp > 0 || playPlan.needPlayMs > 0)) {
 			todos.push({
 				tone: "warn",
 				text: `Slots on cooldown (${formatMs(waitMs)} left)`,
-				reasons: [{ text: `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)` }],
+				reasons: [{ text: pending.waitingPersonalArp > 0 ? `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)` : `Equip All-ARP% before playing Community Event hours (next community unlock)` }],
 				urgency: {
 					kind: "schedule",
 					readyAtMs: waitMs,
@@ -6678,7 +6837,7 @@
 			});
 			return;
 		}
-		if (hasOwnedAllArp && !hasAllArpEquipped && isLocked && pending && event && pending.waitingCommunityArp > 0) todos.push({
+		if (pending.waitingCommunityArp > 0) todos.push({
 			tone: "muted",
 			text: `Slots on cooldown (${formatMs(waitMs)} left)`,
 			reasons: [{ text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})` }],
@@ -6689,6 +6848,12 @@
 				arp: pending.waitingCommunityArp
 			}
 		});
+	}
+	function pushEquipPlanTodos(todos, options) {
+		const { best, isMatchingLoadout, upgrades } = options;
+		if (!best || !isMatchingLoadout) return;
+		const equippedIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
+		todos.push(...upgradeTodosFor(upgrades, equippedIds));
 	}
 	function battlePassClaimCountLabel(readyAll, readyArp) {
 		if (readyArp <= 0) return readyAll === 1 ? "1 Battle Pass reward" : `${String(readyAll)} Battle Pass rewards`;
@@ -7256,13 +7421,8 @@
 		if (!discord) return [];
 		return [actionTodoToTask(discord.todo, "discord:poll")];
 	}
-	function provideEquip(context) {
-		const candidates = [];
-		const { result, settings, siteState, best, current, isMatchingLoadout, isLocked, plan, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, shouldDeferBattlePassClaim, hasPlannedAllArp, allArpSchedule, beforeSwapCount, nowMs } = context;
-		let equipTodoIndex = 0;
-		function pushEquipCandidate(todo, label) {
-			candidates.push(actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`));
-		}
+	function appendSwapOrPlanEquipTodos(pushEquipCandidate, context) {
+		const { result, settings, siteState, best, current, isMatchingLoadout, isLocked, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, beforeSwapCount, nowMs } = context;
 		if (best && isNeedsSwap) {
 			const swap = buildSwapEquipTodos({
 				best,
@@ -7280,20 +7440,40 @@
 			});
 			for (const todo of swap.immediate) pushEquipCandidate(todo, "swapNow");
 			for (const todo of swap.later) pushEquipCandidate(todo, "swapLater");
-		} else {
-			const equipTodos = [];
-			pushEquipPlanTodos(equipTodos, {
-				best,
-				siteState,
-				isMatchingLoadout,
-				isLocked,
-				waitMs,
-				hasOwnedAllArp,
-				hasAllArpEquipped,
-				upgrades: result.upgrades
-			});
-			for (const todo of equipTodos) pushEquipCandidate(todo, "plan");
+			return;
 		}
+		const equipTodos = [];
+		pushEquipPlanTodos(equipTodos, {
+			best,
+			siteState,
+			isMatchingLoadout,
+			isLocked,
+			waitMs,
+			hasOwnedAllArp,
+			hasAllArpEquipped,
+			upgrades: result.upgrades
+		});
+		for (const todo of equipTodos) pushEquipCandidate(todo, "plan");
+	}
+	function provideEquip(context) {
+		const candidates = [];
+		const { result, settings, siteState, best, isLocked, plan, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, shouldDeferBattlePassClaim, hasPlannedAllArp, allArpSchedule, nowMs } = context;
+		let equipTodoIndex = 0;
+		function pushEquipCandidate(todo, label) {
+			candidates.push(actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`));
+		}
+		const lockedCeTodos = [];
+		pushLockedCommunityAllArpTodos(lockedCeTodos, {
+			siteState,
+			isLocked,
+			waitMs,
+			hasOwnedAllArp,
+			hasAllArpEquipped,
+			nowMs
+		});
+		const hasLockedCeAllArp = lockedCeTodos.some((todo) => todo.tone === "warn");
+		for (const todo of lockedCeTodos) pushEquipCandidate(todo, "lockedCe");
+		appendSwapOrPlanEquipTodos(pushEquipCandidate, context);
 		const guardTodos = [];
 		pushAllArpGuardTodos(guardTodos, siteState, {
 			ownsAllArp: hasOwnedAllArp,
@@ -7302,7 +7482,7 @@
 			deferBattlePassClaims: shouldDeferBattlePassClaim,
 			hasPlannedAllArp,
 			hasDeferredAllArp: result.deferredAllArp !== void 0,
-			hasScheduledAllArp: allArpSchedule.hasScheduledAllArp,
+			hasScheduledAllArp: allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
 			allArpLoadout: result.allArpLoadout
 		});
 		for (const todo of guardTodos) pushEquipCandidate(todo, "guard");
@@ -11944,7 +12124,7 @@
 	}
 	function triggerAutoEquipOnSwapDue(source) {
 		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_8NYLGXd5(), autoEquip_8NYLGXd5_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_BImop4qr(), autoEquip_BImop4qr_exports)).then((autoEquip) => {
 			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
@@ -13472,7 +13652,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_C02BhCAW(), settingsPopup_C02BhCAW_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_Cs6L7uF_(), settingsPopup_Cs6L7uF__exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14436,7 +14616,7 @@
 		attachLoadoutDisplayOrder(data.result, data.settings);
 		gatheredCache.current = data;
 		scheduleBrowserNotifications(data);
-		Promise.resolve().then(() => (init_autoEquip_8NYLGXd5(), autoEquip_8NYLGXd5_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_BImop4qr(), autoEquip_BImop4qr_exports)).then((autoEquip) => {
 			autoEquip.scheduleAutoEquip(data);
 		});
 		return data;
@@ -16765,6 +16945,10 @@
 				await applyAsceCommunityHours(state);
 				await saveSiteState(state);
 			});
+			else if (location.pathname.includes("/steam/community-event")) watchCommunityEventPage(async (state) => {
+				await applyAsceCommunityHours(state);
+				await saveSiteState(state);
+			});
 			else (async () => {
 				const state = await refreshSiteStateFromPage();
 				await applyAsceCommunityHours(state);
@@ -16774,11 +16958,15 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_C_g71oP8 = __esmMin((() => {
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow, MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_Bv_MtpIP = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+		MS_PER_MINUTE = 6e4;
+		MS_PER_HOUR$1 = 36e5;
+		MS_PER_DAY$1 = 864e5;
+		TWITCH_MS_PER_ARP = MS_PER_MINUTE;
 		STEAM_FREE_CACHE_KEY = "steamAppFreeCache";
 		STEAM_FREE_TTL_PERMANENT_MS = 6048e5;
 		STEAM_FREE_TTL_PRICE_MS = 864e5;
@@ -17448,7 +17636,7 @@
 			"zorathian-cosmotheque",
 			"flux"
 		];
-		MS_PER_DAY$1 = 864e5;
+		MS_PER_DAY = 864e5;
 		STEAM_QUEST_STATUS_ID_PREFIX = "control-center__steam-quest-status-";
 		STEAM_LIBRARY_SYNC_LABEL = /^(Check Game|Visit Steam|Sync Games)$/i;
 		STEAM_OWNERSHIP_DENIAL = /do not own|don['’]t own|not in your steam library|not in your library|must own this game/i;
@@ -17464,6 +17652,8 @@
 		COMMUNITY_DECAY_TRUST = .5;
 		COMMUNITY_RATIO_FLAT_EPS = .03;
 		COMMUNITY_MAX_HOURS_PER_DAY = 8e4;
+		CHECK_ICON_SELECTOR = ".fa-check, .fa-check-circle, .fa-square-check, .bi-check, .bi-check-lg";
+		LOCK_ICON_SELECTOR = ".fa-lock, .fa-lock-alt, .fa-padlock, .bi-lock, .bi-lock-fill, .bi-padlock";
 		ASCE_CACHE_KEY = "asceCommunityHours";
 		ASCE_HOURS_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/stored_hours.json";
 		ASCE_CONFIG_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/configAWA.json";
@@ -17475,8 +17665,8 @@
 		ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
 		SETTINGS_KEY$1 = "artifactOptimizerSettings";
 		HOURS_PER_DAY = 24;
-		MS_PER_HOUR$1 = 36e5;
-		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR$1;
+		MS_PER_HOUR = 36e5;
+		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR;
 		DEFAULT_TWITCH_TITLE_PREFER_PATTERN = "drops";
 		TWITCH_PICK_RULES = [
 			"preferred",
@@ -17593,10 +17783,6 @@
 		CLAIM_QUEUE_GAP_MS = 1500;
 		claimEndpointCache = {};
 		BP_LIVE_SCRAPE_KEY = "ao-bp-live-scrape";
-		MS_PER_MINUTE = 6e4;
-		MS_PER_HOUR = 36e5;
-		MS_PER_DAY = 864e5;
-		TWITCH_MS_PER_ARP = MS_PER_MINUTE;
 		DAILY_QUEST_STATUS_SELECTORS = [
 			"[id^=\"control-center__daily-quest-status-\"]",
 			"[id^=\"control-center__daily-quests-status-\"]",
@@ -17679,7 +17865,7 @@
 			]
 		};
 		TIME_ON_SITE_DURATION_MS$2 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-		UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR;
+		UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR$1;
 		BP_CLAIM_BUFFER_MS = 6e5;
 		deferBattlePassCache = new WeakMap();
 		steamQuests = {
@@ -17928,7 +18114,7 @@
 			"timeOnSite"
 		]);
 		TIME_ON_SITE_DURATION_MS = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-		STEAM_WEEK_MS = 7 * MS_PER_DAY;
+		STEAM_WEEK_MS = 7 * MS_PER_DAY$1;
 		PLAN_PROVIDERS = [
 			provideCautions,
 			provideBattlePass,
@@ -19152,7 +19338,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_C_g71oP8();
+	init_panels_Bv_MtpIP();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";
 	var FILTER_STATE_ATTR = "data-awa-filter";

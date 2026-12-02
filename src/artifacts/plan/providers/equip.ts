@@ -6,6 +6,7 @@ import {
   buildSwapEquipTodos,
   deferredSteamTodo,
   pushEquipPlanTodos,
+  pushLockedCommunityAllArpTodos,
   shouldFoldDeferredSteam,
 } from '../equipTodos';
 import {
@@ -13,9 +14,10 @@ import {
   pushScheduledAllArpTodos,
 } from '../battlePassTodos';
 
-export function provideEquip(context: PlanContext): TaskCandidate[] {
-  const candidates: TaskCandidate[] = [];
-
+function appendSwapOrPlanEquipTodos(
+  pushEquipCandidate: (todo: ActionTodo, label: string) => void,
+  context: PlanContext,
+): void {
   const {
     result,
     settings,
@@ -24,24 +26,13 @@ export function provideEquip(context: PlanContext): TaskCandidate[] {
     current,
     isMatchingLoadout,
     isLocked,
-    plan,
     waitMs,
     isNeedsSwap,
     hasAllArpEquipped,
     hasOwnedAllArp,
-    shouldDeferBattlePassClaim,
-    hasPlannedAllArp,
-    allArpSchedule,
     beforeSwapCount,
     nowMs,
   } = context;
-
-  let equipTodoIndex = 0;
-  function pushEquipCandidate(todo: ActionTodo, label: string): void {
-    candidates.push(
-      actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`),
-    );
-  }
 
   if (best && isNeedsSwap) {
     const swap = buildSwapEquipTodos({
@@ -64,22 +55,68 @@ export function provideEquip(context: PlanContext): TaskCandidate[] {
     for (const todo of swap.later) {
       pushEquipCandidate(todo, 'swapLater');
     }
-  } else {
-    const equipTodos: ActionTodo[] = [];
-    pushEquipPlanTodos(equipTodos, {
-      best,
-      siteState,
-      isMatchingLoadout,
-      isLocked,
-      waitMs,
-      hasOwnedAllArp,
-      hasAllArpEquipped,
-      upgrades: result.upgrades,
-    });
-    for (const todo of equipTodos) {
-      pushEquipCandidate(todo, 'plan');
-    }
+    return;
   }
+
+  const equipTodos: ActionTodo[] = [];
+  pushEquipPlanTodos(equipTodos, {
+    best,
+    siteState,
+    isMatchingLoadout,
+    isLocked,
+    waitMs,
+    hasOwnedAllArp,
+    hasAllArpEquipped,
+    upgrades: result.upgrades,
+  });
+  for (const todo of equipTodos) {
+    pushEquipCandidate(todo, 'plan');
+  }
+}
+
+export function provideEquip(context: PlanContext): TaskCandidate[] {
+  const candidates: TaskCandidate[] = [];
+
+  const {
+    result,
+    settings,
+    siteState,
+    best,
+    isLocked,
+    plan,
+    waitMs,
+    isNeedsSwap,
+    hasAllArpEquipped,
+    hasOwnedAllArp,
+    shouldDeferBattlePassClaim,
+    hasPlannedAllArp,
+    allArpSchedule,
+    nowMs,
+  } = context;
+
+  let equipTodoIndex = 0;
+  function pushEquipCandidate(todo: ActionTodo, label: string): void {
+    candidates.push(
+      actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`),
+    );
+  }
+
+  // Always — flat "best" matching current used to skip this entirely.
+  const lockedCeTodos: ActionTodo[] = [];
+  pushLockedCommunityAllArpTodos(lockedCeTodos, {
+    siteState,
+    isLocked,
+    waitMs,
+    hasOwnedAllArp,
+    hasAllArpEquipped,
+    nowMs,
+  });
+  const hasLockedCeAllArp = lockedCeTodos.some((todo) => todo.tone === 'warn');
+  for (const todo of lockedCeTodos) {
+    pushEquipCandidate(todo, 'lockedCe');
+  }
+
+  appendSwapOrPlanEquipTodos(pushEquipCandidate, context);
 
   const guardTodos: ActionTodo[] = [];
   pushAllArpGuardTodos(guardTodos, siteState, {
@@ -89,7 +126,9 @@ export function provideEquip(context: PlanContext): TaskCandidate[] {
     deferBattlePassClaims: shouldDeferBattlePassClaim,
     hasPlannedAllArp,
     hasDeferredAllArp: result.deferredAllArp !== undefined,
-    hasScheduledAllArp: allArpSchedule.hasScheduledAllArp,
+    // Locked CE personal grind schedules All-ARP% even when flat wins weeklyArp.
+    hasScheduledAllArp:
+      allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
     allArpLoadout: result.allArpLoadout,
   });
   for (const todo of guardTodos) {

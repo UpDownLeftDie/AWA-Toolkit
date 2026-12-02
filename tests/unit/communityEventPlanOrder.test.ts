@@ -112,4 +112,98 @@ describe('Community Event action-plan order', () => {
     }
   });
 
+  it('lists Equip All-ARP% while slots are on cooldown even if flat is ARP-best', () => {
+    // Regression: matching flat loadout returned before the locked-CE warn,
+    // so "play 4h more" showed with no equip step.
+    vi.stubGlobal('location', { pathname: '/ucf/Giveaway' });
+    const nowMs = MIDDAY;
+    const snapshot = makeSnapshot(
+      [
+        makeArtifact('bali-arches', ArtifactTier.Interstellar, {
+          equippedPosition: 1,
+        }),
+        makeArtifact('chai-stones', ArtifactTier.Interstellar, {
+          equippedPosition: 2,
+        }),
+        makeArtifact('pn295', ArtifactTier.Interstellar, {
+          equippedPosition: 3,
+        }),
+        makeArtifact('zorathian-cosmotheque', ArtifactTier.Gold),
+        makeArtifact('flux', ArtifactTier.Interstellar),
+        makeArtifact('herkow-plasma-chamber', ArtifactTier.Interstellar),
+      ],
+      { slotLocks: { 1: true, 3: true } },
+    );
+    const settings = {
+      ...defaultArtifactSettings,
+      slotCooldowns: ([1, 2, 3] as const).map((position) => ({
+        position,
+        changedAt: new Date(nowMs - 6 * 3_600_000).toISOString(),
+        estimated: true as const,
+      })),
+    };
+    const state = {
+      capsScrapedAt: isoAt(nowMs),
+      caps: {
+        timeOnSite: 'capped' as const,
+        watchTwitch: 'capped' as const,
+        dailyCalendar: 'capped' as const,
+        dailyQuests: 'capped' as const,
+        discordPoll: 'capped' as const,
+        steamCommunityEvent: 'available' as const,
+        steamQuests: 'capped' as const,
+      },
+      gameVault: [],
+      communityEvent: {
+        scrapedAt: isoAt(nowMs),
+        url: '/steam/community-event/test',
+        title: 'Test Community Event',
+        isLive: true,
+        personalHours: 4,
+        communityHours: 86_000,
+        communityHoursCap: 100_000,
+        communityHoursSamples: [],
+        communityHoursSource: 'asce' as const,
+        milestones: [
+          {
+            index: 8,
+            personalHoursRequired: 8,
+            communityHoursRequired: 80_000,
+            arpReward: 90,
+            rewardLabel: '90 ARP',
+            isCommunityUnlocked: true,
+            isAwarded: false,
+          },
+        ],
+        pendingArp: 90,
+        awardedArp: 0,
+        playEligibility: 'eligible' as const,
+      },
+    };
+
+    const result = optimize(buildContext(snapshot, settings, state, nowMs));
+    expect(result.hasAllArpOwned).toBe(true);
+    expect(result.hasAllArpEquipped).toBe(false);
+
+    const todos = buildActionPlan(result, settings, state, nowMs);
+    const numbered = todos.filter((todo) => todo.kind !== 'caution');
+    const equipIdx = numbered.findIndex(
+      (todo) =>
+        /Slots on cooldown/i.test(todo.text) &&
+        todo.reasons?.some((reason) =>
+          /Equip All-ARP% before playing Community Event hours/i.test(
+            reason.text,
+          ),
+        ),
+    );
+    const ceIdx = numbered.findIndex(
+      (todo) =>
+        /Community Event/i.test(todo.text) && !/Slots on cooldown/i.test(todo.text),
+    );
+
+    expect(equipIdx).toBeGreaterThanOrEqual(0);
+    expect(ceIdx).toBeGreaterThanOrEqual(0);
+    expect(equipIdx).toBeLessThan(ceIdx);
+  });
 });
+

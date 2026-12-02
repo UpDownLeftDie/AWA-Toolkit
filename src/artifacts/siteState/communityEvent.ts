@@ -1,3 +1,4 @@
+import { MS_PER_DAY, MS_PER_HOUR } from '../../core/time';
 import { firstNonEmpty } from '../../pageGlobals';
 import { scrapeSteamAppIdFromDocument } from '../steamApp';
 import type { ArpLogState } from './arpLog';
@@ -199,11 +200,19 @@ export function applySequentialCommunityAwards(
   });
 }
 
+/**
+Infer personal hours from awarded gates only when the page gave us nothing.
+Never raise a positive scrape — stale/false awards used to inflate past
+padlocked gates and zero `waitingPersonalArp`.
+*/
 function personalHoursFromMilestones(
   milestones: CommunityEventMilestone[],
   scrapedHours: number,
 ): number {
-  let hours = scrapedHours;
+  if (scrapedHours > 0) {
+    return scrapedHours;
+  }
+  let hours = 0;
   for (const milestone of milestones) {
     if (
       milestone.isAwarded &&
@@ -213,6 +222,67 @@ function personalHoursFromMilestones(
     }
   }
   return hours;
+}
+
+/**
+Awarded flags that require more personal hours than we have cannot be real.
+Clears inherited false awards so community-unlocked ARP returns to
+`waitingPersonalArp` (All-ARP% before the grind).
+*/
+function revokeAwardsExceedingPersonalHours(
+  milestones: CommunityEventMilestone[],
+  personalHours: number,
+): CommunityEventMilestone[] {
+  return milestones.map((milestone) => {
+    if (
+      !milestone.isAwarded ||
+      milestone.arpReward <= 0 ||
+      isPersonalHoursMet(milestone, personalHours)
+    ) {
+      return milestone;
+    }
+    return { ...milestone, isAwarded: false };
+  });
+}
+
+/**
+Community-unlocked + not awarded ⇒ personal hours are still below that gate.
+Caps carried-forward / inflated hours so padlocked ARP stays pending.
+*/
+function personalHoursCapFromUnlockedUnawarded(
+  milestones: CommunityEventMilestone[],
+  communityHours: number | undefined,
+): number | undefined {
+  let minRequired: number | undefined;
+  for (const milestone of milestones) {
+    if (
+      milestone.isAwarded ||
+      milestone.arpReward <= 0 ||
+      milestone.personalHoursRequired <= 0 ||
+      !isCommunityGateMet(milestone, communityHours)
+    ) {
+      continue;
+    }
+    minRequired =
+      minRequired === undefined
+        ? milestone.personalHoursRequired
+        : Math.min(minRequired, milestone.personalHoursRequired);
+  }
+  return minRequired === undefined ? undefined : Math.max(0, minRequired - 1);
+}
+
+function resolvePersonalHoursAfterMerge(
+  milestones: CommunityEventMilestone[],
+  personalHours: number,
+  communityHours: number | undefined,
+): { milestones: CommunityEventMilestone[]; personalHours: number } {
+  let hours = personalHours;
+  const cap = personalHoursCapFromUnlockedUnawarded(milestones, communityHours);
+  if (cap !== undefined && hours > cap) {
+    hours = cap;
+  }
+  const nextMilestones = revokeAwardsExceedingPersonalHours(milestones, hours);
+  return { milestones: nextMilestones, personalHours: hours };
 }
 
 export function isPersonalHoursMet(
@@ -357,6 +427,190 @@ export function describeCommunityEventPending(
 ): string {
   const { text, later } = describeCommunityEventPendingParts(event, allArpPct);
   return later ? `${text} (${later})` : text;
+}
+
+/**
+Wall-clock ms of personal play still needed for any unawarded ARP milestone.
+*/
+export function communityEventPersonalNeedMs(
+  event: CommunityEventState,
+): number {
+  let needHours = 0;
+  for (const milestone of event.milestones) {
+    if (
+      milestone.isAwarded ||
+      milestone.arpReward <= 0 ||
+      isPersonalHoursMet(milestone, event.personalHours)
+    ) {
+      continue;
+    }
+    if (milestone.personalHoursRequired > needHours) {
+      needHours = milestone.personalHoursRequired;
+    }
+  }
+  return Math.max(0, needHours - event.personalHours) * MS_PER_HOUR;
+}
+
+/**
+Earliest ms-from-now to start personal grind so hours are met when a still-
+locked community ARP gate unlocks (`eta - personalRemaining`).
+*/
+export function communityEventPlayStartByMs(
+  event: CommunityEventState,
+  nowMs = Date.now(),
+): number | undefined {
+  let earliest: number | undefined;
+  for (const milestone of event.milestones) {
+    if (
+      milestone.isAwarded ||
+      milestone.arpReward <= 0 ||
+      isPersonalHoursMet(milestone, event.personalHours) ||
+      isCommunityGateMet(milestone, event.communityHours)
+    ) {
+      continue;
+    }
+    const target = milestone.communityHoursRequired;
+    if (target === undefined) {
+      continue;
+    }
+    const eta = estimateCommunityUnlockAt(event, target, nowMs);
+    if (eta === undefined) {
+      continue;
+    }
+    const needMs =
+      Math.max(0, milestone.personalHoursRequired - event.personalHours) *
+      MS_PER_HOUR;
+    const startBy = eta.etaMs - needMs;
+    earliest =
+      earliest === undefined ? startBy : Math.min(earliest, startBy);
+  }
+  return earliest;
+}
+
+export interface CommunityEventPlayPlan {
+  needPlayMs: number;
+  /**
+  After All-ARP% is on, start grinding by this ms-from-now to finish
+  personal as the next community ARP gate unlocks. Undefined when no such
+  dual-gate deadline. Informative only — never forces a flat-rate grind.
+  */
+  startByMs?: number;
+  nextCommunityEtaMs?: number;
+  /**
+  Hold CE play until All-ARP% can equip. Late claim with All-ARP% beats
+  flat-at-unlock; finishing personal early just idles on the community gate.
+  */
+  shouldHoldPlayForAllArp: boolean;
+}
+
+/**
+Ms-from-now when both gates are met if personal grind starts at `waitMs`.
+Undefined when the milestone is already fully met (scrape lag) or an ETA
+cannot be estimated for a still-locked community gate.
+*/
+function communityEventMilestoneClaimAtMs(
+  event: CommunityEventState,
+  milestone: CommunityEventMilestone,
+  waitMs: number,
+  nowMs: number,
+): number | undefined {
+  if (milestone.isAwarded || milestone.arpReward <= 0) {
+    return undefined;
+  }
+  const isPersonalMet = isPersonalHoursMet(milestone, event.personalHours);
+  const isCommunityMet = isCommunityGateMet(milestone, event.communityHours);
+  if (isPersonalMet && isCommunityMet) {
+    return undefined;
+  }
+  const needPlayMs = isPersonalMet
+    ? 0
+    : Math.max(0, milestone.personalHoursRequired - event.personalHours) *
+      MS_PER_HOUR;
+  if (isCommunityMet) {
+    return waitMs + needPlayMs;
+  }
+  const target = milestone.communityHoursRequired;
+  if (target === undefined) {
+    return undefined;
+  }
+  const eta = estimateCommunityUnlockAt(event, target, nowMs);
+  if (eta === undefined) {
+    return undefined;
+  }
+  return Math.max(waitMs + needPlayMs, eta.etaMs);
+}
+
+/**
+CE ARP that becomes claimable while a loadout worn after `waitMs` for
+`horizonMs` (typically a 24h lock).
+
+Assumes personal grind starts when the loadout goes on. Dual-gate
+milestones count when `max(waitMs + personalNeed, communityEta)` lands
+inside the wear window — so an earlier All-ARP% equip can capture an
+upcoming unlock (and its % boost) that a later flat window would miss.
+Both-gates-already-met is scrape lag and is not scored here.
+*/
+export function communityEventClaimableArpInWearWindow(
+  event: CommunityEventState,
+  waitMs = 0,
+  horizonMs = MS_PER_DAY,
+  nowMs = Date.now(),
+): number {
+  if (!event.isLive || !canEarnCommunityEventArp(event)) {
+    return 0;
+  }
+  let arp = 0;
+  for (const milestone of event.milestones) {
+    const claimAt = communityEventMilestoneClaimAtMs(
+      event,
+      milestone,
+      waitMs,
+      nowMs,
+    );
+    if (claimAt !== undefined && claimAt >= waitMs && claimAt <= waitMs + horizonMs) {
+      arp += milestone.arpReward;
+    }
+  }
+  return arp;
+}
+
+/**
+Whether to hold personal CE hours for All-ARP%.
+
+Always hold when All-ARP% is owned and unequipped: boosted claim later
+outweighs flat claim at community unlock, and already-unlocked personal
+ARP must not be cashed without the boost.
+*/
+export function resolveCommunityEventPlayPlan(
+  event: CommunityEventState,
+  options: {
+    allArpWaitMs: number;
+    hasAllArpInventory: boolean;
+    hasAllArpEquipped: boolean;
+    nowMs?: number;
+  },
+): CommunityEventPlayPlan {
+  const nowMs = options.nowMs ?? Date.now();
+  const needPlayMs = communityEventPersonalNeedMs(event);
+  const startByMs = communityEventPlayStartByMs(event, nowMs);
+  const nextCommunityEtaMs = estimateNextCommunityUnlock(event, nowMs)?.etaMs;
+  /*
+  Slot wait (`allArpWaitMs`) does not override hold: a boosted late claim
+  still beats flat-at-unlock, and finishing personal early just idles on
+  the community gate. Kept on the options bag for callers / future
+  event-end checks.
+  */
+  const shouldHoldPlayForAllArp =
+    needPlayMs > 0 &&
+    options.hasAllArpInventory &&
+    !options.hasAllArpEquipped;
+
+  return {
+    needPlayMs,
+    ...(startByMs !== undefined && { startByMs }),
+    ...(nextCommunityEtaMs !== undefined && { nextCommunityEtaMs }),
+    shouldHoldPlayForAllArp,
+  };
 }
 
 export function describeCommunityEventPendingParts(
@@ -708,7 +962,10 @@ function inferPersonalHoursRequired(
   existing: CommunityEventMilestone[],
 ): number {
   const known = existing
-    .filter((milestone) => milestone.arpReward > 0)
+    .filter(
+      (milestone) =>
+        milestone.arpReward > 0 && milestone.personalHoursRequired > 0,
+    )
     .map((milestone) => milestone.personalHoursRequired);
   return known.length === 0 ? 1 : Math.max(...known);
 }
@@ -819,21 +1076,29 @@ function carryForwardCommunityEventFields(
     next.personalHours = previous.personalHours;
   }
   if (isSameEvent && previous) {
-    next.milestones = applySequentialCommunityAwards(
+    const mergedMilestones = applySequentialCommunityAwards(
       applyCommunityHoursUnlocks(
         mergeCommunityEventMilestones(next.milestones, previous.milestones),
         next.communityHours,
       ),
     );
-    next.personalHours = personalHoursFromMilestones(
-      next.milestones,
+    const hours = personalHoursFromMilestones(
+      mergedMilestones,
       next.personalHours,
     );
+    const resolved = resolvePersonalHoursAfterMerge(
+      mergedMilestones,
+      hours,
+      next.communityHours,
+    );
+    next.milestones = resolved.milestones;
+    next.personalHours = resolved.personalHours;
     next.pendingArp = computePendingCommunityEventArp(
       next.personalHours,
       next.milestones,
       next.communityHours,
     );
+    next.awardedArp = computeAwardedCommunityEventArp(next.milestones);
   }
   const shouldKeepPlayEligible =
     next.personalHours > 0 ||
@@ -1302,22 +1567,61 @@ export function sumCommunityEventRewardsFromArpLog(
 }
 
 /**
+When the log has receipts, drop Awarded flags that the log cannot cover
+(in index order). Stale false awards from inflated personal hours were
+wiping `waitingPersonalArp` across refreshes.
+*/
+function alignAwardsToReceivedLog(
+  milestones: CommunityEventMilestone[],
+  receivedArp: number,
+): CommunityEventMilestone[] {
+  let remaining = receivedArp;
+  return milestones.map((milestone) => {
+    if (!milestone.isAwarded || milestone.arpReward <= 0) {
+      return milestone;
+    }
+    if (remaining >= milestone.arpReward) {
+      remaining -= milestone.arpReward;
+      return milestone;
+    }
+    return { ...milestone, isAwarded: false };
+  });
+}
+
+/**
 Cross-check event-page award flags against ARP Log receipts.
-Marks personal-met milestones as awarded when log ARP still accounts for
-their base reward (handles stale scrapes / missing Community Unlocked flags).
-Receipt in the log implies both gates were met at award time.
+Marks milestones as awarded when log ARP still accounts for their base
+reward and both gates already look met (handles stale scrapes).
+
+Do not invent community unlocks from leftover log ARP — All-ARP% boosted
+receipts are larger than base sums and would otherwise mark unearned
+personal-gated milestones awarded, wiping `waitingPersonalArp`.
 */
 export function reconcileCommunityEventWithArpLog(
   event: CommunityEventState,
   arpLog: ArpLogState | undefined,
 ): CommunityEventState {
   const receivedArpFromLog = sumCommunityEventRewardsFromArpLog(arpLog);
-  const milestones = event.milestones
+  let milestones = event.milestones
     .map((milestone) => ({
       ...milestone,
       isCommunityUnlocked: milestone.isCommunityUnlocked || milestone.isAwarded,
     }))
     .toSorted((left, right) => left.index - right.index);
+
+  if (receivedArpFromLog > 0) {
+    milestones = alignAwardsToReceivedLog(milestones, receivedArpFromLog);
+  }
+
+  // Cap inflated personal hours now that false awards are cleared and
+  // community-unlocked padlocked gates are visible again.
+  let resolved = resolvePersonalHoursAfterMerge(
+    milestones,
+    event.personalHours,
+    event.communityHours,
+  );
+  milestones = resolved.milestones.map((milestone) => ({ ...milestone }));
+  const personalHours = resolved.personalHours;
 
   let remainingReceived = receivedArpFromLog;
   for (const milestone of milestones) {
@@ -1330,32 +1634,33 @@ export function reconcileCommunityEventWithArpLog(
     if (
       milestone.isAwarded ||
       milestone.arpReward <= 0 ||
-      !isPersonalHoursMet(milestone, event.personalHours) ||
+      !isPersonalHoursMet(milestone, personalHours) ||
+      !isCommunityGateMet(milestone, event.communityHours) ||
       remainingReceived < milestone.arpReward
     ) {
       continue;
     }
-    // Log receipt means the milestone already auto-awarded (both gates were met).
+    // Log receipt + both gates met — milestone already auto-awarded.
     milestone.isAwarded = true;
-    milestone.isCommunityUnlocked = true;
     remainingReceived -= milestone.arpReward;
   }
 
-  const nextMilestones = applySequentialCommunityAwards(milestones);
-  const hours = personalHoursFromMilestones(
-    nextMilestones,
-    event.personalHours,
+  const awardedMilestones = applySequentialCommunityAwards(milestones);
+  resolved = resolvePersonalHoursAfterMerge(
+    awardedMilestones,
+    personalHours,
+    event.communityHours,
   );
   const next: CommunityEventState = {
     ...event,
-    personalHours: hours,
-    milestones: nextMilestones,
+    personalHours: resolved.personalHours,
+    milestones: resolved.milestones,
     pendingArp: computePendingCommunityEventArp(
-      hours,
-      nextMilestones,
+      resolved.personalHours,
+      resolved.milestones,
       event.communityHours,
     ),
-    awardedArp: computeAwardedCommunityEventArp(nextMilestones),
+    awardedArp: computeAwardedCommunityEventArp(resolved.milestones),
   };
   if (receivedArpFromLog > 0) {
     next.receivedArpFromLog = receivedArpFromLog;
@@ -1385,6 +1690,34 @@ function parseLeadingCount(text: string, unit: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
+const CHECK_ICON_SELECTOR =
+  '.fa-check, .fa-check-circle, .fa-square-check, .bi-check, .bi-check-lg';
+const LOCK_ICON_SELECTOR =
+  '.fa-lock, .fa-lock-alt, .fa-padlock, .bi-lock, .bi-lock-fill, .bi-padlock';
+
+function hasLabeledRowCheck(scope: Element): boolean {
+  return (
+    Boolean(scope.querySelector(CHECK_ICON_SELECTOR)) ||
+    /[✓✔]/.test(scope.textContent)
+  );
+}
+
+function hasLabeledRowLock(scope: Element): boolean {
+  const text = scope.textContent;
+  return (
+    Boolean(scope.querySelector(LOCK_ICON_SELECTOR)) ||
+    text.includes('🔒') ||
+    text.includes('🔏')
+  );
+}
+
+/**
+True when the Personal/Community row itself shows a check.
+
+Never fall back to the whole carousel cell — a Community ✓ on the same card
+would mark Personal complete and inflate `personalHours` past padlocked
+gates, zeroing `waitingPersonalArp` (All-ARP% never schedules for the grind).
+*/
 function isLabeledRowComplete(cell: Element, label: string): boolean {
   const needle = `${label}:`;
   const other = label === 'Personal' ? 'Community:' : 'Personal:';
@@ -1394,14 +1727,10 @@ function isLabeledRowComplete(cell: Element, label: string): boolean {
       return text.includes(needle) && !text.includes(other);
     },
   );
-  const scope = row ?? cell;
-  return (
-    Boolean(
-      scope.querySelector(
-        '.fa-check, .fa-check-circle, .fa-square-check, .bi-check, .bi-check-lg',
-      ),
-    ) || /[✓✔]/.test(scope.textContent)
-  );
+  if (!row || hasLabeledRowLock(row)) {
+    return false;
+  }
+  return hasLabeledRowCheck(row);
 }
 
 function milestoneCellText(cell: Element): string {
@@ -1428,7 +1757,9 @@ function parseMilestoneCell(
     return undefined;
   }
 
-  const personalHoursRequired = parseLabeledHours(text, 'Personal') ?? 0;
+  // Milestone N is usually N personal hours when the label fails to parse.
+  // Never default to 0 — that makes every gate look personal-met.
+  const personalHoursRequired = parseLabeledHours(text, 'Personal') ?? index;
   const communityHours = parseLabeledHours(text, 'Community');
   const rawHeading = firstNonEmpty(
     cell.querySelector(':scope h3')?.textContent.trim(),
@@ -1711,28 +2042,33 @@ export function scrapeCommunityEventFromDocument(
 
   milestones.sort((left, right) => left.index - right.index);
   const awardedMilestones = applySequentialCommunityAwards(milestones);
+  const titleMatch = parseCommunityEventTitle(document_);
+  const progress = parseCommunityEventProgress(document_);
   const safeHours = personalHoursFromMilestones(
     awardedMilestones,
     personalHoursFloor,
   );
-  const titleMatch = parseCommunityEventTitle(document_);
-  const progress = parseCommunityEventProgress(document_);
+  const resolved = resolvePersonalHoursAfterMerge(
+    awardedMilestones,
+    safeHours,
+    progress.communityHours,
+  );
   const playEligibility = scrapeSteamPlayEligibilityFromDocument(document_, {
-    personalHours: safeHours,
+    personalHours: resolved.personalHours,
   });
   const steamAppId = scrapeSteamAppIdFromDocument(document_);
   const state: CommunityEventState = {
     scrapedAt: new Date().toISOString(),
     url,
     isLive,
-    personalHours: safeHours,
-    milestones: awardedMilestones,
+    personalHours: resolved.personalHours,
+    milestones: resolved.milestones,
     pendingArp: computePendingCommunityEventArp(
-      safeHours,
-      awardedMilestones,
+      resolved.personalHours,
+      resolved.milestones,
       progress.communityHours,
     ),
-    awardedArp: computeAwardedCommunityEventArp(awardedMilestones),
+    awardedArp: computeAwardedCommunityEventArp(resolved.milestones),
     playEligibility,
   };
   if (steamAppId !== undefined) {
@@ -1748,6 +2084,80 @@ export function scrapeCommunityEventFromDocument(
     state.communityHoursCap = progress.communityHoursCap;
   }
   return state;
+}
+
+/**
+Carousel + personal hours are filled client-side. Scraping at document-start
+(or before `#personal-hours` paints) under-counts pending ARP and skips
+All-ARP% scheduling for the personal grind.
+*/
+export function isCommunityEventDocumentReady(document_: Document): boolean {
+  if (!document_.querySelector('.carousel-cell')) {
+    return false;
+  }
+  const hours = document_
+    .querySelector('#personal-hours')
+    ?.textContent.trim();
+  if (hours && /\d/.test(hours)) {
+    return true;
+  }
+  // SSR / fetch: minutes are inlined even when the span is still empty.
+  const scripts = [...document_.querySelectorAll('script:not([src])')]
+    .map((script) => script.textContent)
+    .join('\n');
+  return /personalPlaytime\s*=\s*\d+/i.test(scripts);
+}
+
+export function communityEventSignature(document_: Document): string {
+  if (!isCommunityEventDocumentReady(document_)) {
+    return '';
+  }
+  const path =
+    typeof location === 'undefined' ? '/steam/community-event' : location.pathname;
+  const event = scrapeCommunityEventFromDocument(document_, path);
+  return [
+    event.personalHours,
+    event.communityHours ?? '',
+    event.pendingArp,
+    event.awardedArp,
+    event.milestones
+      .map(
+        (milestone) =>
+          `${milestone.index}:${milestone.isAwarded ? 1 : 0}:${milestone.isCommunityUnlocked ? 1 : 0}:${milestone.arpReward}`,
+      )
+      .join(','),
+  ].join('|');
+}
+
+export async function waitForCommunityEventDocument(
+  timeoutMs = 12_000,
+): Promise<void> {
+  if (isCommunityEventDocumentReady(document)) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let isSettled = false;
+    const observer = new MutationObserver(() => {
+      if (isCommunityEventDocumentReady(document)) {
+        finish();
+      }
+    });
+    const timer = setTimeout(finish, timeoutMs);
+    function finish(): void {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    }
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
 }
 
 export function scrapeCommunityEvent(): CommunityEventState | undefined {

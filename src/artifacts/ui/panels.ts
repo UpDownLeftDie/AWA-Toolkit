@@ -12,6 +12,7 @@ import {
   waitForControlCenterDocument,
   watchArpLogPage,
   watchBattlePassPage,
+  watchCommunityEventPage,
   watchControlCenterPage,
 } from "../siteState";
 import {
@@ -1646,6 +1647,11 @@ export function initArtifactOptimizer(): void {
       })();
     } else if (location.pathname.includes("/arp-log")) {
       watchArpLogPage(async (state) => {
+        await applyAsceCommunityHours(state);
+        await saveSiteState(state);
+      });
+    } else if (location.pathname.includes("/steam/community-event")) {
+      watchCommunityEventPage(async (state) => {
         await applyAsceCommunityHours(state);
         await saveSiteState(state);
       });

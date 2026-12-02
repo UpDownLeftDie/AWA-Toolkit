@@ -2,14 +2,11 @@ import type { OwnedArtifact } from '../scraper';
 import { COOLDOWN_MS } from '../settings';
 import {
   battlePassClaimableArp,
-  breakDownCommunityEventPending,
   canAffordVaultPrice,
   canEarnCommunityEventArp,
-  estimateCommunityUnlockAt,
+  communityEventClaimableArpInWearWindow,
   gameVaultCatalogPrice,
-  isCommunityGateMet,
   isGameVaultCurrentlyOpen,
-  isPersonalHoursMet,
   vaultPayArp,
   type SiteState,
 } from '../siteState';
@@ -84,49 +81,25 @@ export function isAllArpLockWorthBattlePassBoost(
 /**
 Community Event ARP that this 24h lock will still be wearing when it grants.
 
-Personal-hours-not-met: player-controlled — score it (equip All-ARP% first).
-Waiting-on-community: per milestone, only if that gate's ASCE ETA lands
-while this loadout is worn (`waitMs` until equip, then 24h). 75k in ~16h
-with a 12h lock is a miss; 75k after a 16h wait still counts. The award
-fires on whatever is equipped; All-ARP% is the only boost (Megumin FAQ).
-Watch Twitch repeats daily — it must not beat this one-shot. Unknown ETA
-stays unscored. Both-gates-met is scrape lag — ignore.
-
-Delegates to the steamCommunityEvent activity module.
+Includes dual-gate milestones whose claim lands in-window if personal grind
+starts at equip (`max(waitMs + personalNeed, communityEta)`). All-ARP% is
+the only boost on the award (Megumin FAQ). Both-gates-met is scrape lag.
 */
 export function communityEventArpInSwapWindow(
   siteState: SiteState,
   waitMs = 0,
+  nowMs = Date.now(),
 ): number {
   const event = siteState.communityEvent;
   if (!event?.isLive || !canEarnCommunityEventArp(event)) {
     return 0;
   }
-  const pending = breakDownCommunityEventPending(event);
-  let arp = pending.waitingPersonalArp;
-  for (const milestone of event.milestones) {
-    if (
-      milestone.isAwarded ||
-      milestone.arpReward <= 0 ||
-      !isPersonalHoursMet(milestone, event.personalHours) ||
-      isCommunityGateMet(milestone, event.communityHours)
-    ) {
-      continue;
-    }
-    const target = milestone.communityHoursRequired;
-    if (target === undefined) {
-      continue;
-    }
-    const eta = estimateCommunityUnlockAt(event, target);
-    if (
-      eta !== undefined &&
-      eta.etaMs >= waitMs &&
-      eta.etaMs <= waitMs + COOLDOWN_MS
-    ) {
-      arp += milestone.arpReward;
-    }
-  }
-  return arp;
+  return communityEventClaimableArpInWearWindow(
+    event,
+    waitMs,
+    COOLDOWN_MS,
+    nowMs,
+  );
 }
 
 /**

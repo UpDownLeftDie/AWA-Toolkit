@@ -18,16 +18,16 @@ import {
   type ActivityKey,
   breakDownCommunityEventPending,
   canEarnCommunityEventArp,
+  communityEventPersonalNeedMs,
   describeCommunityEventPendingParts,
   estimateNextCommunityUnlock,
   isActivityAvailable,
   isActivityPending,
-  isCommunityGateMet,
-  isPersonalHoursMet,
   nextLockedCommunityArpMilestone,
   remainingDailyQuestRows,
   remainingSteamQuestRewards,
   remainingSteamQuestRows,
+  resolveCommunityEventPlayPlan,
   type SiteState,
   twitchWatchRemainingMs,
 } from '../siteState';
@@ -1033,41 +1033,28 @@ function isSequencedActivityDue(
 
 // ── Community event todo ───────────────────────────────────────────────
 
-function waitingPersonalPlayMs(
-  event: NonNullable<SiteState['communityEvent']>,
-): number {
-  let needHours = 0;
-  for (const milestone of event.milestones) {
-    if (
-      milestone.isAwarded ||
-      milestone.arpReward <= 0 ||
-      !isCommunityGateMet(milestone, event.communityHours) ||
-      isPersonalHoursMet(milestone, event.personalHours)
-    ) {
-      continue;
-    }
-    if (milestone.personalHoursRequired > needHours) {
-      needHours = milestone.personalHoursRequired;
-    }
-  }
-  return Math.max(0, needHours - event.personalHours) * 3_600_000;
-}
-
 function communityEventTodoUrgency(
   event: NonNullable<SiteState['communityEvent']>,
   pending: ReturnType<typeof breakDownCommunityEventPending>,
   etaMs: number | undefined,
+  playPlan: ReturnType<typeof resolveCommunityEventPlayPlan>,
 ): ActionTodoUrgency {
-  if (pending.waitingPersonalArp > 0) {
-    // After All-ARP% equip — not before. Ranking "before" put "play 4h more"
-    // above the equip step that says to gear up first. Duration is the grind
-    // window so shorter UTC-capped work (Twitch) still ranks ahead of CE hours.
+  const needPlayMs =
+    playPlan.needPlayMs > 0
+      ? playPlan.needPlayMs
+      : communityEventPersonalNeedMs(event);
+  if (needPlayMs > 0 || pending.waitingPersonalArp > 0) {
+    const arp = Math.max(
+      pending.waitingPersonalArp,
+      pending.waitingCommunityArp,
+    );
+    // Hold for All-ARP% → chain after equip; otherwise play now.
     return actionUrgency({
       kind: 'action',
       readyAtMs: 0,
-      durationMs: waitingPersonalPlayMs(event),
-      arp: pending.waitingPersonalArp,
-      chain: 'after',
+      durationMs: needPlayMs,
+      arp: arp > 0 ? arp : pending.waitingPersonalArp,
+      chain: playPlan.shouldHoldPlayForAllArp ? 'after' : 'before',
     });
   }
   const waitingArp =
@@ -1095,8 +1082,13 @@ function pushCommunityEventTodo(
   todos: ActionTodo[],
   siteState: SiteState,
   settings: ArtifactOptimizerSettings,
-  allArpPct = 0,
-  nowMs = Date.now(),
+  options: {
+    allArpPct?: number;
+    nowMs?: number;
+    allArpWaitMs?: number;
+    hasAllArpInventory?: boolean;
+    hasAllArpEquipped?: boolean;
+  } = {},
 ): void {
   const event = siteState.communityEvent;
   if (
@@ -1113,6 +1105,14 @@ function pushCommunityEventTodo(
   ) {
     return;
   }
+  const nowMs = options.nowMs ?? Date.now();
+  const allArpPct = options.allArpPct ?? 0;
+  const playPlan = resolveCommunityEventPlayPlan(event, {
+    allArpWaitMs: options.allArpWaitMs ?? 0,
+    hasAllArpInventory: options.hasAllArpInventory === true,
+    hasAllArpEquipped: options.hasAllArpEquipped === true,
+    nowMs,
+  });
   const { text, later } = describeCommunityEventPendingParts(event, allArpPct);
   const reasons: ActionTodoReason[] = [];
   if (later) {
@@ -1127,6 +1127,7 @@ function pushCommunityEventTodo(
       event,
       pending,
       estimateNextCommunityUnlock(event, nowMs)?.etaMs,
+      playPlan,
     ),
   };
   if (reasons.length > 0) {
@@ -1257,13 +1258,13 @@ export function buildSequencedActivityTodos(
     }
   }
 
-  pushCommunityEventTodo(
-    buckets.other,
-    siteState,
-    settings,
-    current?.allArpPct ?? 0,
+  pushCommunityEventTodo(buckets.other, siteState, settings, {
+    allArpPct: current?.allArpPct ?? 0,
     nowMs,
-  );
+    allArpWaitMs: waitMs,
+    hasAllArpInventory: result.hasAllArpOwned === true,
+    hasAllArpEquipped: result.hasAllArpEquipped === true,
+  });
 
   return {
     beforeSwap: sortTodosByUtcDeadline(buckets.beforeSwap),

@@ -18,6 +18,7 @@ import {
   canEarnCommunityEventArp,
   isActivityAvailable,
   isActivityPending,
+  resolveCommunityEventPlayPlan,
   type SiteState,
 } from '../siteState';
 import {
@@ -543,56 +544,56 @@ export function buildSwapEquipTodos(options: {
   };
 }
 
-export function pushEquipPlanTodos(
+/**
+Slots locked + CE personal ARP: always hold the grind for All-ARP% (boosted
+late claim beats flat-at-unlock).
+*/
+export function pushLockedCommunityAllArpTodos(
   todos: ActionTodo[],
   options: {
-    best: NonNullable<OptimizerResult['best']> | undefined;
     siteState: SiteState;
-    isMatchingLoadout: boolean;
     isLocked: boolean;
     waitMs: number;
     hasOwnedAllArp: boolean;
     hasAllArpEquipped: boolean;
-    upgrades: UpgradeSuggestion[];
+    nowMs?: number;
   },
 ): void {
   const {
-    best,
     siteState,
-    isMatchingLoadout,
     isLocked,
     waitMs,
     hasOwnedAllArp,
     hasAllArpEquipped,
-    upgrades,
+    nowMs = Date.now(),
   } = options;
-
-  if (best && isMatchingLoadout) {
-    const equippedIds = new Set(
-      best.artifacts.map((artifact) => artifact.instanceId),
-    );
-    todos.push(...upgradeTodosFor(upgrades, equippedIds));
+  if (!hasOwnedAllArp || hasAllArpEquipped || !isLocked) {
     return;
   }
-
   const event = siteState.communityEvent;
-  const pending =
-    event && canEarnCommunityEventArp(event)
-      ? breakDownCommunityEventPending(event)
-      : undefined;
+  if (!event || !canEarnCommunityEventArp(event)) {
+    return;
+  }
+  const pending = breakDownCommunityEventPending(event);
+  const playPlan = resolveCommunityEventPlayPlan(event, {
+    allArpWaitMs: waitMs,
+    hasAllArpInventory: hasOwnedAllArp,
+    hasAllArpEquipped,
+    nowMs,
+  });
   if (
-    hasOwnedAllArp &&
-    !hasAllArpEquipped &&
-    isLocked &&
-    pending &&
-    pending.waitingPersonalArp > 0
+    playPlan.shouldHoldPlayForAllArp &&
+    (pending.waitingPersonalArp > 0 || playPlan.needPlayMs > 0)
   ) {
     todos.push({
       tone: 'warn',
       text: `Slots on cooldown (${formatMs(waitMs)} left)`,
       reasons: [
         {
-          text: `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)`,
+          text:
+            pending.waitingPersonalArp > 0
+              ? `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)`
+              : `Equip All-ARP% before playing Community Event hours (next community unlock)`,
         },
       ],
       urgency: {
@@ -605,14 +606,7 @@ export function pushEquipPlanTodos(
     });
     return;
   }
-  if (
-    hasOwnedAllArp &&
-    !hasAllArpEquipped &&
-    isLocked &&
-    pending &&
-    event &&
-    pending.waitingCommunityArp > 0
-  ) {
+  if (pending.waitingCommunityArp > 0) {
     todos.push({
       tone: 'muted',
       text: `Slots on cooldown (${formatMs(waitMs)} left)`,
@@ -629,4 +623,30 @@ export function pushEquipPlanTodos(
       },
     });
   }
+}
+
+export function pushEquipPlanTodos(
+  todos: ActionTodo[],
+  options: {
+    best: NonNullable<OptimizerResult['best']> | undefined;
+    siteState: SiteState;
+    isMatchingLoadout: boolean;
+    isLocked: boolean;
+    waitMs: number;
+    hasOwnedAllArp: boolean;
+    hasAllArpEquipped: boolean;
+    upgrades: UpgradeSuggestion[];
+  },
+): void {
+  const { best, isMatchingLoadout, upgrades } = options;
+
+  // Locked CE All-ARP% todos are pushed from provideEquip (always), so they
+  // still show when the flat ARP-optimal set is already equipped.
+  if (!best || !isMatchingLoadout) {
+    return;
+  }
+  const equippedIds = new Set(
+    best.artifacts.map((artifact) => artifact.instanceId),
+  );
+  todos.push(...upgradeTodosFor(upgrades, equippedIds));
 }
