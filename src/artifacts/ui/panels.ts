@@ -64,6 +64,7 @@ import {
 } from "../../achievements/scraper";
 import { areAchievementAutomationsEnabled } from "../../achievements/settings";
 import {
+  armAutoEquipFromPaintedGather,
   gatherData,
   gatheredCache,
   hydrateGatheredData,
@@ -357,11 +358,14 @@ function bindModalEvents(
     paint(cached, { isHydrating: shouldHydrate });
     scheduleHeavyAchievementAutomations(isForce);
     if (!shouldHydrate) {
+      armAutoEquipFromPaintedGather(cached);
       return;
     }
-    paint(await hydrateGatheredData({ force: isForce }), {
+    const hydrated = await hydrateGatheredData({ force: isForce });
+    paint(hydrated, {
       isHydrating: false,
     });
+    armAutoEquipFromPaintedGather(hydrated);
     syncControlCenterFromGathered();
   };
 
@@ -425,9 +429,13 @@ function bindModalEvents(
     }
   });
 
+  const isInitialHydrating = requiresBackgroundHydrate(initial);
   paint(initial, {
-    isHydrating: requiresBackgroundHydrate(initial),
+    isHydrating: isInitialHydrating,
   });
+  if (!isInitialHydrating) {
+    armAutoEquipFromPaintedGather(initial);
+  }
   modal.__aoRefresh = refreshView;
 }
 
@@ -1001,7 +1009,7 @@ async function fillPanelFromCacheThenHydrate(
     const isForce = options.force === true;
 
     // Force Refresh: skip the stale cache paint so lock icons from Showroom
-    // replace GM leftovers in one shot.
+    // replace GM leftovers in one shot. Equip only after the hydrated paint.
     if (isForce) {
       const cached =
         gatheredCache.current ?? (await gatherData({ remote: false }));
@@ -1015,6 +1023,7 @@ async function fillPanelFromCacheThenHydrate(
         return;
       }
       paint(hydrated, false);
+      armAutoEquipFromPaintedGather(hydrated);
       return;
     }
 
@@ -1032,10 +1041,15 @@ async function fillPanelFromCacheThenHydrate(
     // even when other resources are still within TTL. Waiting for a 6h
     // Showroom/ARP-log hydrate left Watch Twitch up while this page already
     // said Complete / Max Cap Reached.
+    let liveSettled: GatheredData | undefined;
     await refreshPanelFromLivePage(panel, generation, (data, isHydrating) => {
       paint(data, shouldHydrate || isHydrating);
+      if (!shouldHydrate && !isHydrating) {
+        liveSettled = data;
+      }
     });
     if (!shouldHydrate) {
+      armAutoEquipFromPaintedGather(liveSettled ?? cached);
       return;
     }
     const hydrated = await hydrateGatheredData(options);
@@ -1043,6 +1057,7 @@ async function fillPanelFromCacheThenHydrate(
       return;
     }
     paint(hydrated, false);
+    armAutoEquipFromPaintedGather(hydrated);
   } catch (error) {
     console.error("[AWA Toolkit] Failed to load recommendations", error);
     if (!isPanelGenerationCurrent(panel, generation)) {
@@ -1622,6 +1637,7 @@ export function initArtifactOptimizer(): void {
       if (achPanel?.shadowRoot) {
         paintControlCenterAchievementsPanel(achPanel, data, false);
       }
+      armAutoEquipFromPaintedGather(data);
     });
   } else if (isArtifactsShowroomPage()) {
     ensureShowroomHost();

@@ -213,6 +213,12 @@ export async function gatherData(options?: {
   When true, re-fetch Control Center / Battle Pass / event pages even if fresh.
   */
   forceSite?: boolean;
+  /**
+  When true, arm auto-equip from this gather. Default false — cache paints and
+  mid-hydrate gathers must not equip; callers arm only after the settled plan
+  the UI just painted.
+  */
+  scheduleAutoEquip?: boolean;
 }): Promise<GatheredData> {
   assertGmStorage();
   const isRemote = options?.remote ?? true;
@@ -293,29 +299,44 @@ export async function gatherData(options?: {
   const result = optimize(
     buildContext(snapshot ?? emptySnapshot, settings, siteState, nowMs),
   );
-  return rememberGathered({
-    snapshot,
-    settings,
-    siteState,
-    result,
-    nowMs,
-    ...(asceUpdatedAt !== undefined && { asceUpdatedAt }),
-    achievements,
-    achievementSettings,
-    achievementCooldowns,
-  });
+  return rememberGathered(
+    {
+      snapshot,
+      settings,
+      siteState,
+      result,
+      nowMs,
+      ...(asceUpdatedAt !== undefined && { asceUpdatedAt }),
+      achievements,
+      achievementSettings,
+      achievementCooldowns,
+    },
+    { scheduleAutoEquip: options?.scheduleAutoEquip === true },
+  );
 }
 
 export const gatheredCache: { current?: GatheredData } = {};
 
-export function rememberGathered(data: GatheredData): GatheredData {
-  attachLoadoutDisplayOrder(data.result, data.settings);
-  gatheredCache.current = data;
-  scheduleBrowserNotifications(data);
-  // Dynamic import avoids gather → autoEquip → actions → gather cycle.
+/**
+Arm auto-equip from the same GatheredData the panel just painted as settled
+(not hydrating). Dynamic import avoids gather → autoEquip → actions → gather.
+*/
+export function armAutoEquipFromPaintedGather(data: GatheredData): void {
   void import('../autoEquip').then((autoEquip) => {
     autoEquip.scheduleAutoEquip(data);
   });
+}
+
+export function rememberGathered(
+  data: GatheredData,
+  options: { scheduleAutoEquip?: boolean } = {},
+): GatheredData {
+  attachLoadoutDisplayOrder(data.result, data.settings);
+  gatheredCache.current = data;
+  scheduleBrowserNotifications(data);
+  if (options.scheduleAutoEquip === true) {
+    armAutoEquipFromPaintedGather(data);
+  }
   return data;
 }
 
@@ -335,7 +356,20 @@ export async function warmNotificationSchedule(): Promise<void> {
     if (!isAutoEquipOn && !settings.browserNotifications) {
       return;
     }
-    await gatherData({ remote: false });
+    // Cache-only first — never equip from this pass; panels arm after paint.
+    // Background tab with auto-equip and no panel: hydrate then arm once.
+    const cached = await gatherData({ remote: false });
+    if (!isAutoEquipOn) {
+      return;
+    }
+    const isNeedsHydrate =
+      requiresBackgroundHydrate(cached) ||
+      (await requiresSeasonChangeHydrate(cached.siteState));
+    if (isNeedsHydrate) {
+      armAutoEquipFromPaintedGather(await hydrateGatheredData());
+      return;
+    }
+    armAutoEquipFromPaintedGather(cached);
   } catch {
     // Inject / Open Full Panel will gather once GM is ready.
   }

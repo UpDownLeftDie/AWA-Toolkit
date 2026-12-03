@@ -205,5 +205,98 @@ describe('Community Event action-plan order', () => {
     expect(ceIdx).toBeGreaterThanOrEqual(0);
     expect(equipIdx).toBeLessThan(ceIdx);
   });
+
+  it('keeps a ready Equip All-ARP% for waiting personal CE (and does not offer immediate ARP claim)', () => {
+    // Regression: when slots freed, auto-equip could lock a non-All-ARP% /
+    // partial set so the Equip All-ARP% step vanished and Claim BP rose to #1.
+    vi.stubGlobal('location', { pathname: '/ucf/Giveaway' });
+    const nowMs = MIDDAY;
+    const snapshot = allArpOwnedUnequippedSnapshot();
+    const settings = defaultArtifactSettings;
+    const state = {
+      capsScrapedAt: isoAt(nowMs),
+      caps: {
+        timeOnSite: 'capped' as const,
+        watchTwitch: 'capped' as const,
+        dailyCalendar: 'capped' as const,
+        dailyQuests: 'capped' as const,
+        discordPoll: 'capped' as const,
+        steamCommunityEvent: 'available' as const,
+        steamQuests: 'capped' as const,
+      },
+      gameVault: [],
+      battlePass: {
+        url: '/control-center/battle-pass/1',
+        scrapedAt: isoAt(nowMs),
+        readyToClaim: 6,
+        readyToClaimArp: 6,
+        endsAt: new Date(nowMs + 30 * 86_400_000).toISOString(),
+      },
+      communityEvent: {
+        scrapedAt: isoAt(nowMs),
+        url: '/steam/community-event/test',
+        title: 'Test Community Event',
+        isLive: true,
+        personalHours: 4,
+        communityHours: 86_000,
+        communityHoursCap: 150_000,
+        communityHoursSamples: [
+          {
+            at: new Date(nowMs - 3_600_000).toISOString(),
+            hours: 85_900,
+          },
+          { at: new Date(nowMs).toISOString(), hours: 86_000 },
+        ],
+        communityHoursSource: 'asce' as const,
+        milestones: [
+          {
+            index: 8,
+            personalHoursRequired: 9,
+            communityHoursRequired: 80_000,
+            arpReward: 125,
+            rewardLabel: '125 ARP',
+            isCommunityUnlocked: true,
+            isAwarded: false,
+          },
+          {
+            index: 9,
+            personalHoursRequired: 9,
+            communityHoursRequired: 100_000,
+            arpReward: 35,
+            rewardLabel: '35 ARP',
+            isCommunityUnlocked: false,
+            isAwarded: false,
+          },
+        ],
+        pendingArp: 125,
+        awardedArp: 0,
+        playEligibility: 'eligible' as const,
+      },
+    };
+
+    const result = optimize(buildContext(snapshot, settings, state, nowMs));
+    expect(result.hasAllArpOwned).toBe(true);
+    expect(result.hasAllArpEquipped).toBe(false);
+    expect(result.deferBattlePassClaims).toBe(true);
+
+    const todos = buildActionPlan(result, settings, state, nowMs);
+    const numbered = todos.filter((todo) => todo.kind !== 'caution');
+    const equipAllArp = numbered.find(
+      (todo) =>
+        todo.equipCombo === 'allArp' &&
+        /Equip All-ARP% before playing more Community Event/i.test(todo.text),
+    );
+    const immediateArpClaim = numbered.find(
+      (todo) =>
+        todo.claimBattlePass === true &&
+        todo.claimBattlePassSkipArp !== true &&
+        (todo.urgency?.readyAtMs ?? 0) <= 0 &&
+        todo.urgency?.kind === 'action',
+    );
+
+    expect(equipAllArp).toBeDefined();
+    expect(equipAllArp?.urgency?.readyAtMs ?? 0).toBe(0);
+    expect(immediateArpClaim).toBeUndefined();
+  });
 });
 

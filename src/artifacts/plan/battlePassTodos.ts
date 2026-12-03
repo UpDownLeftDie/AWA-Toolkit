@@ -386,6 +386,11 @@ export function battlePassAllArpSchedule(options: {
   hasPlannedAllArp: boolean;
   shouldDeferBattlePassClaim: boolean;
   nowMs: number;
+  /**
+  Community-unlocked personal CE ARP still needs All-ARP% — piggyback BP
+  claims even when a dedicated BP-only lock is not worth it.
+  */
+  hasCePersonalAllArpHold?: boolean;
 }): {
   hasScheduledAllArp: boolean;
   readyAtMs: number;
@@ -399,8 +404,12 @@ export function battlePassAllArpSchedule(options: {
     !options.hasPlannedAllArp &&
     deferred === undefined &&
     (artifacts !== undefined || options.result.hasAllArpOwned === true);
+  const hasCePersonalAllArpHold = options.hasCePersonalAllArpHold === true;
   const hasScheduledAllArp =
-    options.hasPlannedAllArp || deferred !== undefined || shouldAddEquipTodo;
+    options.hasPlannedAllArp ||
+    deferred !== undefined ||
+    shouldAddEquipTodo ||
+    hasCePersonalAllArpHold;
 
   if (options.hasPlannedAllArp) {
     return {
@@ -438,6 +447,13 @@ export function battlePassAllArpSchedule(options: {
       shouldAddEquipTodo,
     };
   }
+  if (hasCePersonalAllArpHold) {
+    return {
+      hasScheduledAllArp,
+      readyAtMs: options.waitMs,
+      shouldAddEquipTodo,
+    };
+  }
   return { hasScheduledAllArp, readyAtMs: 0, shouldAddEquipTodo };
 }
 
@@ -450,14 +466,14 @@ function pushCommunityAllArpGuards(
   hasDeferredAllArp: boolean,
   allArpLoadout: OptimizerResult['allArpLoadout'],
 ): void {
-  if (hasDeferredAllArp) {
-    return;
-  }
   const event = siteState.communityEvent;
   if (isLocked || !event || !canEarnCommunityEventArp(event)) {
     return;
   }
   const pending = breakDownCommunityEventPending(event);
+  // Waiting personal CE must always schedule All-ARP% now — do not let a
+  // later deferred community unlock suppress this (that let auto-equip lock
+  // a flat "best" set and bury the All-ARP% step).
   if (pending.waitingPersonalArp > 0) {
     const todo: ActionTodo = {
       tone: 'warn',
@@ -477,7 +493,7 @@ function pushCommunityAllArpGuards(
     todos.push(todo);
     return;
   }
-  if (pending.waitingCommunityArp <= 0) {
+  if (hasDeferredAllArp || pending.waitingCommunityArp <= 0) {
     return;
   }
   todos.push({

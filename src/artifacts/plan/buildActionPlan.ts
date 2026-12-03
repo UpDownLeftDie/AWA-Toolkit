@@ -2,7 +2,11 @@ import type { RankDecision, TaskCandidate } from '../../planner';
 import { debugRankTrace, lifetimeArpPolicy, rank } from '../../planner';
 import type { OptimizerResult, ScoredCombo } from '../optimizer';
 import type { ArtifactOptimizerSettings } from '../settings';
-import type { SiteState } from '../siteState';
+import {
+  breakDownCommunityEventPending,
+  canEarnCommunityEventArp,
+  type SiteState,
+} from '../siteState';
 import {
   type DiscordPollSlot,
   hasAnySlotOnCooldown,
@@ -97,6 +101,13 @@ function computePlanContext(
 
   const shouldDeferBattlePassClaim = result.deferBattlePassClaims === true;
   const hasPlannedAllArp = (best?.allArpPct ?? 0) > 0;
+  const communityEvent = siteState.communityEvent;
+  const hasCePersonalAllArpHold =
+    hasOwnedAllArp &&
+    !hasAllArpEquipped &&
+    communityEvent !== undefined &&
+    canEarnCommunityEventArp(communityEvent) &&
+    breakDownCommunityEventPending(communityEvent).waitingPersonalArp > 0;
   const allArpSchedule = battlePassAllArpSchedule({
     result,
     plan,
@@ -106,6 +117,7 @@ function computePlanContext(
     hasPlannedAllArp,
     shouldDeferBattlePassClaim,
     nowMs,
+    hasCePersonalAllArpHold,
   });
 
   const sequenced = buildSequencedActivityTodos(result, settings, siteState, {

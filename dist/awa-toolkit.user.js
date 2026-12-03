@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.9.1
+// @version      2.9.3
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -47,15 +47,27 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var autoEquip_BImop4qr_exports = __exportAll({
+	var autoEquip_C2XGihwC_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
-	function readyEquipTodo(todos) {
-		return todos.find((todo) => todo.equipCombo !== void 0);
+	function isEquipReadyNow(todo) {
+		return todo.equipCombo !== void 0 && (todo.urgency?.readyAtMs ?? 0) <= 0;
+	}
+	function readyEquipTodo(todos, result) {
+		const ready = todos.filter((todo) => isEquipReadyNow(todo));
+		const allArp = ready.find((todo) => todo.equipCombo === "allArp");
+		if (allArp) return allArp;
+		const best = ready.find((todo) => todo.equipCombo === "best");
+		if (!best) return;
+		const target = result.best;
+		const currentPct = result.current?.allArpPct ?? 0;
+		const targetPct = target?.allArpPct ?? 0;
+		if (currentPct > 0 && targetPct < currentPct) return;
+		return best;
 	}
 	function equipFingerprint(comboKey, result) {
-		return `${comboKey}:${((comboKey === "allArp" ? result.allArpLoadout : result.best)?.artifacts ?? []).map((artifact) => artifact.instanceId).toSorted((left, right) => left - right).join(",")}`;
+		return `${comboKey}:${(comboForKey(comboKey, result)?.artifacts ?? []).map((artifact) => artifact.instanceId).toSorted((left, right) => left - right).join(",")}`;
 	}
 	function comboForKey(key, result) {
 		return key === "allArp" ? result.allArpLoadout : result.best;
@@ -63,33 +75,125 @@
 	function labelForKey(key) {
 		return key === "allArp" ? "All-ARP%" : "recommended";
 	}
-	async function applyReadyEquip(source, comboKey) {
-		const fingerprint = equipFingerprint(comboKey, source.result);
-		if (runtime.failedFingerprint === fingerprint || runtime.isApplying) return;
+	function isGatheredData(source) {
+		return "snapshot" in source;
+	}
+	function abortAutoEquip(reason) {
+		console.warn(`[AWA Toolkit] Auto-equip skipped — ${reason}`);
+	}
+	function comboInstanceIds(combo) {
+		return combo.artifacts.map((artifact) => artifact.instanceId).toSorted((left, right) => left - right);
+	}
+	function isGatherReadyForAutoEquip(data) {
+		const snapshot = data.snapshot;
+		if (!snapshot || snapshot.artifacts.length === 0) return false;
+		if (requiresRemoteSnapshotHydrate(snapshot)) return false;
+		if (hasElapsedShowroomLock(data.settings, snapshot.slotLocks)) return false;
+		return true;
+	}
+	function isAutoEquipComboSafe(comboKey, combo, snapshot, current, result) {
+		if (!combo || combo.artifacts.length === 0) return false;
+		if (!snapshot || snapshot.artifacts.length === 0) return false;
+		if (comboKey === "allArp" && combo.allArpPct <= 0) return false;
+		const expected = result ? comboForKey(comboKey, result) : combo;
+		if (expected && comboInstanceIds(combo).join(",") !== comboInstanceIds(expected).join(",")) return false;
+		if (isSameLoadout(combo.artifacts, current?.artifacts)) return false;
+		const currentPct = current?.allArpPct ?? 0;
+		if (currentPct > 0 && combo.allArpPct < currentPct) return false;
+		const ownedIds = new Set(snapshot.artifacts.map((artifact) => artifact.instanceId));
+		return combo.artifacts.every((artifact) => ownedIds.has(artifact.instanceId));
+	}
+	function resolveReadyEquip(data) {
+		const { todos } = buildActionPlanDetailed(data.result, data.settings, data.siteState, data.nowMs);
+		const comboKey = readyEquipTodo(todos, data.result)?.equipCombo;
+		if (!comboKey) return;
+		const combo = comboForKey(comboKey, data.result);
+		if (!combo || !isAutoEquipComboSafe(comboKey, combo, data.snapshot, data.result.current, data.result)) return;
+		return {
+			comboKey,
+			combo
+		};
+	}
+	async function applyReadyEquip(comboKey, generation) {
+		if (runtime.isApplying || runtime.generation !== generation) return;
 		runtime.isApplying = true;
-		const generation = runtime.generation;
 		try {
+			const fresh = await gatherData({
+				remote: true,
+				scheduleAutoEquip: false
+			});
+			if (runtime.generation !== generation) {
+				abortAutoEquip("newer gather superseded pre-apply refresh");
+				return;
+			}
+			if (!isAutoEquipEnabled(fresh.settings)) {
+				abortAutoEquip("auto-equip disabled during refresh");
+				return;
+			}
+			if (!isGatherReadyForAutoEquip(fresh)) {
+				abortAutoEquip("Showroom state not settled after refresh");
+				return;
+			}
+			const resolved = resolveReadyEquip(fresh);
+			if (resolved?.comboKey !== comboKey) {
+				abortAutoEquip("plan no longer wants this equip after refresh");
+				return;
+			}
+			const fingerprint = equipFingerprint(comboKey, fresh.result);
+			if (runtime.failedFingerprint === fingerprint) {
+				abortAutoEquip("same loadout already failed this session");
+				return;
+			}
+			console.info("[AWA Toolkit] Auto-equip applying", {
+				comboKey,
+				instanceIds: comboInstanceIds(resolved.combo),
+				allArpPct: resolved.combo.allArpPct,
+				names: resolved.combo.artifacts.map((artifact) => artifact.displayName)
+			});
 			showAoToast(`Auto-equipping ${labelForKey(comboKey)}…`);
-			if (await didConfirmAndApplyCombo(comboForKey(comboKey, source.result), source.result.current, source.settings, labelForKey(comboKey), {
-				result: source.result,
+			const didApply = await didConfirmAndApplyCombo(resolved.combo, fresh.result.current, fresh.settings, labelForKey(comboKey), {
+				result: fresh.result,
 				skipConfirm: true
-			})) delete runtime.failedFingerprint;
-			else if (runtime.generation === generation) runtime.failedFingerprint = fingerprint;
+			});
+			if (runtime.generation !== generation) return;
+			if (didApply) delete runtime.failedFingerprint;
+			else runtime.failedFingerprint = fingerprint;
+		} catch (error) {
+			console.warn("[AWA Toolkit] Auto-equip failed", error);
+			abortAutoEquip("unexpected error");
 		} finally {
 			runtime.isApplying = false;
 		}
 	}
+	function runSettledAutoEquip(generation) {
+		if (runtime.generation !== generation || runtime.isApplying) return;
+		const data = gatheredCache.current;
+		if (!data || !isAutoEquipEnabled(data.settings)) return;
+		if (!isGatherReadyForAutoEquip(data)) {
+			abortAutoEquip("cache not settled at fire time");
+			return;
+		}
+		const resolved = resolveReadyEquip(data);
+		if (!resolved || runtime.generation !== generation) return;
+		applyReadyEquip(resolved.comboKey, generation);
+	}
 	function scheduleAutoEquip(source) {
+		if (runtime.isApplying) return;
 		runtime.generation += 1;
 		const generation = runtime.generation;
+		if (runtime.settleTimer !== void 0) {
+			clearTimeout(runtime.settleTimer);
+			delete runtime.settleTimer;
+		}
 		if (!isAutoEquipEnabled(source.settings)) {
 			delete runtime.failedFingerprint;
 			return;
 		}
-		const { todos } = buildActionPlanDetailed(source.result, source.settings, source.siteState, "nowMs" in source ? source.nowMs : Date.now());
-		const ready = readyEquipTodo(todos);
-		if (!ready?.equipCombo || runtime.generation !== generation) return;
-		applyReadyEquip(source, ready.equipCombo);
+		if (!isGatheredData(source) || !isGatherReadyForAutoEquip(source)) return;
+		runtime.settleTimer = setTimeout(() => {
+			delete runtime.settleTimer;
+			runSettledAutoEquip(generation);
+		}, AUTO_EQUIP_SETTLE_MS);
 	}
 	async function onSwapScheduleDueForAutoEquip() {
 		try {
@@ -98,15 +202,16 @@
 			console.warn("[AWA Toolkit] Auto-equip after swap schedule failed", error);
 		}
 	}
-	var runtime;
-	var init_autoEquip_BImop4qr = __esmMin((() => {
-		init_panels_Bv_MtpIP();
+	var AUTO_EQUIP_SETTLE_MS, runtime;
+	var init_autoEquip_C2XGihwC = __esmMin((() => {
+		init_panels_DdywUr2Q();
+		AUTO_EQUIP_SETTLE_MS = 1e3;
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
 	}));
-	var settingsPopup_Cs6L7uF__exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_CCOUncRN_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -166,8 +271,8 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_Cs6L7uF_ = __esmMin((() => {
-		init_panels_Bv_MtpIP();
+	var init_settingsPopup_CCOUncRN = __esmMin((() => {
+		init_panels_DdywUr2Q();
 		popupState = {};
 	}));
 	function pageWindow() {
@@ -7054,7 +7159,8 @@
 		const deferred = options.result.deferredAllArp;
 		const artifacts = allArpArtifactsFromResult(options.result);
 		const shouldAddEquipTodo = options.shouldDeferBattlePassClaim && options.result.worthDedicatedAllArpForBattlePass === true && !options.hasPlannedAllArp && deferred === void 0 && (artifacts !== void 0 || options.result.hasAllArpOwned === true);
-		const hasScheduledAllArp = options.hasPlannedAllArp || deferred !== void 0 || shouldAddEquipTodo;
+		const hasCePersonalAllArpHold = options.hasCePersonalAllArpHold === true;
+		const hasScheduledAllArp = options.hasPlannedAllArp || deferred !== void 0 || shouldAddEquipTodo || hasCePersonalAllArpHold;
 		if (options.hasPlannedAllArp) return {
 			hasScheduledAllArp,
 			readyAtMs: options.waitMs,
@@ -7082,6 +7188,11 @@
 			readyAtMs: (options.plan?.waitMs ?? 0) + (options.isNeedsSwap ? COOLDOWN_MS : 0),
 			shouldAddEquipTodo
 		};
+		if (hasCePersonalAllArpHold) return {
+			hasScheduledAllArp,
+			readyAtMs: options.waitMs,
+			shouldAddEquipTodo
+		};
 		return {
 			hasScheduledAllArp,
 			readyAtMs: 0,
@@ -7089,7 +7200,6 @@
 		};
 	}
 	function pushCommunityAllArpGuards(todos, siteState, isLocked, hasDeferredAllArp, allArpLoadout) {
-		if (hasDeferredAllArp) return;
 		const event = siteState.communityEvent;
 		if (isLocked || !event || !canEarnCommunityEventArp(event)) return;
 		const pending = breakDownCommunityEventPending(event);
@@ -7112,7 +7222,7 @@
 			todos.push(todo);
 			return;
 		}
-		if (pending.waitingCommunityArp <= 0) return;
+		if (hasDeferredAllArp || pending.waitingCommunityArp <= 0) return;
 		todos.push({
 			tone: "muted",
 			text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})`,
@@ -7510,6 +7620,7 @@
 		const hasOwnedAllArp = result.hasAllArpOwned === true || hasAllArpEquipped || (result.allArpLoadout?.allArpPct ?? 0) > 0 || (best?.allArpPct ?? 0) > 0 || result.alternatives.some((combo) => combo.allArpPct > 0);
 		const shouldDeferBattlePassClaim = result.deferBattlePassClaims === true;
 		const hasPlannedAllArp = (best?.allArpPct ?? 0) > 0;
+		const communityEvent = siteState.communityEvent;
 		const allArpSchedule = battlePassAllArpSchedule({
 			result,
 			plan,
@@ -7518,7 +7629,8 @@
 			waitMs,
 			hasPlannedAllArp,
 			shouldDeferBattlePassClaim,
-			nowMs
+			nowMs,
+			hasCePersonalAllArpHold: hasOwnedAllArp && !hasAllArpEquipped && communityEvent !== void 0 && canEarnCommunityEventArp(communityEvent) && breakDownCommunityEventPending(communityEvent).waitingPersonalArp > 0
 		});
 		const sequenced = buildSequencedActivityTodos(result, settings, siteState, {
 			needsSwap: isNeedsSwap,
@@ -12124,7 +12236,7 @@
 	}
 	function triggerAutoEquipOnSwapDue(source) {
 		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_BImop4qr(), autoEquip_BImop4qr_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_C2XGihwC(), autoEquip_C2XGihwC_exports)).then((autoEquip) => {
 			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
@@ -13652,7 +13764,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_Cs6L7uF_(), settingsPopup_Cs6L7uF__exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_CCOUncRN(), settingsPopup_CCOUncRN_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14610,23 +14722,33 @@
 			achievements,
 			achievementSettings,
 			achievementCooldowns
+		}, { scheduleAutoEquip: options?.scheduleAutoEquip === true });
+	}
+	function armAutoEquipFromPaintedGather(data) {
+		Promise.resolve().then(() => (init_autoEquip_C2XGihwC(), autoEquip_C2XGihwC_exports)).then((autoEquip) => {
+			autoEquip.scheduleAutoEquip(data);
 		});
 	}
-	function rememberGathered(data) {
+	function rememberGathered(data, options = {}) {
 		attachLoadoutDisplayOrder(data.result, data.settings);
 		gatheredCache.current = data;
 		scheduleBrowserNotifications(data);
-		Promise.resolve().then(() => (init_autoEquip_BImop4qr(), autoEquip_BImop4qr_exports)).then((autoEquip) => {
-			autoEquip.scheduleAutoEquip(data);
-		});
+		if (options.scheduleAutoEquip === true) armAutoEquipFromPaintedGather(data);
 		return data;
 	}
 	async function warmNotificationSchedule() {
 		if (!hasGmStorage() || gatheredCache.current) return;
 		try {
 			const settings = await getArtifactSettings();
-			if (!(settings.allowAccountActions && settings.autoEquipArtifacts) && !settings.browserNotifications) return;
-			await gatherData({ remote: false });
+			const isAutoEquipOn = settings.allowAccountActions && settings.autoEquipArtifacts;
+			if (!isAutoEquipOn && !settings.browserNotifications) return;
+			const cached = await gatherData({ remote: false });
+			if (!isAutoEquipOn) return;
+			if (requiresBackgroundHydrate(cached) || await requiresSeasonChangeHydrate(cached.siteState)) {
+				armAutoEquipFromPaintedGather(await hydrateGatheredData());
+				return;
+			}
+			armAutoEquipFromPaintedGather(cached);
 		} catch {}
 	}
 	function snapshotForOptimize(data) {
@@ -16135,8 +16257,13 @@
 			const shouldHydrate = isRemote && (isForce || requiresBackgroundHydrate(cached, { force: isForce }) || await requiresSeasonChangeHydrate(cached.siteState));
 			paint(cached, { isHydrating: shouldHydrate });
 			scheduleHeavyAchievementAutomations(isForce);
-			if (!shouldHydrate) return;
-			paint(await hydrateGatheredData({ force: isForce }), { isHydrating: false });
+			if (!shouldHydrate) {
+				armAutoEquipFromPaintedGather(cached);
+				return;
+			}
+			const hydrated = await hydrateGatheredData({ force: isForce });
+			paint(hydrated, { isHydrating: false });
+			armAutoEquipFromPaintedGather(hydrated);
 			syncControlCenterFromGathered();
 		};
 		tree().querySelector("#ao-close")?.addEventListener("click", () => {
@@ -16174,7 +16301,9 @@
 		document.addEventListener("keydown", (event) => {
 			if (event.key === "Escape" && !modal.hidden) setOptimizerModalOpen(false);
 		});
-		paint(initial, { isHydrating: requiresBackgroundHydrate(initial) });
+		const isInitialHydrating = requiresBackgroundHydrate(initial);
+		paint(initial, { isHydrating: isInitialHydrating });
+		if (!isInitialHydrating) armAutoEquipFromPaintedGather(initial);
 		modal.__aoRefresh = refreshView;
 	}
 	function destroyOptimizerModal() {
@@ -16559,6 +16688,7 @@
 				const hydrated = await hydrateGatheredData({ force: true });
 				if (!isPanelGenerationCurrent(panel, generation)) return;
 				paint(hydrated, false);
+				armAutoEquipFromPaintedGather(hydrated);
 				return;
 			}
 			const cached = await gatherData({ remote: false });
@@ -16566,13 +16696,19 @@
 			const shouldHydrate = requiresBackgroundHydrate(cached, options) || await requiresSeasonChangeHydrate(cached.siteState);
 			paint(cached, shouldHydrate);
 			scheduleHeavyAchievementAutomations(false);
+			let liveSettled;
 			await refreshPanelFromLivePage(panel, generation, (data, isHydrating) => {
 				paint(data, shouldHydrate || isHydrating);
+				if (!shouldHydrate && !isHydrating) liveSettled = data;
 			});
-			if (!shouldHydrate) return;
+			if (!shouldHydrate) {
+				armAutoEquipFromPaintedGather(liveSettled ?? cached);
+				return;
+			}
 			const hydrated = await hydrateGatheredData(options);
 			if (!isPanelGenerationCurrent(panel, generation)) return;
 			paint(hydrated, false);
+			armAutoEquipFromPaintedGather(hydrated);
 		} catch (error) {
 			console.error("[AWA Toolkit] Failed to load recommendations", error);
 			if (!isPanelGenerationCurrent(panel, generation)) return;
@@ -16920,6 +17056,7 @@
 				if (panel?.shadowRoot) paintControlCenterPanel(panel, data, false);
 				const achPanel = ensureControlCenterAchievementsHost(areAchievementsEnabled(data.settings));
 				if (achPanel?.shadowRoot) paintControlCenterAchievementsPanel(achPanel, data, false);
+				armAutoEquipFromPaintedGather(data);
 			});
 		} else if (isArtifactsShowroomPage()) {
 			ensureShowroomHost();
@@ -16959,7 +17096,7 @@
 		warmNotificationSchedule();
 	}
 	var _GM, _GM_xmlhttpRequest, _unsafeWindow, MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_Bv_MtpIP = __esmMin((() => {
+	var init_panels_DdywUr2Q = __esmMin((() => {
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
@@ -19338,7 +19475,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_Bv_MtpIP();
+	init_panels_DdywUr2Q();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";
 	var FILTER_STATE_ATTR = "data-awa-filter";
