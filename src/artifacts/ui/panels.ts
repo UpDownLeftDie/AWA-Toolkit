@@ -1619,6 +1619,9 @@ export function initArtifactOptimizer(): void {
   ensureOptimizerStyles();
   watchOptimizerMenuButton();
   initTwitchQuestTitleInject();
+  void import('../debugTrace').then(({ installDebugActionTraceConsole }) => {
+    installDebugActionTraceConsole();
+  });
 
   if (isControlCenterPage()) {
     ensureControlCenterHost();

@@ -1,3 +1,4 @@
+import { debugActionTrace } from './debugTrace';
 import { isSameLoadout } from './loadoutFormat';
 import { buildActionPlanDetailed } from './plan/buildActionPlan';
 import type { ActionTodo, EquipComboKey } from './plan/types';
@@ -105,8 +106,30 @@ function isGatheredData(
   return 'snapshot' in source;
 }
 
-function abortAutoEquip(reason: string): void {
+function abortAutoEquip(reason: string, detail?: unknown): void {
   console.warn(`[AWA Toolkit] Auto-equip skipped — ${reason}`);
+  debugActionTrace(`auto-equip abort: ${reason}`, detail);
+}
+
+function summarizeTodos(todos: ActionTodo[]): unknown[] {
+  return todos.slice(0, 8).map((todo, index) => ({
+    rank: index + 1,
+    text: todo.text,
+    equipCombo: todo.equipCombo,
+    readyAtMs: todo.urgency?.readyAtMs,
+    kind: todo.kind,
+  }));
+}
+
+function summarizeCombo(combo: ScoredCombo | undefined): unknown {
+  if (!combo) {
+    return undefined;
+  }
+  return {
+    allArpPct: combo.allArpPct,
+    names: combo.artifacts.map((artifact) => artifact.displayName),
+    instanceIds: comboInstanceIds(combo),
+  };
 }
 
 function comboInstanceIds(combo: ScoredCombo): number[] {
@@ -184,6 +207,14 @@ function resolveReadyEquip(
   );
   const ready = readyEquipTodo(todos, data.result);
   const comboKey = ready?.equipCombo;
+  debugActionTrace('auto-equip resolve plan', {
+    topTodos: summarizeTodos(todos),
+    readyText: ready?.text,
+    readyEquipCombo: comboKey,
+    current: summarizeCombo(data.result.current),
+    best: summarizeCombo(data.result.best),
+    allArp: summarizeCombo(data.result.allArpLoadout),
+  });
   if (!comboKey) {
     return undefined;
   }
@@ -198,6 +229,10 @@ function resolveReadyEquip(
       data.result,
     )
   ) {
+    debugActionTrace('auto-equip resolve rejected unsafe combo', {
+      comboKey,
+      combo: summarizeCombo(combo),
+    });
     return undefined;
   }
   return { comboKey, combo };
@@ -212,12 +247,19 @@ async function applyReadyEquip(
   }
   runtime.isApplying = true;
   try {
+    debugActionTrace('auto-equip pre-apply remote refresh', {
+      generation,
+      intendedComboKey: comboKey,
+    });
     const fresh = await gatherData({
       remote: true,
       scheduleAutoEquip: false,
     });
     if (runtime.generation !== generation) {
-      abortAutoEquip('newer gather superseded pre-apply refresh');
+      abortAutoEquip('newer gather superseded pre-apply refresh', {
+        generation,
+        runtimeGeneration: runtime.generation,
+      });
       return;
     }
     if (!isAutoEquipEnabled(fresh.settings)) {
@@ -231,22 +273,30 @@ async function applyReadyEquip(
 
     const resolved = resolveReadyEquip(fresh);
     if (resolved?.comboKey !== comboKey) {
-      abortAutoEquip('plan no longer wants this equip after refresh');
+      abortAutoEquip('plan no longer wants this equip after refresh', {
+        intendedComboKey: comboKey,
+        resolvedComboKey: resolved?.comboKey,
+        resolved: summarizeCombo(resolved?.combo),
+      });
       return;
     }
 
     const fingerprint = equipFingerprint(comboKey, fresh.result);
     if (runtime.failedFingerprint === fingerprint) {
-      abortAutoEquip('same loadout already failed this session');
+      abortAutoEquip('same loadout already failed this session', {
+        fingerprint,
+      });
       return;
     }
 
-    console.info('[AWA Toolkit] Auto-equip applying', {
+    const applyDetail = {
       comboKey,
       instanceIds: comboInstanceIds(resolved.combo),
       allArpPct: resolved.combo.allArpPct,
       names: resolved.combo.artifacts.map((artifact) => artifact.displayName),
-    });
+    };
+    console.info('[AWA Toolkit] Auto-equip applying', applyDetail);
+    debugActionTrace('auto-equip applying', applyDetail);
     showAoToast(`Auto-equipping ${labelForKey(comboKey)}…`);
     const didApply = await didConfirmAndApplyCombo(
       resolved.combo,
@@ -258,6 +308,10 @@ async function applyReadyEquip(
     if (runtime.generation !== generation) {
       return;
     }
+    debugActionTrace('auto-equip apply finished', {
+      didApply,
+      fingerprint,
+    });
     if (didApply) {
       delete runtime.failedFingerprint;
     } else {
@@ -265,7 +319,9 @@ async function applyReadyEquip(
     }
   } catch (error) {
     console.warn('[AWA Toolkit] Auto-equip failed', error);
-    abortAutoEquip('unexpected error');
+    abortAutoEquip('unexpected error', {
+      error: error instanceof Error ? error.message : String(error),
+    });
   } finally {
     runtime.isApplying = false;
   }
@@ -277,6 +333,11 @@ function runSettledAutoEquip(generation: number): void {
   }
   const data = gatheredCache.current;
   if (!data || !isAutoEquipEnabled(data.settings)) {
+    debugActionTrace('auto-equip settle skipped', {
+      generation,
+      hasData: Boolean(data),
+      enabled: Boolean(data && isAutoEquipEnabled(data.settings)),
+    });
     return;
   }
   if (!isGatherReadyForAutoEquip(data)) {
@@ -286,8 +347,17 @@ function runSettledAutoEquip(generation: number): void {
 
   const resolved = resolveReadyEquip(data);
   if (!resolved || runtime.generation !== generation) {
+    debugActionTrace('auto-equip settle: nothing ready', {
+      generation,
+      runtimeGeneration: runtime.generation,
+    });
     return;
   }
+  debugActionTrace('auto-equip settle: applying ready equip', {
+    generation,
+    comboKey: resolved.comboKey,
+    combo: summarizeCombo(resolved.combo),
+  });
   void applyReadyEquip(resolved.comboKey, generation);
 }
 
@@ -304,6 +374,7 @@ never interrupt an in-flight apply.
 */
 export function scheduleAutoEquip(source: AutoEquipSource | GatheredData): void {
   if (runtime.isApplying) {
+    debugActionTrace('auto-equip schedule ignored: applying');
     return;
   }
 
@@ -316,12 +387,29 @@ export function scheduleAutoEquip(source: AutoEquipSource | GatheredData): void 
 
   if (!isAutoEquipEnabled(source.settings)) {
     delete runtime.failedFingerprint;
+    debugActionTrace('auto-equip schedule skipped: disabled');
     return;
   }
   if (!isGatheredData(source) || !isGatherReadyForAutoEquip(source)) {
+    debugActionTrace('auto-equip schedule skipped: not ready', {
+      isGathered: isGatheredData(source),
+      gatherReady:
+        isGatheredData(source) && isGatherReadyForAutoEquip(source),
+      scrapedAt: isGatheredData(source)
+        ? source.snapshot?.scrapedAt
+        : undefined,
+    });
     return;
   }
 
+  debugActionTrace('auto-equip armed (settle wait)', {
+    generation,
+    settleMs: AUTO_EQUIP_SETTLE_MS,
+    nowMs: source.nowMs,
+    current: summarizeCombo(source.result.current),
+    best: summarizeCombo(source.result.best),
+    allArp: summarizeCombo(source.result.allArpLoadout),
+  });
   runtime.settleTimer = setTimeout(() => {
     delete runtime.settleTimer;
     runSettledAutoEquip(generation);

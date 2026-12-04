@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.9.3
+// @version      2.9.4
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -47,7 +47,70 @@
 		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
 		return flags & 2 ? target : Object.preventExtensions(target);
 	};
-	var autoEquip_C2XGihwC_exports = __exportAll({
+	var _GM, _GM_xmlhttpRequest, _unsafeWindow;
+	var init_client_D04v0D9J = __esmMin((() => {
+		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
+		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
+		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+	}));
+	function traceHost() {
+		try {
+			return _unsafeWindow;
+		} catch {}
+		return globalThis;
+	}
+	function isActionTraceFlagOn() {
+		return Reflect.get(traceHost(), FLAG_KEY) === true;
+	}
+	function syncSandboxPlanTrace(isEnabled) {
+		Reflect.set(globalThis, "__AWA_PLAN_TRACE__", isEnabled);
+		Reflect.set(globalThis, FLAG_KEY, isEnabled);
+	}
+	function installDebugActionTraceConsole() {
+		const host = traceHost();
+		Reflect.set(host, "__AWA_DUMP_ACTION_TRACE__", dumpDebugActionTrace);
+		Reflect.set(host, "__AWA_ACTION_TRACE_LINES__", lines);
+		Reflect.set(host, "__AWA_CLEAR_ACTION_TRACE__", clearDebugActionTrace);
+		if (!isActionTraceFlagOn()) return;
+		Reflect.set(host, "__AWA_PLAN_TRACE__", true);
+		syncSandboxPlanTrace(true);
+	}
+	function formatDetail(detail) {
+		try {
+			return JSON.stringify(detail);
+		} catch {
+			if (detail instanceof Error) return JSON.stringify({
+				name: detail.name,
+				message: detail.message
+			});
+			return `[unserializable ${typeof detail}]`;
+		}
+	}
+	function debugActionTrace(message, detail) {
+		if (!isActionTraceFlagOn()) return;
+		syncSandboxPlanTrace(true);
+		const stamp = new Date().toISOString();
+		const line = detail === void 0 ? `${PREFIX} ${stamp} ${message}` : `${PREFIX} ${stamp} ${message} ${formatDetail(detail)}`;
+		lines.push(line);
+		if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+		if (detail === void 0) console.info(`${PREFIX} ${message}`);
+		else console.info(`${PREFIX} ${message}`, detail);
+	}
+	function dumpDebugActionTrace() {
+		return lines.join("\n");
+	}
+	function clearDebugActionTrace() {
+		lines.length = 0;
+	}
+	var PREFIX, MAX_LINES, FLAG_KEY, lines;
+	var init_debugTrace_3_NrRQK2 = __esmMin((() => {
+		init_client_D04v0D9J();
+		PREFIX = "[AWA Toolkit][trace]";
+		MAX_LINES = 250;
+		FLAG_KEY = "__AWA_ACTION_TRACE__";
+		lines = [];
+	}));
+	var autoEquip_CEJ_HqRr_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
@@ -78,8 +141,26 @@
 	function isGatheredData(source) {
 		return "snapshot" in source;
 	}
-	function abortAutoEquip(reason) {
+	function abortAutoEquip(reason, detail) {
 		console.warn(`[AWA Toolkit] Auto-equip skipped — ${reason}`);
+		debugActionTrace(`auto-equip abort: ${reason}`, detail);
+	}
+	function summarizeTodos(todos) {
+		return todos.slice(0, 8).map((todo, index) => ({
+			rank: index + 1,
+			text: todo.text,
+			equipCombo: todo.equipCombo,
+			readyAtMs: todo.urgency?.readyAtMs,
+			kind: todo.kind
+		}));
+	}
+	function summarizeCombo(combo) {
+		if (!combo) return;
+		return {
+			allArpPct: combo.allArpPct,
+			names: combo.artifacts.map((artifact) => artifact.displayName),
+			instanceIds: comboInstanceIds(combo)
+		};
 	}
 	function comboInstanceIds(combo) {
 		return combo.artifacts.map((artifact) => artifact.instanceId).toSorted((left, right) => left - right);
@@ -105,10 +186,25 @@
 	}
 	function resolveReadyEquip(data) {
 		const { todos } = buildActionPlanDetailed(data.result, data.settings, data.siteState, data.nowMs);
-		const comboKey = readyEquipTodo(todos, data.result)?.equipCombo;
+		const ready = readyEquipTodo(todos, data.result);
+		const comboKey = ready?.equipCombo;
+		debugActionTrace("auto-equip resolve plan", {
+			topTodos: summarizeTodos(todos),
+			readyText: ready?.text,
+			readyEquipCombo: comboKey,
+			current: summarizeCombo(data.result.current),
+			best: summarizeCombo(data.result.best),
+			allArp: summarizeCombo(data.result.allArpLoadout)
+		});
 		if (!comboKey) return;
 		const combo = comboForKey(comboKey, data.result);
-		if (!combo || !isAutoEquipComboSafe(comboKey, combo, data.snapshot, data.result.current, data.result)) return;
+		if (!combo || !isAutoEquipComboSafe(comboKey, combo, data.snapshot, data.result.current, data.result)) {
+			debugActionTrace("auto-equip resolve rejected unsafe combo", {
+				comboKey,
+				combo: summarizeCombo(combo)
+			});
+			return;
+		}
 		return {
 			comboKey,
 			combo
@@ -118,12 +214,19 @@
 		if (runtime.isApplying || runtime.generation !== generation) return;
 		runtime.isApplying = true;
 		try {
+			debugActionTrace("auto-equip pre-apply remote refresh", {
+				generation,
+				intendedComboKey: comboKey
+			});
 			const fresh = await gatherData({
 				remote: true,
 				scheduleAutoEquip: false
 			});
 			if (runtime.generation !== generation) {
-				abortAutoEquip("newer gather superseded pre-apply refresh");
+				abortAutoEquip("newer gather superseded pre-apply refresh", {
+					generation,
+					runtimeGeneration: runtime.generation
+				});
 				return;
 			}
 			if (!isAutoEquipEnabled(fresh.settings)) {
@@ -136,31 +239,41 @@
 			}
 			const resolved = resolveReadyEquip(fresh);
 			if (resolved?.comboKey !== comboKey) {
-				abortAutoEquip("plan no longer wants this equip after refresh");
+				abortAutoEquip("plan no longer wants this equip after refresh", {
+					intendedComboKey: comboKey,
+					resolvedComboKey: resolved?.comboKey,
+					resolved: summarizeCombo(resolved?.combo)
+				});
 				return;
 			}
 			const fingerprint = equipFingerprint(comboKey, fresh.result);
 			if (runtime.failedFingerprint === fingerprint) {
-				abortAutoEquip("same loadout already failed this session");
+				abortAutoEquip("same loadout already failed this session", { fingerprint });
 				return;
 			}
-			console.info("[AWA Toolkit] Auto-equip applying", {
+			const applyDetail = {
 				comboKey,
 				instanceIds: comboInstanceIds(resolved.combo),
 				allArpPct: resolved.combo.allArpPct,
 				names: resolved.combo.artifacts.map((artifact) => artifact.displayName)
-			});
+			};
+			console.info("[AWA Toolkit] Auto-equip applying", applyDetail);
+			debugActionTrace("auto-equip applying", applyDetail);
 			showAoToast(`Auto-equipping ${labelForKey(comboKey)}…`);
 			const didApply = await didConfirmAndApplyCombo(resolved.combo, fresh.result.current, fresh.settings, labelForKey(comboKey), {
 				result: fresh.result,
 				skipConfirm: true
 			});
 			if (runtime.generation !== generation) return;
+			debugActionTrace("auto-equip apply finished", {
+				didApply,
+				fingerprint
+			});
 			if (didApply) delete runtime.failedFingerprint;
 			else runtime.failedFingerprint = fingerprint;
 		} catch (error) {
 			console.warn("[AWA Toolkit] Auto-equip failed", error);
-			abortAutoEquip("unexpected error");
+			abortAutoEquip("unexpected error", { error: error instanceof Error ? error.message : String(error) });
 		} finally {
 			runtime.isApplying = false;
 		}
@@ -168,17 +281,38 @@
 	function runSettledAutoEquip(generation) {
 		if (runtime.generation !== generation || runtime.isApplying) return;
 		const data = gatheredCache.current;
-		if (!data || !isAutoEquipEnabled(data.settings)) return;
+		if (!data || !isAutoEquipEnabled(data.settings)) {
+			debugActionTrace("auto-equip settle skipped", {
+				generation,
+				hasData: Boolean(data),
+				enabled: Boolean(data && isAutoEquipEnabled(data.settings))
+			});
+			return;
+		}
 		if (!isGatherReadyForAutoEquip(data)) {
 			abortAutoEquip("cache not settled at fire time");
 			return;
 		}
 		const resolved = resolveReadyEquip(data);
-		if (!resolved || runtime.generation !== generation) return;
+		if (!resolved || runtime.generation !== generation) {
+			debugActionTrace("auto-equip settle: nothing ready", {
+				generation,
+				runtimeGeneration: runtime.generation
+			});
+			return;
+		}
+		debugActionTrace("auto-equip settle: applying ready equip", {
+			generation,
+			comboKey: resolved.comboKey,
+			combo: summarizeCombo(resolved.combo)
+		});
 		applyReadyEquip(resolved.comboKey, generation);
 	}
 	function scheduleAutoEquip(source) {
-		if (runtime.isApplying) return;
+		if (runtime.isApplying) {
+			debugActionTrace("auto-equip schedule ignored: applying");
+			return;
+		}
 		runtime.generation += 1;
 		const generation = runtime.generation;
 		if (runtime.settleTimer !== void 0) {
@@ -187,9 +321,25 @@
 		}
 		if (!isAutoEquipEnabled(source.settings)) {
 			delete runtime.failedFingerprint;
+			debugActionTrace("auto-equip schedule skipped: disabled");
 			return;
 		}
-		if (!isGatheredData(source) || !isGatherReadyForAutoEquip(source)) return;
+		if (!isGatheredData(source) || !isGatherReadyForAutoEquip(source)) {
+			debugActionTrace("auto-equip schedule skipped: not ready", {
+				isGathered: isGatheredData(source),
+				gatherReady: isGatheredData(source) && isGatherReadyForAutoEquip(source),
+				scrapedAt: isGatheredData(source) ? source.snapshot?.scrapedAt : void 0
+			});
+			return;
+		}
+		debugActionTrace("auto-equip armed (settle wait)", {
+			generation,
+			settleMs: AUTO_EQUIP_SETTLE_MS,
+			nowMs: source.nowMs,
+			current: summarizeCombo(source.result.current),
+			best: summarizeCombo(source.result.best),
+			allArp: summarizeCombo(source.result.allArpLoadout)
+		});
 		runtime.settleTimer = setTimeout(() => {
 			delete runtime.settleTimer;
 			runSettledAutoEquip(generation);
@@ -203,15 +353,16 @@
 		}
 	}
 	var AUTO_EQUIP_SETTLE_MS, runtime;
-	var init_autoEquip_C2XGihwC = __esmMin((() => {
-		init_panels_DdywUr2Q();
+	var init_autoEquip_CEJ_HqRr = __esmMin((() => {
+		init_debugTrace_3_NrRQK2();
+		init_panels_DM7QAN5v();
 		AUTO_EQUIP_SETTLE_MS = 1e3;
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
 	}));
-	var settingsPopup_CCOUncRN_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_C44xe4cv_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -271,9 +422,16 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_CCOUncRN = __esmMin((() => {
-		init_panels_DdywUr2Q();
+	var init_settingsPopup_C44xe4cv = __esmMin((() => {
+		init_panels_DM7QAN5v();
 		popupState = {};
+	}));
+	var debugTrace_BkCxnYrb_exports = __exportAll({
+		debugActionTrace: () => debugActionTrace,
+		installDebugActionTraceConsole: () => installDebugActionTraceConsole
+	});
+	var init_debugTrace_BkCxnYrb = __esmMin((() => {
+		init_debugTrace_3_NrRQK2();
 	}));
 	function pageWindow() {
 		try {
@@ -4729,7 +4887,8 @@
 		};
 	}
 	function debugRankTrace(result) {
-		if (globalThis.__AWA_PLAN_TRACE__ !== true) return;
+		const global = globalThis;
+		if (global.__AWA_PLAN_TRACE__ !== true && global.__AWA_ACTION_TRACE__ !== true) return;
 		for (const decision of result.trace) console.debug(`[plan] #${String(decision.rank)} ${decision.taskId}: ${decision.reasons.join(", ")}`);
 	}
 	function taskDeadlineMs(task) {
@@ -7691,7 +7850,7 @@
 	function buildPlanInternal(result, settings, siteState, nowMs) {
 		const context = computePlanContext(result, settings, siteState, nowMs);
 		const { ordered, trace } = rank(wireEquipConstraints(PLAN_PROVIDERS.flatMap((provider) => provider(context))), lifetimeArpPolicy);
-		if (globalThis.__AWA_PLAN_TRACE__ === true) debugRankTrace({
+		debugRankTrace({
 			ordered,
 			trace
 		});
@@ -12236,7 +12395,7 @@
 	}
 	function triggerAutoEquipOnSwapDue(source) {
 		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_C2XGihwC(), autoEquip_C2XGihwC_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_CEJ_HqRr(), autoEquip_CEJ_HqRr_exports)).then((autoEquip) => {
 			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
@@ -13764,7 +13923,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_CCOUncRN(), settingsPopup_CCOUncRN_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_C44xe4cv(), settingsPopup_C44xe4cv_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14725,7 +14884,17 @@
 		}, { scheduleAutoEquip: options?.scheduleAutoEquip === true });
 	}
 	function armAutoEquipFromPaintedGather(data) {
-		Promise.resolve().then(() => (init_autoEquip_C2XGihwC(), autoEquip_C2XGihwC_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_debugTrace_BkCxnYrb(), debugTrace_BkCxnYrb_exports)).then(({ debugActionTrace }) => {
+			debugActionTrace("arm auto-equip from painted gather", {
+				scrapedAt: data.snapshot?.scrapedAt,
+				nowMs: data.nowMs,
+				autoEquipEnabled: data.settings.allowAccountActions && data.settings.autoEquipArtifacts,
+				currentPct: data.result.current?.allArpPct,
+				bestPct: data.result.best?.allArpPct,
+				allArpPct: data.result.allArpLoadout?.allArpPct
+			});
+		});
+		Promise.resolve().then(() => (init_autoEquip_CEJ_HqRr(), autoEquip_CEJ_HqRr_exports)).then((autoEquip) => {
 			autoEquip.scheduleAutoEquip(data);
 		});
 	}
@@ -17045,6 +17214,9 @@
 		ensureOptimizerStyles();
 		watchOptimizerMenuButton();
 		initTwitchQuestTitleInject();
+		Promise.resolve().then(() => (init_debugTrace_BkCxnYrb(), debugTrace_BkCxnYrb_exports)).then(({ installDebugActionTraceConsole }) => {
+			installDebugActionTraceConsole();
+		});
 		if (isControlCenterPage()) {
 			ensureControlCenterHost();
 			injectControlCenterPanel();
@@ -17095,11 +17267,9 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var _GM, _GM_xmlhttpRequest, _unsafeWindow, MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_DdywUr2Q = __esmMin((() => {
-		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
-		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
-		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+	var MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_DM7QAN5v = __esmMin((() => {
+		init_client_D04v0D9J();
 		MS_PER_MINUTE = 6e4;
 		MS_PER_HOUR$1 = 36e5;
 		MS_PER_DAY$1 = 864e5;
@@ -19475,7 +19645,8 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_DdywUr2Q();
+	init_panels_DM7QAN5v();
+	init_client_D04v0D9J();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";
 	var FILTER_STATE_ATTR = "data-awa-filter";

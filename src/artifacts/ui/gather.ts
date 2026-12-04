@@ -322,6 +322,17 @@ Arm auto-equip from the same GatheredData the panel just painted as settled
 (not hydrating). Dynamic import avoids gather → autoEquip → actions → gather.
 */
 export function armAutoEquipFromPaintedGather(data: GatheredData): void {
+  void import('../debugTrace').then(({ debugActionTrace }) => {
+    debugActionTrace('arm auto-equip from painted gather', {
+      scrapedAt: data.snapshot?.scrapedAt,
+      nowMs: data.nowMs,
+      autoEquipEnabled:
+        data.settings.allowAccountActions && data.settings.autoEquipArtifacts,
+      currentPct: data.result.current?.allArpPct,
+      bestPct: data.result.best?.allArpPct,
+      allArpPct: data.result.allArpLoadout?.allArpPct,
+    });
+  });
   void import('../autoEquip').then((autoEquip) => {
     autoEquip.scheduleAutoEquip(data);
   });

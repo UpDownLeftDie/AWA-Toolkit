@@ -214,9 +214,7 @@ function buildPlanInternal(
     PLAN_PROVIDERS.flatMap((provider) => provider(context)),
   );
   const { ordered, trace } = rank(candidates, lifetimeArpPolicy);
-  if ((globalThis as Record<string, unknown>).__AWA_PLAN_TRACE__ === true) {
-    debugRankTrace({ ordered, trace });
-  }
+  debugRankTrace({ ordered, trace });
   const todos = ordered.map((task) => taskToActionTodo(task));
 
   if (todos.length === 0) {

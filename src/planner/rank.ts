@@ -408,9 +408,8 @@ export function rank(
 }
 
 export function debugRankTrace(result: RankResult): void {
-  if (
-    (globalThis as Record<string, unknown>).__AWA_PLAN_TRACE__ !== true
-  ) {
+  const global = globalThis as Record<string, unknown>;
+  if (global.__AWA_PLAN_TRACE__ !== true && global.__AWA_ACTION_TRACE__ !== true) {
     return;
   }
   for (const decision of result.trace) {
