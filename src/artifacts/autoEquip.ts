@@ -52,30 +52,16 @@ function isEquipReadyNow(todo: ActionTodo): boolean {
 }
 
 /**
-Prefer All-ARP% when both are ready (CE/BP piggyback). Otherwise recommended
-/`best`. Never auto-strip All-ARP% for a flatter set.
+Prefer All-ARP% when both are ready (CE/BP piggyback). Otherwise follow
+`best` — including a flatter set when that wins lifetime ARP.
 */
-function readyEquipTodo(
-  todos: ActionTodo[],
-  result: OptimizerResult,
-): ActionTodo | undefined {
+function readyEquipTodo(todos: ActionTodo[]): ActionTodo | undefined {
   const ready = todos.filter((todo) => isEquipReadyNow(todo));
   const allArp = ready.find((todo) => todo.equipCombo === 'allArp');
   if (allArp) {
     return allArp;
   }
-  const best = ready.find((todo) => todo.equipCombo === 'best');
-  if (!best) {
-    return undefined;
-  }
-  const target = result.best;
-  const currentPct = result.current?.allArpPct ?? 0;
-  const targetPct = target?.allArpPct ?? 0;
-  // Fail-safe: do not auto-replace an active All-ARP% set with a flatter one.
-  if (currentPct > 0 && targetPct < currentPct) {
-    return undefined;
-  }
-  return best;
+  return ready.find((todo) => todo.equipCombo === 'best');
 }
 
 function equipFingerprint(
@@ -186,10 +172,6 @@ export function isAutoEquipComboSafe(
   if (isSameLoadout(combo.artifacts, current?.artifacts)) {
     return false;
   }
-  const currentPct = current?.allArpPct ?? 0;
-  if (currentPct > 0 && combo.allArpPct < currentPct) {
-    return false;
-  }
   const ownedIds = new Set(
     snapshot.artifacts.map((artifact) => artifact.instanceId),
   );
@@ -205,7 +187,7 @@ function resolveReadyEquip(
     data.siteState,
     data.nowMs,
   );
-  const ready = readyEquipTodo(todos, data.result);
+  const ready = readyEquipTodo(todos);
   const comboKey = ready?.equipCombo;
   debugActionTrace('auto-equip resolve plan', {
     topTodos: summarizeTodos(todos),
@@ -369,8 +351,9 @@ Call only from the settled gather the UI just painted (see
 call this — that is how toast/UI can show All-ARP% while slots get a stale plan.
 
 Fail-safe: settle debounce, fresh remote re-gather before any slot change,
-abort if plan/loadout mismatch, never strip All-ARP% for a flatter auto set,
-never interrupt an in-flight apply.
+abort if plan/loadout mismatch, never interrupt an in-flight apply.
+Follows the plan's ready equip — including flatter `best` when that wins
+lifetime ARP.
 */
 export function scheduleAutoEquip(source: AutoEquipSource | GatheredData): void {
   if (runtime.isApplying) {

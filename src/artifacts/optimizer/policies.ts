@@ -35,7 +35,12 @@ export interface ArtifactPriorityPolicy extends PriorityPolicy {
 // ─── Individual policy instances ─────────────────────────────────────────────
 
 /**
-Default policy: pick the loadout that maximises 24h ARP.
+Default policy: maximise lifetime ARP.
+
+`loadoutObjective` still reads `weeklyArp` (one wear window) on the combo that
+`findBestCombo` already chose. Selection itself prefers a known-horizon
+boost→flats schedule when that beats any single-wear combo — so `best` is the
+phase-1 loadout of the winning schedule, not raw max single-window ARP.
 */
 export const lifetimeArpArtifactPolicy: ArtifactPriorityPolicy = {
   id: 'lifetimeArp',

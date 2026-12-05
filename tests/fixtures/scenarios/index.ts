@@ -1,6 +1,8 @@
 import type { SiteState } from '../../../src/artifacts/siteState/types';
 import { baselineScenario, steamWeekOpen } from './baseline';
+import { battlePassNeedsStartScenario } from './battlePassNeedsStart';
 import { battlePassOnlyScenario } from './battlePassOnly';
+import { cePersonalThenTwitchScenario } from './cePersonalThenTwitch';
 import { communityOnlyScenario } from './communityOnly';
 
 export function bothScenario(dayOffset: number, nowMs: number): SiteState {
@@ -45,7 +47,9 @@ export const ALL_SCENARIOS: readonly {
 
 export {
   baselineScenario,
+  battlePassNeedsStartScenario,
   battlePassOnlyScenario,
+  cePersonalThenTwitchScenario,
   communityOnlyScenario,
   steamWeekOpen,
 };

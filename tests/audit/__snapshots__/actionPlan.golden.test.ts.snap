@@ -48330,42 +48330,33 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "equipCombo": "best",
-      "loadout": "Zorathian Library → slot 2",
+      "openTwitchStream": true,
       "reasons": [
-        "+15 Watch Twitch cap",
-        "+5 Discord Poll",
+        "+30 ARP",
       ],
-      "text": "Equip now",
+      "text": "Watch Twitch before swapping (16h left)",
       "urgency": {
-        "chain": "equip",
-        "durationMs": 0,
+        "arp": 30,
+        "chain": "before",
+        "deadlineMs": 57600000,
+        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
     },
     {
+      "equipCombo": "best",
+      "loadout": "Spocot Flux Champion → slot 1 + Zorathian Library → slot 2",
       "reasons": [
-        "+20 ARP later",
+        "All-ARP% before community unlock (~6 ARP · 74,000/75,000h (+~22 ARP later))",
+        "+5 Discord Poll",
       ],
-      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
+      "text": "Then equip",
       "urgency": {
-        "arp": 30,
-        "deadlineMs": 27000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 27000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
         "chain": "equip",
         "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
+        "kind": "action",
+        "readyAtMs": 0,
       },
     },
     {
@@ -48385,7 +48376,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
-        "arp": 7,
+        "arp": 8,
         "chain": "after",
         "deadlineMs": 57600000,
         "durationMs": 0,
@@ -48396,7 +48387,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Steam Quest(s)",
       "urgency": {
-        "arp": 65,
+        "arp": 72,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -48406,25 +48397,10 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
       "urgency": {
-        "arp": 11,
+        "arp": 12,
         "chain": "after",
         "deadlineMs": 57600000,
         "durationMs": 300000,
-        "kind": "action",
-        "readyAtMs": 0,
-      },
-    },
-    {
-      "openTwitchStream": true,
-      "reasons": [
-        "+30 ARP",
-      ],
-      "text": "Watch Twitch",
-      "urgency": {
-        "arp": 30,
-        "chain": "after",
-        "deadlineMs": 57600000,
-        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -48436,7 +48412,20 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "after",
         "durationMs": 0,
         "kind": "schedule",
-        "readyAtMs": 86400000,
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+20 ARP later",
+      ],
+      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 27000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 27000000,
       },
     },
     {
@@ -48474,13 +48463,28 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "equipCombo": "best",
-      "loadout": "Zorathian Library → slot 2",
+      "openTwitchStream": true,
       "reasons": [
-        "+15 Watch Twitch cap",
+        "+30 ARP",
+      ],
+      "text": "Watch Twitch before swapping (8h left)",
+      "urgency": {
+        "arp": 30,
+        "chain": "before",
+        "deadlineMs": 28800000,
+        "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "equipCombo": "best",
+      "loadout": "Spocot Flux Champion → slot 1 + Zorathian Library → slot 2",
+      "reasons": [
+        "All-ARP% before community unlock (~6 ARP · 74,000/75,000h (+~22 ARP later))",
         "+5 Discord Poll",
       ],
-      "text": "Equip now",
+      "text": "Then equip",
       "urgency": {
         "chain": "equip",
         "durationMs": 0,
@@ -48489,33 +48493,9 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "reasons": [
-        "+20 ARP later",
-      ],
-      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
-      "urgency": {
-        "arp": 30,
-        "deadlineMs": 27000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 27000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
-        "arp": 7,
+        "arp": 8,
         "chain": "after",
         "deadlineMs": 28800000,
         "durationMs": 0,
@@ -48540,7 +48520,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Steam Quest(s)",
       "urgency": {
-        "arp": 65,
+        "arp": 72,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -48550,25 +48530,10 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
       "urgency": {
-        "arp": 11,
+        "arp": 12,
         "chain": "after",
         "deadlineMs": 28800000,
         "durationMs": 300000,
-        "kind": "action",
-        "readyAtMs": 0,
-      },
-    },
-    {
-      "openTwitchStream": true,
-      "reasons": [
-        "+30 ARP",
-      ],
-      "text": "Watch Twitch",
-      "urgency": {
-        "arp": 30,
-        "chain": "after",
-        "deadlineMs": 28800000,
-        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -48580,7 +48545,20 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "after",
         "durationMs": 0,
         "kind": "schedule",
-        "readyAtMs": 86400000,
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+20 ARP later",
+      ],
+      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 27000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 27000000,
       },
     },
     {
@@ -48621,6 +48599,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "equipCombo": "best",
       "loadout": "Zorathian Library → slot 3",
       "reasons": [
+        "Start 24h lock before 00:00 UTC reset",
         "+15 Watch Twitch cap after 00:00 UTC",
         "+5 Discord Poll",
         "+6 Tomorrow's Daily Calendar ",
@@ -51643,42 +51622,33 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "equipCombo": "best",
-      "loadout": "Zorathian Library → slot 2",
+      "openTwitchStream": true,
       "reasons": [
-        "+15 Watch Twitch cap",
-        "+5 Discord Poll",
+        "+30 ARP",
       ],
-      "text": "Equip now",
+      "text": "Watch Twitch before swapping (16h left)",
       "urgency": {
-        "chain": "equip",
-        "durationMs": 0,
+        "arp": 30,
+        "chain": "before",
+        "deadlineMs": 57600000,
+        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
     },
     {
+      "equipCombo": "best",
+      "loadout": "Spocot Flux Champion → slot 1 + Zorathian Library → slot 2",
       "reasons": [
-        "+10 ARP later",
+        "All-ARP% before community unlock (~11 ARP · 98,000/100,000h (+~11 ARP later))",
+        "+5 Discord Poll",
       ],
-      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
+      "text": "Then equip",
       "urgency": {
-        "arp": 30,
-        "deadlineMs": 54000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 54000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
         "chain": "equip",
         "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
+        "kind": "action",
+        "readyAtMs": 0,
       },
     },
     {
@@ -51698,7 +51668,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
-        "arp": 7,
+        "arp": 8,
         "chain": "after",
         "deadlineMs": 57600000,
         "durationMs": 0,
@@ -51709,7 +51679,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Steam Quest(s)",
       "urgency": {
-        "arp": 65,
+        "arp": 72,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -51719,25 +51689,10 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
       "urgency": {
-        "arp": 11,
+        "arp": 12,
         "chain": "after",
         "deadlineMs": 57600000,
         "durationMs": 300000,
-        "kind": "action",
-        "readyAtMs": 0,
-      },
-    },
-    {
-      "openTwitchStream": true,
-      "reasons": [
-        "+30 ARP",
-      ],
-      "text": "Watch Twitch",
-      "urgency": {
-        "arp": 30,
-        "chain": "after",
-        "deadlineMs": 57600000,
-        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -51749,7 +51704,20 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "after",
         "durationMs": 0,
         "kind": "schedule",
-        "readyAtMs": 86400000,
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+10 ARP later",
+      ],
+      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 54000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 54000000,
       },
     },
     {
@@ -51787,13 +51755,28 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "equipCombo": "best",
-      "loadout": "Zorathian Library → slot 2",
+      "openTwitchStream": true,
       "reasons": [
-        "+15 Watch Twitch cap",
+        "+30 ARP",
+      ],
+      "text": "Watch Twitch before swapping (8h left)",
+      "urgency": {
+        "arp": 30,
+        "chain": "before",
+        "deadlineMs": 28800000,
+        "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "equipCombo": "best",
+      "loadout": "Spocot Flux Champion → slot 1 + Zorathian Library → slot 2",
+      "reasons": [
+        "All-ARP% before community unlock (~11 ARP · 98,000/100,000h (+~11 ARP later))",
         "+5 Discord Poll",
       ],
-      "text": "Equip now",
+      "text": "Then equip",
       "urgency": {
         "chain": "equip",
         "durationMs": 0,
@@ -51802,33 +51785,9 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "reasons": [
-        "+10 ARP later",
-      ],
-      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
-      "urgency": {
-        "arp": 30,
-        "deadlineMs": 54000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 54000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
-        "arp": 7,
+        "arp": 8,
         "chain": "after",
         "deadlineMs": 28800000,
         "durationMs": 0,
@@ -51853,7 +51812,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Complete Steam Quest(s)",
       "urgency": {
-        "arp": 65,
+        "arp": 72,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -51863,25 +51822,10 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     {
       "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
       "urgency": {
-        "arp": 11,
+        "arp": 12,
         "chain": "after",
         "deadlineMs": 28800000,
         "durationMs": 300000,
-        "kind": "action",
-        "readyAtMs": 0,
-      },
-    },
-    {
-      "openTwitchStream": true,
-      "reasons": [
-        "+30 ARP",
-      ],
-      "text": "Watch Twitch",
-      "urgency": {
-        "arp": 30,
-        "chain": "after",
-        "deadlineMs": 28800000,
-        "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -51893,7 +51837,20 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "after",
         "durationMs": 0,
         "kind": "schedule",
-        "readyAtMs": 86400000,
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+10 ARP later",
+      ],
+      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 54000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 54000000,
       },
     },
     {
@@ -51934,6 +51891,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "equipCombo": "best",
       "loadout": "Zorathian Library → slot 3",
       "reasons": [
+        "Start 24h lock before 00:00 UTC reset",
         "+15 Watch Twitch cap after 00:00 UTC",
         "+5 Discord Poll",
         "+6 Tomorrow's Daily Calendar ",

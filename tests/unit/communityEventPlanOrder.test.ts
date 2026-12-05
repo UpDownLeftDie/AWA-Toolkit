@@ -298,5 +298,90 @@ describe('Community Event action-plan order', () => {
     expect(equipAllArp?.urgency?.readyAtMs ?? 0).toBe(0);
     expect(immediateArpClaim).toBeUndefined();
   });
+
+  it('offers Equip best when a flatter set wins weeklyArp even with CE personal ARP waiting', () => {
+    // Lifetime ARP only: CE boost is in the score, but flats can still win
+    // the wear window — plan must follow `best`, not a keep-All-ARP rule.
+    vi.stubGlobal('location', { pathname: '/ucf/Giveaway' });
+    const nowMs = MIDDAY;
+    const bali = makeArtifact('bali-arches', ArtifactTier.Interstellar, {
+      equippedPosition: 1,
+    });
+    const flux = makeArtifact('flux', ArtifactTier.Interstellar, {
+      equippedPosition: 2,
+    });
+    const cosmo = makeArtifact('zorathian-cosmotheque', ArtifactTier.Gold, {
+      equippedPosition: 3,
+    });
+    const pn295 = makeArtifact('pn295', ArtifactTier.Interstellar);
+    const chai = makeArtifact('chai-stones', ArtifactTier.Interstellar);
+    const snapshot = makeSnapshot([
+      bali,
+      flux,
+      cosmo,
+      pn295,
+      chai,
+      makeArtifact('herkow-plasma-chamber', ArtifactTier.Interstellar),
+    ]);
+    const settings = defaultArtifactSettings;
+    const state = {
+      capsScrapedAt: isoAt(nowMs),
+      caps: {
+        timeOnSite: 'capped' as const,
+        watchTwitch: 'capped' as const,
+        dailyCalendar: 'capped' as const,
+        dailyQuests: 'capped' as const,
+        discordPoll: 'capped' as const,
+        steamCommunityEvent: 'available' as const,
+        steamQuests: 'capped' as const,
+      },
+      gameVault: [],
+      communityEvent: {
+        scrapedAt: isoAt(nowMs),
+        url: '/steam/community-event/test',
+        title: 'Test Community Event',
+        isLive: true,
+        personalHours: 5,
+        communityHours: 90_000,
+        communityHoursCap: 150_000,
+        communityHoursSamples: [],
+        communityHoursSource: 'asce' as const,
+        milestones: [
+          {
+            index: 8,
+            personalHoursRequired: 9,
+            communityHoursRequired: 80_000,
+            arpReward: 125,
+            rewardLabel: '125 ARP',
+            isCommunityUnlocked: true,
+            isAwarded: false,
+          },
+        ],
+        pendingArp: 125,
+        awardedArp: 0,
+        playEligibility: 'eligible' as const,
+      },
+    };
+
+    const result = optimize(buildContext(snapshot, settings, state, nowMs));
+    expect(result.hasAllArpEquipped).toBe(true);
+    expect(result.current).toBeDefined();
+    const flatBest = {
+      ...result.current!,
+      allArpPct: 0,
+      weeklyArp: (result.current?.weeklyArp ?? 0) + 50,
+      steamQuestsFlat: (result.current?.steamQuestsFlat ?? 0) + 10,
+      artifacts: [bali, chai, pn295],
+    };
+    const patched = { ...result, best: flatBest };
+    expect(patched.best.weeklyArp).toBeGreaterThan(patched.current!.weeklyArp);
+
+    const todos = buildActionPlan(patched, settings, state, nowMs);
+    const equipBest = todos.find(
+      (todo) =>
+        todo.equipCombo === 'best' && (todo.urgency?.readyAtMs ?? 0) <= 0,
+    );
+    expect(equipBest).toBeDefined();
+  });
 });
 

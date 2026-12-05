@@ -1,6 +1,7 @@
 import {
   ArtifactEffectType,
   ArtifactTier,
+  BASE_ACTIVITY,
   displayNameFor,
   artifactTierAt,
   fragmentCostToUpgradeFrom,
@@ -17,7 +18,10 @@ import {
   utcDailyEndBufferMs,
 } from '../settings';
 import {
+  battlePassClaimableArp,
+  breakDownCommunityEventPending,
   canEarnCommunityEventArp,
+  communityEventPersonalNeedMs,
   estimateCommunityUnlockAt,
   isActivityAvailable,
   isActivityPending,
@@ -26,7 +30,7 @@ import {
   waitingCommunityMilestones,
   type SiteState,
 } from '../siteState';
-import { MS_PER_DAY } from '../../core/time';
+import { MS_PER_DAY, TWITCH_MS_PER_ARP } from '../../core/time';
 import {
   dailyCalendarDayArp,
   dailyQuestDayArp,
@@ -61,6 +65,14 @@ import type {
   ScoredCombo,
   UpgradeSuggestion,
 } from './types';
+
+/**
+Breakdown keys that All-ARP% boosts as lumps (claim under boost, then flats).
+*/
+const BOOST_THEN_FLATS_LUMP_KEYS = [
+  'steamCommunityEvent',
+  'battlePassClaims',
+] as const;
 
 
 const UPGRADE_PATH_MAX = 5;
@@ -328,23 +340,248 @@ export function resolvePreloadNextUtcDayBest(
   return scoreCombo(nextBest.artifacts, context);
 }
 
+/**
+Known-horizon ARP: claim boost-sensitive lumps (CE / BP) under All-ARP%, then
+wear `flat` for later UTC dailies (Twitch flats, etc.). Single-loadout scoring
+treats those as mutually exclusive; sequenced play can take both.
+*/
+export function scoreBoostThenFlatsSchedule(
+  allArp: ScoredCombo,
+  flat: ScoredCombo,
+): number {
+  let total = flat.weeklyArp;
+  for (const key of BOOST_THEN_FLATS_LUMP_KEYS) {
+    total +=
+      (allArp.breakdown[key]?.total ?? 0) - (flat.breakdown[key]?.total ?? 0);
+  }
+  return total;
+}
+
+/**
+Alias for `scoreBoostThenFlatsSchedule` (CE-focused call sites / tests).
+*/
+export function sequencedCeThenFlatsWeeklyArp(
+  allArp: ScoredCombo,
+  flat: ScoredCombo,
+): number {
+  return scoreBoostThenFlatsSchedule(allArp, flat);
+}
+
+/**
+Earliest ms-from-now when waiting personal CE ARP awards if All-ARP% stays on
+(personal grind from now). Undefined when nothing is waiting on personal.
+*/
+function waitingPersonalCeClaimAtMs(
+  context: OptimizerContext,
+): number | undefined {
+  const event = context.siteState.communityEvent;
+  if (!event?.isLive || !canEarnCommunityEventArp(event)) {
+    return undefined;
+  }
+  const pending = breakDownCommunityEventPending(event);
+  if (pending.waitingPersonalArp <= 0) {
+    return undefined;
+  }
+  const needMs = communityEventPersonalNeedMs(event);
+  return needMs >= 0 ? needMs : undefined;
+}
+
+/**
+True when known boost lumps exist that a boost→flats schedule can claim.
+*/
+function hasKnownBoostThenFlatsLumps(context: OptimizerContext): boolean {
+  if (waitingPersonalCeClaimAtMs(context) !== undefined) {
+    return true;
+  }
+  return battlePassClaimableArp(context.siteState.battlePass) > 0;
+}
+
+/**
+Phase-1 All-ARP% loadout: keep equipped boost set when already on, otherwise
+the best assemblable All-ARP% combo.
+*/
+function resolveBoostPhaseAllArp(
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): ScoredCombo | undefined {
+  const equipped = currentLoadout(owned);
+  if (hasAllArpEffect(equipped)) {
+    const scored = scoreCombo(equipped, context);
+    return scored.allArpPct > 0 ? scored : undefined;
+  }
+  return findBestAllArpCombo(owned, context);
+}
+
+/**
+Ms-from-now when boost-phase claims finish (stay on All-ARP% until then).
+*/
+function boostPhaseEndMs(
+  allArp: ScoredCombo,
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): number | undefined {
+  if (!hasKnownBoostThenFlatsLumps(context)) {
+    return undefined;
+  }
+  const now = resolveNow(context);
+  const allArpWait = comboEquipWaitMs(
+    allArp.artifacts,
+    owned,
+    context.settings,
+    context.snapshot.slotLocks,
+    now,
+  );
+  const ceClaimAt = waitingPersonalCeClaimAtMs(context);
+  if (ceClaimAt !== undefined && allArpWait > ceClaimAt) {
+    // Cannot wear All-ARP% before CE awards — CE boost path unavailable.
+    if (battlePassClaimableArp(context.siteState.battlePass) <= 0) {
+      return undefined;
+    }
+    // BP-only: claim once All-ARP% is on.
+    return allArpWait;
+  }
+  return Math.max(allArpWait, ceClaimAt ?? 0);
+}
+
+/**
+True when flat can go on after boost claims and still finish tomorrow's Twitch.
+*/
+function canWearFlatForTomorrowTwitchAfter(
+  flat: ScoredCombo,
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+  afterMs: number,
+): boolean {
+  const now = resolveNow(context);
+  const flatWait = comboEquipWaitMs(
+    flat.artifacts,
+    owned,
+    context.settings,
+    context.snapshot.slotLocks,
+    now,
+  );
+  const equipAt = Math.max(afterMs, flatWait);
+  const midnight = msUntilNextUtcMidnight(now);
+  const twitchFlat = collectBonuses(flat.artifacts).watchTwitch;
+  const fullDayArp =
+    (context.siteState.watchTwitch?.capArp ??
+      BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat;
+  const sitMs = fullDayArp * TWITCH_MS_PER_ARP;
+  return canCompleteInWearWindow(
+    midnight,
+    midnight + MS_PER_DAY,
+    equipAt,
+    sitMs,
+    COOLDOWN_MS,
+  );
+}
+
+/**
+When single-wear flats beat All-ARP% but a known boost→flats schedule earns
+more lifetime ARP, return the phase-1 All-ARP% loadout as `best`.
+*/
+function preferBoostThenFlatsSchedule(
+  best: ScoredCombo,
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): ScoredCombo | undefined {
+  if (best.allArpPct > 0) {
+    return undefined;
+  }
+  const allArp = resolveBoostPhaseAllArp(owned, context);
+  if (!allArp || allArp.allArpPct <= 0) {
+    return undefined;
+  }
+  if (best.weeklyArp <= allArp.weeklyArp) {
+    return undefined;
+  }
+  const phase1End = boostPhaseEndMs(allArp, owned, context);
+  if (phase1End === undefined) {
+    return undefined;
+  }
+  if (!canWearFlatForTomorrowTwitchAfter(best, owned, context, phase1End)) {
+    return undefined;
+  }
+  const sequenced = scoreBoostThenFlatsSchedule(allArp, best);
+  return sequenced > best.weeklyArp ? allArp : undefined;
+}
+
+function findDeferredFrozenBest(
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): ScoredCombo | undefined {
+  if (!resolveDeferredAllArp(owned, context)) {
+    return undefined;
+  }
+  const equipped = currentLoadout(owned);
+  return findBestComboBy(
+    owned,
+    context,
+    (combo) => combo.weeklyArp,
+    (combo) =>
+      combo.allArpPct > 0 || isSameLoadout(combo.artifacts, equipped),
+  );
+}
+
+/**
+When unequipped All-ARP% wins single-wear but the lock loses vs flats, fall
+back to flats — unless a known boost→flats schedule still wants All-ARP%.
+*/
+function rejectUnequippedAllArpLockLoser(
+  best: ScoredCombo,
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): ScoredCombo | undefined {
+  const equipped = currentLoadout(owned);
+  if (best.allArpPct <= 0 || isSameLoadout(best.artifacts, equipped)) {
+    return undefined;
+  }
+  const waitMs = comboEquipWaitMs(
+    best.artifacts,
+    owned,
+    context.settings,
+    context.snapshot.slotLocks,
+    resolveNow(context),
+  );
+  if (
+    waitMs <= 0 ||
+    isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)
+  ) {
+    return undefined;
+  }
+  const flatBest = findBestComboBy(
+    owned,
+    context,
+    (combo) => combo.weeklyArp,
+    (combo) =>
+      combo.allArpPct <= 0 || isSameLoadout(combo.artifacts, equipped),
+  );
+  if (!flatBest) {
+    return flatBest;
+  }
+  return (
+    preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest
+  );
+}
+
+function withBoostThenFlatsPreference(
+  best: ScoredCombo | undefined,
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+): ScoredCombo | undefined {
+  if (!best) {
+    return undefined;
+  }
+  return preferBoostThenFlatsSchedule(best, owned, context) ?? best;
+}
+
 export function findBestCombo(
   owned: OwnedArtifact[],
   context: OptimizerContext,
 ): ScoredCombo | undefined {
-  const deferred = resolveDeferredAllArp(owned, context);
-  if (deferred) {
-    const equipped = currentLoadout(owned);
-    const frozen = findBestComboBy(
-      owned,
-      context,
-      (combo) => combo.weeklyArp,
-      (combo) =>
-        combo.allArpPct > 0 || isSameLoadout(combo.artifacts, equipped),
-    );
-    if (frozen) {
-      return frozen;
-    }
+  const frozen = findDeferredFrozenBest(owned, context);
+  if (frozen) {
+    return frozen;
   }
   const best = findBestComboBy(
     owned,
@@ -352,33 +589,14 @@ export function findBestCombo(
     (combo) => combo.weeklyArp,
     () => true,
   );
-  const equipped = currentLoadout(owned);
-  if (
-    best &&
-    best.allArpPct > 0 &&
-    !isSameLoadout(best.artifacts, equipped)
-  ) {
-    const waitMs = comboEquipWaitMs(
-      best.artifacts,
-      owned,
-      context.settings,
-      context.snapshot.slotLocks,
-      resolveNow(context),
-    );
-    if (
-      waitMs > 0 &&
-      !isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)
-    ) {
-      return findBestComboBy(
-        owned,
-        context,
-        (combo) => combo.weeklyArp,
-        (combo) =>
-          combo.allArpPct <= 0 || isSameLoadout(combo.artifacts, equipped),
-      );
-    }
+  if (!best) {
+    return undefined;
   }
-  return best;
+  const lockFallback = rejectUnequippedAllArpLockLoser(best, owned, context);
+  if (lockFallback) {
+    return lockFallback;
+  }
+  return withBoostThenFlatsPreference(best, owned, context);
 }
 
 /**

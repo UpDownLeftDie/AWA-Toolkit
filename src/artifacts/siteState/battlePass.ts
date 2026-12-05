@@ -546,42 +546,14 @@ export function battlePassRemainingMs(
 }
 
 /**
-Remote empty / partial shells (claimed markers in SSR, CLAIM buttons only after
-JS) must not wipe a same-season visit that already saw ready claims. Live
-visits are trusted — including a real 0 after the user claims on the page.
+Remote zeros are trusted: callers settle CLAIM buttons via iframe before merge
+(CLAIM is JS-rendered; see requiresIframeFallback). Do not keep stale
+readyToClaim after a settled 0.
 */
-function isSparseBattlePassScrape(
-  scraped: BattlePassState,
-  previous: BattlePassState | undefined,
-  source: 'visit' | 'remote',
-): boolean {
-  if (source !== 'remote' || !previous) {
-    return false;
-  }
-  const scrapedId = battlePassSeasonId(scraped.url);
-  const previousId = battlePassSeasonId(previous.url);
-  if (
-    scrapedId !== undefined &&
-    previousId !== undefined &&
-    scrapedId !== previousId
-  ) {
-    return false;
-  }
-  const isPreviousReady =
-    previous.readyToClaim > 0 || (previous.readyClaims?.length ?? 0) > 0;
-  return (
-    isPreviousReady &&
-    scraped.readyToClaim === 0 &&
-    (scraped.readyClaims?.length ?? 0) === 0
-  );
-}
-
 export function mergeBattlePassScrape(
   scraped: BattlePassState,
   previous: BattlePassState | undefined,
-  options: { source?: 'visit' | 'remote' } = {},
 ): BattlePassState {
-  const source = options.source ?? 'visit';
   const scrapedId = battlePassSeasonId(scraped.url);
   const previousId = battlePassSeasonId(previous?.url);
   // Visiting an ended pass must not replace the current season's ready claims.
@@ -591,9 +563,6 @@ export function mergeBattlePassScrape(
     previousId !== undefined &&
     scrapedId < previousId
   ) {
-    return previous;
-  }
-  if (previous && isSparseBattlePassScrape(scraped, previous, source)) {
     return previous;
   }
   if (scraped.endsAt || !previous?.endsAt) {
@@ -639,9 +608,7 @@ export function applyBattlePassStartHintFromDocument(
   if (!scraped?.needsStart) {
     return;
   }
-  next.battlePass = mergeBattlePassScrape(scraped, next.battlePass, {
-    source: 'visit',
-  });
+  next.battlePass = mergeBattlePassScrape(scraped, next.battlePass);
 }
 
 /**
@@ -1342,7 +1309,12 @@ async function clickRemainingClaimButtons(
   return clickNext(0, false);
 }
 
-function waitForBattlePassClaimButtons(
+/**
+Wait for `.bp-popup__claim-btn` after the track shell is ready. COMPLETE
+markers can paint (SSR) before CLAIM buttons (JS); remote scrapes must settle
+here or a real 0 is indistinguishable from "buttons not painted yet".
+*/
+export function waitForBattlePassClaimButtons(
   document_: Document,
   options: { shouldSkipArpBoosts?: boolean } = {},
   timeoutMs = 8000,

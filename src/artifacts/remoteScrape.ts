@@ -31,6 +31,8 @@ import {
   hasMarketplaceFragmentPurchaseAttributes,
   isArpLogDocumentReady,
   isBattlePassDocumentReady,
+  listBattlePassClaimButtons,
+  waitForBattlePassClaimButtons,
   isChooseYourOwnGameQuest,
   isControlCenterActivityReady,
   isControlCenterDocumentReady,
@@ -259,6 +261,8 @@ async function waitForBattlePassUi(document_: Document): Promise<void> {
   const started = Date.now();
   while (Date.now() - started < 5000) {
     if (isBattlePassDocumentReady(document_)) {
+      // COMPLETE / claimed markers can exist before CLAIM buttons paint.
+      await waitForBattlePassClaimButtons(document_, {}, 4000);
       return;
     }
     await delay(250);
@@ -316,7 +320,14 @@ function requiresIframeFallback(path: string, fetched: Document): boolean {
     return !isArpLogDocumentReady(fetched);
   }
   if (path.includes('/battle-pass')) {
-    return !isBattlePassDocumentReady(fetched);
+    // Claimed/COMPLETE markers are often in SSR while CLAIM buttons are
+    // client-rendered. A fetch that only sees claimed markers looks "ready"
+    // with 0 CLAIM buttons — iframe so JS can paint real claims (or confirm
+    // none) instead of preserving a stale readyToClaim forever.
+    if (!isBattlePassDocumentReady(fetched)) {
+      return true;
+    }
+    return listBattlePassClaimButtons({ document: fetched }).length === 0;
   }
   if (path.includes('/game-vault')) {
     // Claimed / monthly-cap banners are client-rendered. Fetch HTML still
@@ -451,9 +462,7 @@ async function refreshBattlePassOnly(
   }
   const battlePass = scrapeBattlePassFromDocument(battleDocument, path);
   if (battlePass) {
-    next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, {
-      source: 'remote',
-    });
+    next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
   }
 }
 
@@ -1039,9 +1048,7 @@ async function applyRemoteBattlePass(
   }
   const battlePass = scrapeBattlePassFromDocument(document_, resolved);
   if (battlePass) {
-    next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, {
-      source: 'remote',
-    });
+    next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
   }
 }
 

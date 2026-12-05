@@ -126,9 +126,7 @@ export async function loadSiteState(): Promise<SiteState | undefined> {
     }
     return {
       ...withCaps,
-      battlePass: mergeBattlePassScrape(liveScrape, withCaps.battlePass, {
-        source: "visit",
-      }),
+      battlePass: mergeBattlePassScrape(liveScrape, withCaps.battlePass),
     };
   } catch {
     return liveScrape
@@ -227,9 +225,7 @@ export function applyLiveDocumentToSiteState(next: SiteState): void {
   if (path.includes("/battle-pass")) {
     const battlePass = scrapeBattlePass();
     if (battlePass) {
-      next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, {
-        source: "visit",
-      });
+      next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
     }
   }
 
@@ -714,6 +710,7 @@ export {
   scrapeBattlePass,
   isBattlePassDocumentReady,
   waitForBattlePassDocument,
+  waitForBattlePassClaimButtons,
   listBattlePassClaimButtons,
   claimAllBattlePassRewards,
   startBattlePassEnrollment,

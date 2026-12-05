@@ -9,39 +9,48 @@ import {
   resolveOwnedList,
 } from '../../src/artifacts/optimizer/context';
 import { optimize } from '../../src/artifacts/optimizer/index';
-import {
-  battlePassClaimableArp,
-  isActivityAvailable,
-  isActivityPending,
-  isCommunityGateMet,
-  isPersonalHoursMet,
-  scrapedRemainingSteamQuestRewards,
-  type SiteState,
-} from '../../src/artifacts/siteState';
-import {
-  estimateCommunityUnlockAt,
-  nextCommunityUnlockTarget,
-} from '../../src/artifacts/siteState/communityEvent';
-import { buildActionPlan, type ActionTodo } from '../../src/artifacts/ui/actionPlan';
-import type { PersonaFixture } from '../fixtures/artifactFactory';
-import { ALL_PERSONAS } from '../fixtures/personas/index';
-import { ALL_SCENARIOS } from '../fixtures/scenarios/index';
-import { MONTH_START_MS } from '../fixtures/scenarios/shared';
-import {
-  assertNoViolations,
-  runOptimizerAudit,
-} from '../audit/invariants';
+import type { OptimizerResult } from '../../src/artifacts/optimizer/types';
+import type {
+  ArtifactSnapshot,
+  OwnedArtifact,
+} from '../../src/artifacts/scraper';
 import {
   COOLDOWN_MS,
   defaultArtifactSettings,
   type ArtifactOptimizerSettings,
   type ArtifactSlotPosition,
 } from '../../src/artifacts/settings';
-import type { ArtifactSnapshot, OwnedArtifact } from '../../src/artifacts/scraper';
+import {
+  battlePassClaimableArp,
+  breakDownCommunityEventPending,
+  computePendingCommunityEventArp,
+  isActivityAvailable,
+  isActivityPending,
+  isCommunityGateMet,
+  isPersonalHoursMet,
+  resolveCommunityEventPlayPlan,
+  scrapedRemainingSteamQuestRewards,
+  type SiteState,
+} from '../../src/artifacts/siteState';
+import {
+  communityEventPersonalNeedMs,
+  estimateCommunityUnlockAt,
+  nextCommunityUnlockTarget,
+} from '../../src/artifacts/siteState/communityEvent';
 import type { ActivityKey } from '../../src/artifacts/siteState/types';
-import type { OptimizerResult } from '../../src/artifacts/optimizer/types';
+import {
+  buildActionPlan,
+  type ActionTodo,
+} from '../../src/artifacts/ui/actionPlan';
+import { MS_PER_HOUR } from '../../src/core/time';
+import { runOptimizerAudit } from '../audit/invariants';
+import type { PersonaFixture } from '../fixtures/artifactFactory';
+
+import { MONTH_START_MS } from '../fixtures/scenarios/shared';
 
 const MS_PER_DAY = 86_400_000;
+/** Max personal CE hours advanced per sim day when the plan allows grinding. */
+const PERSONAL_PLAY_HOURS_PER_DAY = 24;
 export const SIM_DAYS = 30;
 
 export interface ArpLedger {
@@ -57,6 +66,7 @@ export interface SimDayResult {
   lifetimeArp: number;
   ledger: ArpLedger;
   equipped: readonly string[];
+  personalHours?: number;
   violations: ReturnType<typeof runOptimizerAudit>['violations'];
 }
 
@@ -75,11 +85,21 @@ interface LifetimeSimState {
   lifetimeArp: number;
   ledger: ArpLedger;
   bpClaimed: boolean;
+  /** False until Start Battle Pass when the scenario stamps `needsStart`. */
+  bpStarted: boolean;
+  /** Overlay personal CE hours; seeded from the first live event scrape. */
+  personalHours?: number;
   /** Milestone indices already paid out in this run. */
   communityAwarded: Set<number>;
   /** Steam week ids (Monday 00:00 UTC date) already paid. */
   steamWeeksAwarded: Set<string>;
 }
+
+type SimDecision = {
+  equipLoadout?: readonly string[];
+  claimBattlePass?: boolean;
+  startBattlePass?: boolean;
+};
 
 type SimStrategy = (
   result: OptimizerResult,
@@ -87,10 +107,7 @@ type SimStrategy = (
   context: ReturnType<typeof buildContext>,
   state: LifetimeSimState,
   nowMs: number,
-) => {
-  equipLoadout?: readonly string[];
-  claimBattlePass?: boolean;
-};
+) => SimDecision;
 
 function cloneArtifacts(artifacts: OwnedArtifact[]): OwnedArtifact[] {
   return artifacts.map((artifact) => ({ ...artifact }));
@@ -195,11 +212,7 @@ function earnDailyArp(
   const bonuses = collectBonuses(loadout);
   const mult = 1 + bonuses.allArpPct;
   let total = 0;
-  const add = (
-    key: ActivityKey,
-    basePerDay: number,
-    flat: number,
-  ): void => {
+  const add = (key: ActivityKey, basePerDay: number, flat: number): void => {
     const act = settings.activities[key];
     if (!act?.enabled || !isActivityAvailable(siteState.caps, key)) {
       return;
@@ -218,8 +231,7 @@ function earnDailyArp(
     isActivityAvailable(siteState.caps, 'dailyQuests')
   ) {
     const day = new Date(nowMs).getUTCDay();
-    const weekend =
-      day === 0 || day === 6 ? BASE_ACTIVITY.weekendQuestBase : 0;
+    const weekend = day === 0 || day === 6 ? BASE_ACTIVITY.weekendQuestBase : 0;
     total += Math.round(
       (BASE_ACTIVITY.dailyQuestBase + weekend) *
         mult *
@@ -254,10 +266,62 @@ function bindScenarioSteamCaps(
   };
 }
 
+/**
+Apply sim-owned personal hours, CE awards already paid, and Battle Pass
+enrollment onto a fixture tick.
+*/
+function applySimOverlays(
+  siteState: SiteState,
+  state: LifetimeSimState,
+): SiteState {
+  let next = siteState;
+  const event = siteState.communityEvent;
+  if (event?.isLive) {
+    if (state.personalHours === undefined) {
+      state.personalHours = event.personalHours;
+    }
+    const personalHours = state.personalHours;
+    const milestones = event.milestones.map((milestone) =>
+      state.communityAwarded.has(milestone.index)
+        ? { ...milestone, isAwarded: true }
+        : milestone,
+    );
+    const awardedArp = milestones
+      .filter((milestone) => milestone.isAwarded)
+      .reduce((sum, milestone) => sum + milestone.arpReward, 0);
+    next = {
+      ...next,
+      communityEvent: {
+        ...event,
+        personalHours,
+        milestones,
+        awardedArp,
+        pendingArp: computePendingCommunityEventArp(
+          personalHours,
+          milestones,
+          event.communityHours,
+        ),
+      },
+    };
+  }
+  const battlePass = next.battlePass;
+  if (battlePass?.needsStart === true) {
+    if (state.bpStarted) {
+      const { needsStart: _needsStart, startTarget: _start, ...rest } =
+        battlePass;
+      next = { ...next, battlePass: { ...rest } };
+    }
+  } else if (battlePass && !state.bpStarted) {
+    // Scenario never needed Start — treat as already enrolled.
+    state.bpStarted = true;
+  }
+  return next;
+}
+
 function oracleFlatArtifacts(
   result: OptimizerResult,
 ): OwnedArtifact[] | undefined {
-  if (result.best && result.best.allArpPct === 0) {
+  if (result.best?.allArpPct === 0) {
     return [...result.best.artifacts];
   }
   return (
@@ -266,18 +330,56 @@ function oracleFlatArtifacts(
   );
 }
 
-function comboHasSteamBonus(artifacts: readonly OwnedArtifact[] | undefined): boolean {
-  return artifacts !== undefined && collectBonuses([...artifacts]).steamQuests > 0;
-}
-
-function isImmediateEquip(todo: ActionTodo): boolean {
+function comboHasSteamBonus(
+  artifacts: readonly OwnedArtifact[] | undefined,
+): boolean {
   return (
-    todo.urgency?.chain === 'equip' && (todo.urgency.readyAtMs ?? 0) === 0
+    artifacts !== undefined && collectBonuses([...artifacts]).steamQuests > 0
   );
 }
 
+function isImmediateEquip(todo: ActionTodo): boolean {
+  return todo.urgency?.chain === 'equip' && (todo.urgency.readyAtMs ?? 0) === 0;
+}
+
+function isReadyEquipCombo(
+  todo: ActionTodo,
+  combo: 'allArp' | 'best',
+): boolean {
+  return (
+    todo.equipCombo === combo &&
+    (todo.urgency?.readyAtMs ?? 0) <= 0 &&
+    todo.urgency?.chain === 'equip'
+  );
+}
+
+/** Prefer equipCombo; fall back to All-ARP% copy for older plan shapes. */
 function isAllArpEquipTodo(todo: ActionTodo): boolean {
+  if (isReadyEquipCombo(todo, 'allArp')) {
+    return true;
+  }
   return isImmediateEquip(todo) && /all-arp/i.test(todo.text);
+}
+
+/**
+True when stripping All-ARP% for a flatter "best" would leave community-unlocked
+personal CE ARP unboosted — keep the boost on until that grind/claim finishes.
+*/
+function shouldHoldAllArpForWaitingPersonal(
+  siteState: SiteState,
+  current: OptimizerResult['current'],
+  best: OptimizerResult['best'],
+): boolean {
+  const currentPct = current?.allArpPct ?? 0;
+  const bestPct = best?.allArpPct ?? 0;
+  if (!(currentPct > 0 && bestPct < currentPct)) {
+    return false;
+  }
+  const event = siteState.communityEvent;
+  if (!event?.isLive) {
+    return false;
+  }
+  return breakDownCommunityEventPending(event).waitingPersonalArp > 0;
 }
 
 function awardSteamQuests(
@@ -349,7 +451,10 @@ function awardBattlePass(
   state: LifetimeSimState,
   siteState: SiteState,
 ): number {
-  if (state.bpClaimed) {
+  if (state.bpClaimed || !state.bpStarted) {
+    return 0;
+  }
+  if (siteState.battlePass?.needsStart === true) {
     return 0;
   }
   const base = battlePassClaimableArp(siteState.battlePass);
@@ -361,40 +466,100 @@ function awardBattlePass(
   return Math.round(base * (1 + allArpPct));
 }
 
+/**
+Advance personal CE hours when grinding is allowed (All-ARP% on, or plan does
+not hold play). Caps at 24h / tick and the next personal gate.
+*/
+function advancePersonalHours(
+  state: LifetimeSimState,
+  siteState: SiteState,
+  result: OptimizerResult,
+  nowMs: number,
+): SiteState {
+  const event = siteState.communityEvent;
+  if (!event?.isLive || state.personalHours === undefined) {
+    return siteState;
+  }
+  const needMs = communityEventPersonalNeedMs(event);
+  if (needMs <= 0) {
+    return siteState;
+  }
+  const hasAllArpEquipped = equippedAllArpPct(state.snapshot) > 0;
+  const playPlan = resolveCommunityEventPlayPlan(event, {
+    allArpWaitMs: 0,
+    hasAllArpInventory: result.hasAllArpOwned === true,
+    hasAllArpEquipped,
+    nowMs,
+  });
+  if (playPlan.shouldHoldPlayForAllArp && !hasAllArpEquipped) {
+    return siteState;
+  }
+  const addHours = Math.min(
+    PERSONAL_PLAY_HOURS_PER_DAY,
+    Math.ceil(needMs / MS_PER_HOUR),
+  );
+  if (addHours <= 0) {
+    return siteState;
+  }
+  state.personalHours += addHours;
+  return applySimOverlays(
+    { ...siteState, communityEvent: { ...event } },
+    state,
+  );
+}
+
+function artifactsForTodo(
+  preferred: OwnedArtifact[] | undefined,
+  todo: ActionTodo,
+): readonly string[] | undefined {
+  if (preferred?.length === 3) {
+    return loadoutNames(preferred);
+  }
+  const names = resolveEquipLoadout(todo)
+    ?.split(/\s*\+\s*/)
+    .map((name) => name.trim());
+  return names && names.length > 0 ? names : undefined;
+}
+
 /** Follow buildActionPlan — respects cooldowns via readyAtMs on equip steps. */
-const guidedStrategy: SimStrategy = (result, todos) => {
+const guidedStrategy: SimStrategy = (result, todos, context) => {
   const allArpTodo = todos.find(isAllArpEquipTodo);
-  const dailyTodo = todos.find(
-    (todo) => isImmediateEquip(todo) && resolveEquipLoadout(todo),
+  const bestTodo = todos.find((todo) => isReadyEquipCombo(todo, 'best'));
+  const dailyTodo =
+    bestTodo ??
+    todos.find(
+      (todo) => isImmediateEquip(todo) && resolveEquipLoadout(todo),
+    );
+  const claimTodo = todos.some(
+    (todo) =>
+      todo.claimBattlePass === true && todo.claimBattlePassSkipArp !== true,
   );
-  const claimTodo = todos.find(
-    (todo) => todo.claimBattlePass === true && todo.claimBattlePassSkipArp !== true,
+  const startTodo = todos.some((todo) => todo.startBattlePass === true);
+  const decision: SimDecision = {};
+
+  if (startTodo) {
+    decision.startBattlePass = true;
+  }
+
+  const holdAllArp = shouldHoldAllArpForWaitingPersonal(
+    context.siteState,
+    result.current,
+    result.best,
   );
-  const decision: {
-    equipLoadout?: readonly string[];
-    claimBattlePass?: boolean;
-  } = {};
-  const artifactsForTodo = (
-    preferred: OwnedArtifact[] | undefined,
-    todo: ActionTodo,
-  ): readonly string[] | undefined => {
-    if (preferred && preferred.length === 3) {
-      return loadoutNames(preferred);
-    }
-    const names = resolveEquipLoadout(todo)
-      ?.split(/\s*\+\s*/)
-      .map((name) => name.trim());
-    return names && names.length > 0 ? names : undefined;
-  };
+
   if (allArpTodo) {
     const names = artifactsForTodo(
-      result.allArpLoadout?.artifacts ?? result.deferredAllArp?.artifacts,
+      result.allArpLoadout?.artifacts ??
+        result.deferredAllArp?.artifacts ??
+        (result.best?.allArpPct && result.best.allArpPct > 0
+          ? result.best.artifacts
+          : undefined),
       allArpTodo,
     );
     if (names) {
       decision.equipLoadout = names;
     }
-  } else if (dailyTodo) {
+  } else if (dailyTodo && !holdAllArp) {
     const steamLock = comboHasSteamBonus(result.best?.artifacts);
     const preferred = steamLock
       ? oracleFlatArtifacts(result)
@@ -411,22 +576,26 @@ const guidedStrategy: SimStrategy = (result, todos) => {
 };
 
 /**
- * Reference player with perfect foresight but real 24h slot cooldowns:
- * wear All-ARP% only for community gates / deferred swap / BP claim;
- * otherwise keep the best flat daily loadout when slots allow.
- */
+Reference lifetime-ARP player: known-horizon boost lumps (CE personal / BP),
+real 24h cooldowns, then flat dailies.
+*/
 const oracleStrategy: SimStrategy = (result, _todos, context, state, nowMs) => {
   const owned = resolveOwnedList(context);
   const equipped = currentLoadout(owned);
-  const decision: {
-    equipLoadout?: readonly string[];
-    claimBattlePass?: boolean;
-  } = {};
+  const decision: SimDecision = {};
+
+  if (context.siteState.battlePass?.needsStart === true && !state.bpStarted) {
+    decision.startBattlePass = true;
+  }
 
   let wantAllArp = false;
 
   const event = context.siteState.communityEvent;
   if (event?.isLive) {
+    const pending = breakDownCommunityEventPending(event);
+    if (pending.waitingPersonalArp > 0) {
+      wantAllArp = true;
+    }
     const target = nextCommunityUnlockTarget(event);
     if (target !== undefined) {
       const eta = estimateCommunityUnlockAt(event, target, nowMs);
@@ -436,33 +605,57 @@ const oracleStrategy: SimStrategy = (result, _todos, context, state, nowMs) => {
     }
   }
 
+  if ((result.best?.allArpPct ?? 0) > 0) {
+    wantAllArp = true;
+  }
+
   if (result.deferredAllArp) {
     wantAllArp = true;
   }
 
   const bpBase = battlePassClaimableArp(context.siteState.battlePass);
-  if (bpBase > 0 && !state.bpClaimed && result.deferBattlePassClaims !== true) {
+  const bpClaimable =
+    bpBase > 0 &&
+    state.bpStarted &&
+    !state.bpClaimed &&
+    context.siteState.battlePass?.needsStart !== true &&
+    result.deferBattlePassClaims !== true;
+  if (bpClaimable) {
     wantAllArp = true;
   }
 
   if (wantAllArp) {
     const allArpArtifacts =
-      result.allArpLoadout?.artifacts ?? result.deferredAllArp?.artifacts;
+      (result.best?.allArpPct ?? 0) > 0
+        ? result.best?.artifacts
+        : (result.allArpLoadout?.artifacts ??
+          result.deferredAllArp?.artifacts);
     if (
       allArpArtifacts &&
       canEquipNow(allArpArtifacts, state.snapshot, state.settings, nowMs) &&
       !isSameLoadout(allArpArtifacts, equipped)
     ) {
       decision.equipLoadout = loadoutNames(allArpArtifacts);
+      // BP claim only after this equip lands (run loop checks All-ARP%).
+      if (bpClaimable) {
+        decision.claimBattlePass = true;
+      }
+      return decision;
+    }
+    if (bpClaimable && equippedAllArpPct(state.snapshot) > 0) {
+      decision.claimBattlePass = true;
+    }
+    // Stay on All-ARP% when already wearing it — do not strip for flats.
+    if (equippedAllArpPct(state.snapshot) > 0) {
       return decision;
     }
   }
 
   const flatBest =
-    result.best && result.best.allArpPct === 0
+    result.best?.allArpPct === 0
       ? result.best.artifacts
-      : (result.alternatives.find((combo) => combo.allArpPct === 0)?.artifacts ??
-        result.current?.artifacts);
+      : (result.alternatives.find((combo) => combo.allArpPct === 0)
+          ?.artifacts ?? result.current?.artifacts);
   if (
     flatBest &&
     canEquipNow(flatBest, state.snapshot, state.settings, nowMs) &&
@@ -471,10 +664,11 @@ const oracleStrategy: SimStrategy = (result, _todos, context, state, nowMs) => {
     decision.equipLoadout = loadoutNames(flatBest);
   }
 
+  // Unboosted BP only when All-ARP% is not owned / not worth dedicating.
   if (
-    bpBase > 0 &&
-    !state.bpClaimed &&
-    result.deferBattlePassClaims !== true
+    bpClaimable &&
+    equippedAllArpPct(state.snapshot) === 0 &&
+    result.hasAllArpOwned !== true
   ) {
     decision.claimBattlePass = true;
   }
@@ -495,6 +689,7 @@ function runLifetimeSim(
     lifetimeArp: 0,
     ledger: { daily: 0, community: 0, battlePass: 0, steam: 0 },
     bpClaimed: false,
+    bpStarted: false,
     communityAwarded: new Set(),
     steamWeeksAwarded: new Set(),
   };
@@ -507,21 +702,24 @@ function runLifetimeSim(
       scenario,
       state.steamWeeksAwarded,
     );
-    const siteState = boundScenario(day, nowMs);
-    const personaState: PersonaFixture = { ...persona, snapshot: state.snapshot };
+    const rawSiteState = boundScenario(day, nowMs);
+    let siteState = applySimOverlays(rawSiteState, state);
+    const personaState: PersonaFixture = {
+      ...persona,
+      snapshot: state.snapshot,
+    };
 
     let violations: ReturnType<typeof runOptimizerAudit>['violations'] = [];
     let result: OptimizerResult;
     let todos: ActionTodo[] = [];
 
     const auditThisTick =
-      collectViolations &&
-      !state.steamWeeksAwarded.has(steamWeekId(nowMs));
+      collectViolations && !state.steamWeeksAwarded.has(steamWeekId(nowMs));
     if (auditThisTick) {
       const audit = runOptimizerAudit(
         personaState,
         scenarioId,
-        boundScenario,
+        (offset, ms) => applySimOverlays(boundScenario(offset, ms), state),
         nowMs,
         state.settings,
       );
@@ -546,13 +744,18 @@ function runLifetimeSim(
       siteState,
       nowMs,
     );
-    const { equipLoadout, claimBattlePass } = strategy(
+    const { equipLoadout, claimBattlePass, startBattlePass } = strategy(
       result,
       todos,
       context,
       state,
       nowMs,
     );
+
+    if (startBattlePass === true) {
+      state.bpStarted = true;
+      siteState = applySimOverlays(rawSiteState, state);
+    }
 
     if (equipLoadout && equipLoadout.length > 0) {
       const owned = resolveOwnedList(context);
@@ -572,18 +775,28 @@ function runLifetimeSim(
       }
     }
 
-    const daily = earnDailyArp(state.snapshot, siteState, state.settings, nowMs);
+    siteState = advancePersonalHours(state, siteState, result, nowMs);
+
+    const daily = earnDailyArp(
+      state.snapshot,
+      siteState,
+      state.settings,
+      nowMs,
+    );
     const steam = awardSteamQuests(state, siteState, nowMs);
     const community = awardCommunityMilestones(state, siteState);
+    const allArpPct = equippedAllArpPct(state.snapshot);
+    // Never claim ARP Boosts unboosted when All-ARP% is owned but not on.
     const shouldClaimBp =
-      claimBattlePass === true ||
-      (battlePassClaimableArp(siteState.battlePass) > 0 &&
-        !state.bpClaimed &&
-        equippedAllArpPct(state.snapshot) > 0 &&
-        result.deferBattlePassClaims !== true);
-    const battlePass = shouldClaimBp
-      ? awardBattlePass(state, siteState)
-      : 0;
+      !state.bpClaimed &&
+      state.bpStarted &&
+      siteState.battlePass?.needsStart !== true &&
+      battlePassClaimableArp(siteState.battlePass) > 0 &&
+      result.deferBattlePassClaims !== true &&
+      ((claimBattlePass === true &&
+        (allArpPct > 0 || result.hasAllArpOwned !== true)) ||
+        (allArpPct > 0 && claimBattlePass !== false));
+    const battlePass = shouldClaimBp ? awardBattlePass(state, siteState) : 0;
 
     state.ledger.daily += daily;
     state.ledger.steam += steam;
@@ -599,6 +812,9 @@ function runLifetimeSim(
       equipped: currentLoadout(state.snapshot.artifacts).map(
         (artifact) => artifact.displayName,
       ),
+      ...(state.personalHours !== undefined && {
+        personalHours: state.personalHours,
+      }),
       violations,
     });
   }
@@ -633,14 +849,6 @@ export function simulateOracleMonth(
   return runLifetimeSim(persona, scenarioId, scenario, oracleStrategy, false);
 }
 
-/** @deprecated Use simulateOracleMonth — kept for compareToOracle callers. */
-export function oracleLifetimeArp(
-  persona: PersonaFixture,
-  scenario: (dayOffset: number, nowMs: number) => SiteState,
-): number {
-  return simulateOracleMonth(persona, 'oracle', scenario).lifetimeArp;
-}
-
 export function compareCommunityLumps(
   guided: MonthSimResult,
   oracle: MonthSimResult,
@@ -650,7 +858,8 @@ export function compareCommunityLumps(
   missedArp: number;
   missedDays: { day: number; guidedGain: number; oracleGain: number }[];
 } {
-  const missedDays: { day: number; guidedGain: number; oracleGain: number }[] = [];
+  const missedDays: { day: number; guidedGain: number; oracleGain: number }[] =
+    [];
   for (let day = 0; day < guided.days.length; day += 1) {
     const guidedGain =
       guided.days[day]!.ledger.community -
@@ -674,7 +883,12 @@ export function compareToOracle(
   sim: MonthSimResult,
   persona: PersonaFixture,
   scenario: (dayOffset: number, nowMs: number) => SiteState,
-): { simArp: number; oracleArp: number; delta: number; oracleLedger: ArpLedger } {
+): {
+  simArp: number;
+  oracleArp: number;
+  delta: number;
+  oracleLedger: ArpLedger;
+} {
   const oracle = simulateOracleMonth(persona, sim.scenarioId, scenario);
   return {
     simArp: sim.lifetimeArp,
@@ -684,4 +898,9 @@ export function compareToOracle(
   };
 }
 
-export { ALL_PERSONAS, ALL_SCENARIOS, assertNoViolations, COOLDOWN_MS };
+export { COOLDOWN_MS };
+
+export { ALL_PERSONAS } from '../fixtures/personas/index';
+
+export { assertNoViolations } from '../audit/invariants';
+export { ALL_SCENARIOS } from '../fixtures/scenarios/index';

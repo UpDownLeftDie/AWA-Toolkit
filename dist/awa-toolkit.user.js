@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.9.4
+// @version      2.9.5
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -110,24 +110,18 @@
 		FLAG_KEY = "__AWA_ACTION_TRACE__";
 		lines = [];
 	}));
-	var autoEquip_CEJ_HqRr_exports = __exportAll({
+	var autoEquip_Dt0GzAQS_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
 	function isEquipReadyNow(todo) {
 		return todo.equipCombo !== void 0 && (todo.urgency?.readyAtMs ?? 0) <= 0;
 	}
-	function readyEquipTodo(todos, result) {
+	function readyEquipTodo(todos) {
 		const ready = todos.filter((todo) => isEquipReadyNow(todo));
 		const allArp = ready.find((todo) => todo.equipCombo === "allArp");
 		if (allArp) return allArp;
-		const best = ready.find((todo) => todo.equipCombo === "best");
-		if (!best) return;
-		const target = result.best;
-		const currentPct = result.current?.allArpPct ?? 0;
-		const targetPct = target?.allArpPct ?? 0;
-		if (currentPct > 0 && targetPct < currentPct) return;
-		return best;
+		return ready.find((todo) => todo.equipCombo === "best");
 	}
 	function equipFingerprint(comboKey, result) {
 		return `${comboKey}:${(comboForKey(comboKey, result)?.artifacts ?? []).map((artifact) => artifact.instanceId).toSorted((left, right) => left - right).join(",")}`;
@@ -179,14 +173,12 @@
 		const expected = result ? comboForKey(comboKey, result) : combo;
 		if (expected && comboInstanceIds(combo).join(",") !== comboInstanceIds(expected).join(",")) return false;
 		if (isSameLoadout(combo.artifacts, current?.artifacts)) return false;
-		const currentPct = current?.allArpPct ?? 0;
-		if (currentPct > 0 && combo.allArpPct < currentPct) return false;
 		const ownedIds = new Set(snapshot.artifacts.map((artifact) => artifact.instanceId));
 		return combo.artifacts.every((artifact) => ownedIds.has(artifact.instanceId));
 	}
 	function resolveReadyEquip(data) {
 		const { todos } = buildActionPlanDetailed(data.result, data.settings, data.siteState, data.nowMs);
-		const ready = readyEquipTodo(todos, data.result);
+		const ready = readyEquipTodo(todos);
 		const comboKey = ready?.equipCombo;
 		debugActionTrace("auto-equip resolve plan", {
 			topTodos: summarizeTodos(todos),
@@ -353,16 +345,16 @@
 		}
 	}
 	var AUTO_EQUIP_SETTLE_MS, runtime;
-	var init_autoEquip_CEJ_HqRr = __esmMin((() => {
+	var init_autoEquip_Dt0GzAQS = __esmMin((() => {
 		init_debugTrace_3_NrRQK2();
-		init_panels_DM7QAN5v();
+		init_panels_pjULqNhL();
 		AUTO_EQUIP_SETTLE_MS = 1e3;
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
 	}));
-	var settingsPopup_C44xe4cv_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	var settingsPopup_Cxox63Wt_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
 	function closeTwitchSettingsPopup() {
 		if (popupState.keyListener) {
 			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
@@ -422,8 +414,8 @@
 		root.querySelector("#ao-twitch-connect")?.focus();
 	}
 	var popupState;
-	var init_settingsPopup_C44xe4cv = __esmMin((() => {
-		init_panels_DM7QAN5v();
+	var init_settingsPopup_Cxox63Wt = __esmMin((() => {
+		init_panels_pjULqNhL();
 		popupState = {};
 	}));
 	var debugTrace_BkCxnYrb_exports = __exportAll({
@@ -3162,19 +3154,10 @@
 		const scrapedAt = Date.parse(battlePass.scrapedAt);
 		return parsed === void 0 || Number.isNaN(scrapedAt) ? void 0 : Math.max(0, parsed - (now - scrapedAt));
 	}
-	function isSparseBattlePassScrape(scraped, previous, source) {
-		if (source !== "remote" || !previous) return false;
-		const scrapedId = battlePassSeasonId(scraped.url);
-		const previousId = battlePassSeasonId(previous.url);
-		if (scrapedId !== void 0 && previousId !== void 0 && scrapedId !== previousId) return false;
-		return (previous.readyToClaim > 0 || (previous.readyClaims?.length ?? 0) > 0) && scraped.readyToClaim === 0 && (scraped.readyClaims?.length ?? 0) === 0;
-	}
-	function mergeBattlePassScrape(scraped, previous, options = {}) {
-		const source = options.source ?? "visit";
+	function mergeBattlePassScrape(scraped, previous) {
 		const scrapedId = battlePassSeasonId(scraped.url);
 		const previousId = battlePassSeasonId(previous?.url);
 		if (previous && scrapedId !== void 0 && previousId !== void 0 && scrapedId < previousId) return previous;
-		if (previous && isSparseBattlePassScrape(scraped, previous, source)) return previous;
 		if (scraped.endsAt || !previous?.endsAt) return scraped;
 		const merged = {
 			...scraped,
@@ -3193,7 +3176,7 @@
 		if (!hasBattlePassStartUi(document_)) return;
 		const scraped = scrapeBattlePassFromDocument(document_, next.battlePass?.url ?? location.pathname);
 		if (!scraped?.needsStart) return;
-		next.battlePass = mergeBattlePassScrape(scraped, next.battlePass, { source: "visit" });
+		next.battlePass = mergeBattlePassScrape(scraped, next.battlePass);
 	}
 	function listReadyClaimsFromDocument(document_) {
 		const claims = [];
@@ -4469,7 +4452,7 @@
 			if (!liveScrape) return withCaps;
 			return {
 				...withCaps,
-				battlePass: mergeBattlePassScrape(liveScrape, withCaps.battlePass, { source: "visit" })
+				battlePass: mergeBattlePassScrape(liveScrape, withCaps.battlePass)
 			};
 		} catch {
 			return liveScrape ? {
@@ -4523,7 +4506,7 @@
 		if (isMarketplaceFragmentsPath(path, location.search) || path.includes("/marketplace")) applyMarketplaceFragmentsDocument(next, document);
 		if (path.includes("/battle-pass")) {
 			const battlePass = scrapeBattlePass();
-			if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, { source: "visit" });
+			if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
 		}
 		if (path.includes("/arp-log") && isArpLogDocumentReady(document)) next.arpLog = mergeArpLogScrape(scrapeArpLogFromDocument(document), next.arpLog);
 		if (path.includes("/steam/community-event")) applyCommunityEventPage(next);
@@ -5468,19 +5451,86 @@
 		}
 		return scoreCombo(nextBest.artifacts, context);
 	}
-	function findBestCombo(owned, context) {
-		if (resolveDeferredAllArp(owned, context)) {
-			const equipped = currentLoadout(owned);
-			const frozen = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct > 0 || isSameLoadout$1(combo.artifacts, equipped));
-			if (frozen) return frozen;
-		}
-		const best = findBestComboBy(owned, context, (combo) => combo.weeklyArp, () => true);
+	function scoreBoostThenFlatsSchedule(allArp, flat) {
+		let total = flat.weeklyArp;
+		for (const key of BOOST_THEN_FLATS_LUMP_KEYS) total += (allArp.breakdown[key]?.total ?? 0) - (flat.breakdown[key]?.total ?? 0);
+		return total;
+	}
+	function waitingPersonalCeClaimAtMs(context) {
+		const event = context.siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
+		if (breakDownCommunityEventPending(event).waitingPersonalArp <= 0) return;
+		const needMs = communityEventPersonalNeedMs(event);
+		return needMs >= 0 ? needMs : void 0;
+	}
+	function hasKnownBoostThenFlatsLumps(context) {
+		if (waitingPersonalCeClaimAtMs(context) !== void 0) return true;
+		return battlePassClaimableArp(context.siteState.battlePass) > 0;
+	}
+	function resolveBoostPhaseAllArp(owned, context) {
 		const equipped = currentLoadout(owned);
-		if (best && best.allArpPct > 0 && !isSameLoadout$1(best.artifacts, equipped)) {
-			const waitMs = comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
-			if (waitMs > 0 && !isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)) return findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0 || isSameLoadout$1(combo.artifacts, equipped));
+		if (hasAllArpEffect(equipped)) {
+			const scored = scoreCombo(equipped, context);
+			return scored.allArpPct > 0 ? scored : void 0;
 		}
-		return best;
+		return findBestAllArpCombo(owned, context);
+	}
+	function boostPhaseEndMs(allArp, owned, context) {
+		if (!hasKnownBoostThenFlatsLumps(context)) return;
+		const now = resolveNow(context);
+		const allArpWait = comboEquipWaitMs(allArp.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		const ceClaimAt = waitingPersonalCeClaimAtMs(context);
+		if (ceClaimAt !== void 0 && allArpWait > ceClaimAt) {
+			if (battlePassClaimableArp(context.siteState.battlePass) <= 0) return;
+			return allArpWait;
+		}
+		return Math.max(allArpWait, ceClaimAt ?? 0);
+	}
+	function canWearFlatForTomorrowTwitchAfter(flat, owned, context, afterMs) {
+		const now = resolveNow(context);
+		const flatWait = comboEquipWaitMs(flat.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		const equipAt = Math.max(afterMs, flatWait);
+		const midnight = msUntilNextUtcMidnight(now);
+		const twitchFlat = collectBonuses(flat.artifacts).watchTwitch;
+		const sitMs = ((context.siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat) * TWITCH_MS_PER_ARP;
+		return canCompleteInWearWindow(midnight, midnight + MS_PER_DAY$1, equipAt, sitMs, COOLDOWN_MS);
+	}
+	function preferBoostThenFlatsSchedule(best, owned, context) {
+		if (best.allArpPct > 0) return;
+		const allArp = resolveBoostPhaseAllArp(owned, context);
+		if (!allArp || allArp.allArpPct <= 0) return;
+		if (best.weeklyArp <= allArp.weeklyArp) return;
+		const phase1End = boostPhaseEndMs(allArp, owned, context);
+		if (phase1End === void 0) return;
+		if (!canWearFlatForTomorrowTwitchAfter(best, owned, context, phase1End)) return;
+		return scoreBoostThenFlatsSchedule(allArp, best) > best.weeklyArp ? allArp : void 0;
+	}
+	function findDeferredFrozenBest(owned, context) {
+		if (!resolveDeferredAllArp(owned, context)) return;
+		const equipped = currentLoadout(owned);
+		return findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct > 0 || isSameLoadout$1(combo.artifacts, equipped));
+	}
+	function rejectUnequippedAllArpLockLoser(best, owned, context) {
+		const equipped = currentLoadout(owned);
+		if (best.allArpPct <= 0 || isSameLoadout$1(best.artifacts, equipped)) return;
+		const waitMs = comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
+		if (waitMs <= 0 || isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)) return;
+		const flatBest = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0 || isSameLoadout$1(combo.artifacts, equipped));
+		if (!flatBest) return flatBest;
+		return preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest;
+	}
+	function withBoostThenFlatsPreference(best, owned, context) {
+		if (!best) return;
+		return preferBoostThenFlatsSchedule(best, owned, context) ?? best;
+	}
+	function findBestCombo(owned, context) {
+		const frozen = findDeferredFrozenBest(owned, context);
+		if (frozen) return frozen;
+		const best = findBestComboBy(owned, context, (combo) => combo.weeklyArp, () => true);
+		if (!best) return;
+		const lockFallback = rejectUnequippedAllArpLockLoser(best, owned, context);
+		if (lockFallback) return lockFallback;
+		return withBoostThenFlatsPreference(best, owned, context);
 	}
 	function allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) {
 		const allArpBonuses = collectBonuses(allArpArtifacts);
@@ -12395,7 +12445,7 @@
 	}
 	function triggerAutoEquipOnSwapDue(source) {
 		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_CEJ_HqRr(), autoEquip_CEJ_HqRr_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_Dt0GzAQS(), autoEquip_Dt0GzAQS_exports)).then((autoEquip) => {
 			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
@@ -12749,7 +12799,10 @@
 	async function waitForBattlePassUi(document_) {
 		const started = Date.now();
 		while (Date.now() - started < 5e3) {
-			if (isBattlePassDocumentReady(document_)) return;
+			if (isBattlePassDocumentReady(document_)) {
+				await waitForBattlePassClaimButtons(document_, {}, 4e3);
+				return;
+			}
 			await delay(250);
 		}
 	}
@@ -12777,7 +12830,10 @@
 	function requiresIframeFallback(path, fetched) {
 		if (path.includes("/artifacts") || path.includes("/user-artifacts-room")) return !documentBody(fetched)?.querySelector(":scope a.artifact-list-item.change-artifact-modal, :scope .slot img");
 		if (path.includes("/arp-log")) return !isArpLogDocumentReady(fetched);
-		if (path.includes("/battle-pass")) return !isBattlePassDocumentReady(fetched);
+		if (path.includes("/battle-pass")) {
+			if (!isBattlePassDocumentReady(fetched)) return true;
+			return listBattlePassClaimButtons({ document: fetched }).length === 0;
+		}
 		if (path.includes("/game-vault")) return !isGameVaultMonthlyClaimUsedFromDocument(fetched);
 		if (path.includes("/marketplace") && !path.includes("/game-vault")) return scrapeMarketplaceFragmentsFromDocument(fetched).length > 0 && !hasMarketplaceFragmentPurchaseAttributes(fetched);
 		if (path.includes("/steam/community-event")) return !fetched.querySelector(".carousel-cell") || !hasPersonalHours(fetched);
@@ -12826,7 +12882,7 @@
 		const battleDocument = await loadRemoteDocument(path);
 		if (!battleDocument) return;
 		const battlePass = scrapeBattlePassFromDocument(battleDocument, path);
-		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, { source: "remote" });
+		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
 	}
 	async function refreshGameVaultOnly(next) {
 		const [vaultDocument, fragmentsDocument] = await Promise.all([loadRemoteDocument(GAME_VAULT_PATH), loadRemoteDocument(MARKETPLACE_FRAGMENTS_PATH)]);
@@ -13094,7 +13150,7 @@
 		const document_ = resolved && resolved !== battlePassPath ? await loadRemoteDocument(resolved) : battleDocument;
 		if (!document_ || !resolved) return;
 		const battlePass = scrapeBattlePassFromDocument(document_, resolved);
-		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass, { source: "remote" });
+		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
 	}
 	async function refreshActivityPages(next, battlePassPath) {
 		const [controlDocument, questDocument, battleDocument, vaultDocument, fragmentsDocument] = await Promise.all([
@@ -13923,7 +13979,7 @@
 			handleTwitchCacheRefresh(root, options);
 		});
 		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_C44xe4cv(), settingsPopup_C44xe4cv_exports)).then(({ openTwitchSettingsPopup }) => {
+			Promise.resolve().then(() => (init_settingsPopup_Cxox63Wt(), settingsPopup_Cxox63Wt_exports)).then(({ openTwitchSettingsPopup }) => {
 				openTwitchSettingsPopup();
 			});
 		});
@@ -14894,7 +14950,7 @@
 				allArpPct: data.result.allArpLoadout?.allArpPct
 			});
 		});
-		Promise.resolve().then(() => (init_autoEquip_CEJ_HqRr(), autoEquip_CEJ_HqRr_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_Dt0GzAQS(), autoEquip_Dt0GzAQS_exports)).then((autoEquip) => {
 			autoEquip.scheduleAutoEquip(data);
 		});
 	}
@@ -17267,8 +17323,8 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_DM7QAN5v = __esmMin((() => {
+	var MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, BOOST_THEN_FLATS_LUMP_KEYS, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_pjULqNhL = __esmMin((() => {
 		init_client_D04v0D9J();
 		MS_PER_MINUTE = 6e4;
 		MS_PER_HOUR$1 = 36e5;
@@ -18363,6 +18419,7 @@
 				}
 			}
 		};
+		BOOST_THEN_FLATS_LUMP_KEYS = ["steamCommunityEvent", "battlePassClaims"];
 		UPGRADE_PATH_MAX = 5;
 		VAULT_PRIORITY_DISCOUNT_PCT = .1;
 		lifetimeArpArtifactPolicy = {
@@ -19645,7 +19702,7 @@
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_DM7QAN5v();
+	init_panels_pjULqNhL();
 	init_client_D04v0D9J();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";

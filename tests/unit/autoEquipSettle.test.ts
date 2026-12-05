@@ -146,7 +146,8 @@ describe('isAutoEquipComboSafe', () => {
     ).toBe(false);
   });
 
-  it('rejects stripping an active All-ARP% set for a flatter auto target', () => {
+  it('allows a flatter best target when that is the optimizer loadout', () => {
+    // Lifetime ARP: plan/best may strip All-ARP% when flats win the window.
     const current = scored(
       [
         { ...bali, equippedPosition: 1 },
@@ -155,14 +156,14 @@ describe('isAutoEquipComboSafe', () => {
       ],
       0.1,
     );
+    const flatter = scored([bali, flux, star], 0);
     expect(
-      isAutoEquipComboSafe(
-        'best',
-        scored([bali, flux, star], 0),
-        snapshot,
+      isAutoEquipComboSafe('best', flatter, snapshot, current, {
+        ...emptyResult,
+        best: flatter,
         current,
-      ),
-    ).toBe(false);
+      }),
+    ).toBe(true);
   });
 
   it('accepts a valid All-ARP% target from inventory', () => {

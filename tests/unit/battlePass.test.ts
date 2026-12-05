@@ -567,7 +567,9 @@ describe('scrapeBattlePassFromDocument', () => {
     ).toBe('/control-center/battle-pass/4');
   });
 
-  it('keeps previous ready claims when a remote scrape is sparse zero', () => {
+  it('lets a settled remote zero clear stale ready claims', () => {
+    // Regression: sparse-merge used to keep previous readyToClaim forever when
+    // SSR showed COMPLETE markers (0 CLAIM buttons) after the user claimed.
     const current: BattlePassState = {
       ...passState('/control-center/battle-pass/2', 3),
       readyClaims: [
@@ -579,17 +581,13 @@ describe('scrapeBattlePassFromDocument', () => {
       ],
     };
     const remoteEmpty = passState('/control-center/battle-pass/2', 0);
-    expect(
-      mergeBattlePassScrape(remoteEmpty, current, { source: 'remote' }),
-    ).toBe(current);
+    expect(mergeBattlePassScrape(remoteEmpty, current)).toEqual(remoteEmpty);
   });
 
   it('lets a live visit zero out ready claims after claiming', () => {
     const current = passState('/control-center/battle-pass/2', 3);
     const afterClaim = passState('/control-center/battle-pass/2', 0);
-    expect(
-      mergeBattlePassScrape(afterClaim, current, { source: 'visit' }),
-    ).toEqual(afterClaim);
+    expect(mergeBattlePassScrape(afterClaim, current)).toEqual(afterClaim);
   });
 
   it('labels skip-ARP claim buttons as non-ARP, not bare Claim rewards', () => {
