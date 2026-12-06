@@ -166,36 +166,50 @@ const EMPTY_TODO: ActionTodo = {
   urgency: { kind: 'info', readyAtMs: 0, durationMs: 0 },
 };
 
+function isEquipChainTask(task: TaskCandidate): boolean {
+  return (
+    task.constraints.chain === 'equip' || task.action?.type === 'equip'
+  );
+}
+
 /**
 Turn soft chain tags into hard before/after edges against equip steps so
 `rank()`'s constraint graph enforces "before swap" / "after swap".
+
+`after` only waits on equips ready no later than the activity — so
+Twitch-after-Pn295 is not stuck behind a 14h Steam/slot unlock equip.
+CE hold-for-All-ARP sets readyAtMs to the All-ARP equip wait so that
+equip still counts as a predecessor.
 */
 function wireEquipConstraints(candidates: TaskCandidate[]): TaskCandidate[] {
-  const equipIds = candidates
-    .filter(
-      (task) =>
-        task.constraints.chain === 'equip' || task.action?.type === 'equip',
-    )
-    .map((task) => task.id);
-  if (equipIds.length === 0) {
+  const equipTasks = candidates.filter((task) => isEquipChainTask(task));
+  if (equipTasks.length === 0) {
     return candidates;
   }
+  const allEquipIds = equipTasks.map((task) => task.id);
   return candidates.map((task) => {
     if (task.constraints.chain === 'before') {
       return {
         ...task,
         constraints: {
           ...task.constraints,
-          before: [...(task.constraints.before ?? []), ...equipIds],
+          before: [...(task.constraints.before ?? []), ...allEquipIds],
         },
       };
     }
     if (task.constraints.chain === 'after') {
+      const readyBy = task.timing.readyAtMs;
+      const relevantEquipIds = equipTasks
+        .filter((equip) => equip.timing.readyAtMs <= readyBy)
+        .map((equip) => equip.id);
+      if (relevantEquipIds.length === 0) {
+        return task;
+      }
       return {
         ...task,
         constraints: {
           ...task.constraints,
-          after: [...(task.constraints.after ?? []), ...equipIds],
+          after: [...(task.constraints.after ?? []), ...relevantEquipIds],
         },
       };
     }

@@ -1,9 +1,18 @@
+import { MS_PER_DAY, TWITCH_MS_PER_ARP } from '../../core/time';
+import {
+  dailyCalendarDayArp,
+  dailyQuestDayArp,
+  TIME_ON_SITE_DURATION_MS as DAY_ARP_TOS_DURATION_MS,
+  timeOnSiteDayArp,
+  twitchDayArp,
+  twitchDayDurationMs,
+} from '../activities/dayArp';
 import {
   ArtifactEffectType,
   ArtifactTier,
+  artifactTierAt,
   BASE_ACTIVITY,
   displayNameFor,
-  artifactTierAt,
   fragmentCostToUpgradeFrom,
   getArtifactById,
   getNumericEffect,
@@ -13,10 +22,7 @@ import {
   upgradeFocusOrder,
 } from '../data';
 import type { OwnedArtifact } from '../scraper';
-import {
-  COOLDOWN_MS,
-  utcDailyEndBufferMs,
-} from '../settings';
+import { COOLDOWN_MS, utcDailyEndBufferMs } from '../settings';
 import {
   battlePassClaimableArp,
   breakDownCommunityEventPending,
@@ -30,15 +36,6 @@ import {
   waitingCommunityMilestones,
   type SiteState,
 } from '../siteState';
-import { MS_PER_DAY, TWITCH_MS_PER_ARP } from '../../core/time';
-import {
-  dailyCalendarDayArp,
-  dailyQuestDayArp,
-  TIME_ON_SITE_DURATION_MS as DAY_ARP_TOS_DURATION_MS,
-  timeOnSiteDayArp,
-  twitchDayArp,
-  twitchDayDurationMs,
-} from '../activities/dayArp';
 import {
   allArpEquipWaitMs,
   hasAllArpEffect,
@@ -73,7 +70,6 @@ const BOOST_THEN_FLATS_LUMP_KEYS = [
   'steamCommunityEvent',
   'battlePassClaims',
 ] as const;
-
 
 const UPGRADE_PATH_MAX = 5;
 
@@ -171,7 +167,9 @@ function nextUpgradeCandidate(
     if (rankDelta !== 0) {
       return rankDelta;
     }
-    return right.arpGain === left.arpGain ? left.fragmentCost - right.fragmentCost : right.arpGain - left.arpGain;
+    return right.arpGain === left.arpGain
+      ? left.fragmentCost - right.fragmentCost
+      : right.arpGain - left.arpGain;
   })[0];
 }
 
@@ -221,7 +219,10 @@ export function suggestUpgrades(
   return path;
 }
 
-function siteStateAtNextUtcDay(state: SiteState, midnightMs: number): SiteState {
+function siteStateAtNextUtcDay(
+  state: SiteState,
+  midnightMs: number,
+): SiteState {
   const watchTwitch = state.watchTwitch;
   return {
     ...state,
@@ -240,9 +241,7 @@ function siteStateAtNextUtcDay(state: SiteState, midnightMs: number): SiteState 
         bonusArp: 0,
         timeWatched: 0,
         isUnderCap: true,
-        remainingMs:
-          watchTwitch.capArp *
-          60_000,
+        remainingMs: watchTwitch.capArp * 60_000,
       },
     }),
   };
@@ -318,10 +317,7 @@ export function resolvePreloadNextUtcDayBest(
   if (!nextBest) {
     return undefined;
   }
-  if (
-    currentBest &&
-    isSameLoadout(nextBest.artifacts, currentBest.artifacts)
-  ) {
+  if (currentBest && isSameLoadout(nextBest.artifacts, currentBest.artifacts)) {
     return undefined;
   }
   const now = resolveNow(context);
@@ -518,8 +514,7 @@ function findDeferredFrozenBest(
     owned,
     context,
     (combo) => combo.weeklyArp,
-    (combo) =>
-      combo.allArpPct > 0 || isSameLoadout(combo.artifacts, equipped),
+    (combo) => combo.allArpPct > 0 || isSameLoadout(combo.artifacts, equipped),
   );
 }
 
@@ -553,15 +548,12 @@ function rejectUnequippedAllArpLockLoser(
     owned,
     context,
     (combo) => combo.weeklyArp,
-    (combo) =>
-      combo.allArpPct <= 0 || isSameLoadout(combo.artifacts, equipped),
+    (combo) => combo.allArpPct <= 0 || isSameLoadout(combo.artifacts, equipped),
   );
   if (!flatBest) {
     return flatBest;
   }
-  return (
-    preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest
-  );
+  return preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest;
 }
 
 function withBoostThenFlatsPreference(
@@ -690,10 +682,15 @@ function utcDayBounds(
   dayStartMs: number,
   midnight: number,
 ): { fromMs: number; untilMs: number } {
-  return dayStartMs <= 0 ? { fromMs: 0, untilMs: midnight } : { fromMs: dayStartMs, untilMs: dayStartMs + MS_PER_DAY };
+  return dayStartMs <= 0
+    ? { fromMs: 0, untilMs: midnight }
+    : { fromMs: dayStartMs, untilMs: dayStartMs + MS_PER_DAY };
 }
 
-function isAutoClaimForcedIntoLock(dayStartMs: number, waitMs: number): boolean {
+function isAutoClaimForcedIntoLock(
+  dayStartMs: number,
+  waitMs: number,
+): boolean {
   return dayStartMs > waitMs && dayStartMs <= waitMs + COOLDOWN_MS;
 }
 
@@ -772,14 +769,17 @@ function forcedDailyArpDelta(
       ),
   );
   if (tosDays.length > 0) {
-    delta += tosDays.length * (timeOnSiteDayArp(allArp) - timeOnSiteDayArp(flat));
+    delta +=
+      tosDays.length * (timeOnSiteDayArp(allArp) - timeOnSiteDayArp(flat));
   }
 
   const calendarDays = [midnight, midnight + MS_PER_DAY].filter((dayStart) =>
     isAutoClaimForcedIntoLock(dayStart, waitMs),
   );
   if (calendarDays.length > 0) {
-    delta += calendarDays.length * (dailyCalendarDayArp(allArp) - dailyCalendarDayArp(flat));
+    delta +=
+      calendarDays.length *
+      (dailyCalendarDayArp(allArp) - dailyCalendarDayArp(flat));
   }
 
   const questDays = [0, midnight, midnight + MS_PER_DAY].filter((dayStart) => {
@@ -814,7 +814,11 @@ export function resolveDeferredAllArp(
   context: OptimizerContext,
 ): OptimizerResult['deferredAllArp'] | undefined {
   const event = context.siteState.communityEvent;
-  if (!event?.isLive || !canEarnCommunityEventArp(event) || hasAllArpEffect(currentLoadout(owned))) {
+  if (
+    !event?.isLive ||
+    !canEarnCommunityEventArp(event) ||
+    hasAllArpEffect(currentLoadout(owned))
+  ) {
     return undefined;
   }
   const artifacts = unconstrainedAllArpCombo(owned);
@@ -864,7 +868,9 @@ export function resolveDeferredAllArp(
   if (laterEta !== undefined) {
     unlock.etaMs = laterEta.etaMs;
   }
-  return isAllArpWorthTheLock(artifacts, owned, context, waitMs) ? { waitMs, artifacts, unlock } : undefined;
+  return isAllArpWorthTheLock(artifacts, owned, context, waitMs)
+    ? { waitMs, artifacts, unlock }
+    : undefined;
 }
 
 /**
@@ -895,6 +901,57 @@ we pick a lock day). If a higher-value lock beat Steam (community All-ARP%),
 still offer the Steam-flat set as a side swap after that wear — not instead
 of it. Skip when the extra Steam flat costs more daily ARP than it adds.
 */
+/**
+When `best` is All-ARP% for a known boost→flats schedule, attach the flat
+phase-2 set to wear after boost claims (CE/BP) — not instead of All-ARP% now.
+`waitMs` is boost-phase end plus unlock wait for the flat pieces (pinned locks
+mean only free slots need to change, so today's Twitch can wait on a partial).
+*/
+export function resolveDeferredFlats(
+  owned: OwnedArtifact[],
+  context: OptimizerContext,
+  best: ScoredCombo | undefined,
+): OptimizerResult['deferredFlats'] | undefined {
+  if (!best || best.allArpPct <= 0 || !hasKnownBoostThenFlatsLumps(context)) {
+    return undefined;
+  }
+  const flatBest = findBestComboBy(
+    owned,
+    context,
+    (combo) => combo.weeklyArp,
+    (combo) => combo.allArpPct <= 0,
+  );
+  if (!flatBest) {
+    return undefined;
+  }
+  const equipped = currentLoadout(owned);
+  if (
+    isSameLoadout(flatBest.artifacts, equipped) ||
+    isSameLoadout(flatBest.artifacts, best.artifacts)
+  ) {
+    return undefined;
+  }
+  if (scoreBoostThenFlatsSchedule(best, flatBest) <= flatBest.weeklyArp) {
+    return undefined;
+  }
+  const boostEnd = boostPhaseEndMs(best, owned, context);
+  if (boostEnd === undefined) {
+    return undefined;
+  }
+  const now = resolveNow(context);
+  const flatWait = comboEquipWaitMs(
+    flatBest.artifacts,
+    owned,
+    context.settings,
+    context.snapshot.slotLocks,
+    now,
+  );
+  return {
+    waitMs: Math.max(boostEnd, flatWait),
+    artifacts: flatBest.artifacts,
+  };
+}
+
 export function resolveDeferredSteam(
   owned: OwnedArtifact[],
   context: OptimizerContext,
@@ -918,14 +975,15 @@ export function resolveDeferredSteam(
   if (best && isSameLoadout(steam.artifacts, best.artifacts)) {
     return undefined;
   }
-  if (
-    collectBonuses(equipped).steamQuests >= steam.steamQuestsFlat
-  ) {
+  if (collectBonuses(equipped).steamQuests >= steam.steamQuestsFlat) {
     return undefined;
   }
   // +1 Steam per quest is not worth locking over a Twitch/calendar day.
   // Do Steam on the recommended set instead; skip the side swap.
-  if (best && !isExtraSteamWorthDisplacedDailies(best, steam, remaining.length)) {
+  if (
+    best &&
+    !isExtraSteamWorthDisplacedDailies(best, steam, remaining.length)
+  ) {
     return undefined;
   }
   const now = resolveNow(context);
@@ -952,7 +1010,9 @@ export function resolveDeferredSteam(
       ) + COOLDOWN_MS,
     );
   }
-  return isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(now), waitMs) ? undefined : { waitMs, artifacts: steam.artifacts };
+  return isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(now), waitMs)
+    ? undefined
+    : { waitMs, artifacts: steam.artifacts };
 }
 
 /**
@@ -1004,12 +1064,14 @@ export function findBestComboBy(
       continue;
     }
     const score = primary(scored);
-    if (!(!best ||
+    if (!(
+      !best ||
       score > bestPrimary ||
       (score === bestPrimary && scored.totalScore > best.totalScore) ||
       (score === bestPrimary &&
         scored.totalScore === best.totalScore &&
-        comboTieBreakDelta(scored, best, equipped) > 0))) {
+        comboTieBreakDelta(scored, best, equipped) > 0)
+    )) {
       continue;
     }
 
@@ -1088,7 +1150,11 @@ export function hasMarketDiscountArtifacts(
 
 function isMonthlyMetaEligible(artifact: OwnedArtifact): boolean {
   const family = getArtifactById(artifact.familyId);
-  if (!family || family.effectUnit === 'cosmetic' || (family.effectType === ArtifactEffectType.None)) {
+  if (
+    !family ||
+    family.effectUnit === 'cosmetic' ||
+    family.effectType === ArtifactEffectType.None
+  ) {
     return false;
   }
   if (
@@ -1183,4 +1249,3 @@ export {
   shouldWaitForAllArpBeforeBattlePass,
   unconstrainedAllArpCombo,
 } from './allArp';
-

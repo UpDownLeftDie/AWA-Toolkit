@@ -20,6 +20,7 @@ import {
   hasAllArpEffect,
   hasInventoryAllArp,
   resolveDeferredAllArp,
+  resolveDeferredFlats,
   resolveDeferredSteam,
   resolvePreloadNextUtcDayBest,
   shouldDeferBattlePassForContext,
@@ -210,17 +211,9 @@ export function optimize(context: OptimizerContext): OptimizerResult {
   }
 
   const deferredAllArp = resolveDeferredAllArp(owned, context);
+  const deferredFlats = resolveDeferredFlats(owned, context, best);
   const deferredSteam = resolveDeferredSteam(owned, context, best);
   const shouldDeferBattlePassClaims = shouldDeferBattlePassForContext(context);
-  const isDedicatedLockWorthIt = isDedicatedBattlePassAllArpWorthIt(
-    owned,
-    context,
-    best,
-    allArpLoadout,
-    deferredAllArp !== undefined,
-    now,
-  );
-
   const notes = collectNotes(owned, equipped, best, context, discountCombo);
 
   const result: OptimizerResult = {
@@ -235,34 +228,79 @@ export function optimize(context: OptimizerContext): OptimizerResult {
     hasAllArpEquipped: hasAllArpEffect(equipped),
     deferBattlePassClaims: shouldDeferBattlePassClaims,
   };
-  if (isDedicatedLockWorthIt) {
+  attachOptionalOptimizeFields(result, {
+    owned,
+    context,
+    best,
+    allArpLoadout,
+    deferredAllArp,
+    deferredFlats,
+    deferredSteam,
+    marketDiscountLoadout,
+    monthlyMetaLoadout,
+    vaultDiscount: guarded.vaultDiscount,
+    marketplaceDiscountPriority: guarded.marketplaceDiscountPriority,
+    nowMs: now,
+  });
+  return withPreloadNextUtcDay(result, preloaded);
+}
+
+function attachOptionalOptimizeFields(
+  result: OptimizerResult,
+  options: {
+    owned: OwnedArtifact[];
+    context: OptimizerContext;
+    best: ScoredCombo | undefined;
+    allArpLoadout: ScoredCombo | undefined;
+    deferredAllArp: OptimizerResult['deferredAllArp'];
+    deferredFlats: OptimizerResult['deferredFlats'];
+    deferredSteam: OptimizerResult['deferredSteam'];
+    marketDiscountLoadout: ScoredCombo | undefined;
+    monthlyMetaLoadout: ScoredCombo | undefined;
+    vaultDiscount: OptimizerResult['vaultDiscount'];
+    marketplaceDiscountPriority: OptimizerResult['marketplaceDiscountPriority'];
+    nowMs: number;
+  },
+): void {
+  if (
+    isDedicatedBattlePassAllArpWorthIt(
+      options.owned,
+      options.context,
+      options.best,
+      options.allArpLoadout,
+      options.deferredAllArp !== undefined,
+      options.nowMs,
+    )
+  ) {
     result.worthDedicatedAllArpForBattlePass = true;
   }
-  if (context.snapshot.slotLocks) {
-    result.slotLocks = context.snapshot.slotLocks;
+  if (options.context.snapshot.slotLocks) {
+    result.slotLocks = options.context.snapshot.slotLocks;
   }
-  if (allArpLoadout) {
-    result.allArpLoadout = allArpLoadout;
+  if (options.allArpLoadout) {
+    result.allArpLoadout = options.allArpLoadout;
   }
-  if (deferredAllArp) {
-    result.deferredAllArp = deferredAllArp;
+  if (options.deferredAllArp) {
+    result.deferredAllArp = options.deferredAllArp;
   }
-  if (deferredSteam) {
-    result.deferredSteam = deferredSteam;
+  if (options.deferredFlats) {
+    result.deferredFlats = options.deferredFlats;
   }
-  if (marketDiscountLoadout) {
-    result.marketDiscountLoadout = marketDiscountLoadout;
+  if (options.deferredSteam) {
+    result.deferredSteam = options.deferredSteam;
   }
-  if (monthlyMetaLoadout) {
-    result.monthlyMetaLoadout = monthlyMetaLoadout;
+  if (options.marketDiscountLoadout) {
+    result.marketDiscountLoadout = options.marketDiscountLoadout;
   }
-  if (guarded.vaultDiscount) {
-    result.vaultDiscount = guarded.vaultDiscount;
+  if (options.monthlyMetaLoadout) {
+    result.monthlyMetaLoadout = options.monthlyMetaLoadout;
   }
-  if (guarded.marketplaceDiscountPriority) {
-    result.marketplaceDiscountPriority = guarded.marketplaceDiscountPriority;
+  if (options.vaultDiscount) {
+    result.vaultDiscount = options.vaultDiscount;
   }
-  return withPreloadNextUtcDay(result, preloaded);
+  if (options.marketplaceDiscountPriority) {
+    result.marketplaceDiscountPriority = options.marketplaceDiscountPriority;
+  }
 }
 
 export type { ArtifactPriorityPolicy } from './policies';

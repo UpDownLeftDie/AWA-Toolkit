@@ -5575,6 +5575,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -5654,6 +5669,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -5745,6 +5775,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -5770,6 +5815,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
   ],
@@ -5812,6 +5896,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 82800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -5842,7 +5941,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -5900,6 +5999,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -5930,7 +6044,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -5988,6 +6102,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -6018,7 +6147,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -6061,13 +6190,70 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "text": "Complete Steam Quest(s)",
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap after 00:00 UTC",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
       "urgency": {
-        "arp": 81,
-        "chain": "before",
+        "chain": "equip",
+        "deadlineMs": 3600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "Equip bonus before starting",
+      ],
+      "text": "Complete Steam Quest(s) (+27 equipped bonus)",
+      "urgency": {
+        "arp": 146,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP",
+      "urgency": {
+        "arp": 5,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
   ],
@@ -6089,6 +6275,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6180,6 +6381,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -6259,6 +6475,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 14400000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6359,6 +6590,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-04T00:00:00.000Z": [
     {
@@ -6378,6 +6663,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 86400000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6469,6 +6769,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -6548,6 +6863,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6648,6 +6978,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-05T08:00:00.000Z": [
     {
@@ -6667,6 +7051,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6752,6 +7151,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6852,6 +7266,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-06T08:00:00.000Z": [
     {
@@ -6871,6 +7339,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -6962,6 +7445,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 43200000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -7041,6 +7539,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7141,6 +7654,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-07T08:00:00.000Z": [
     {
@@ -7160,6 +7727,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7245,6 +7827,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7345,6 +7942,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-08T08:00:00.000Z": [
     {
@@ -7364,6 +8015,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7455,6 +8121,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -7540,6 +8221,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -7565,6 +8261,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
   ],
@@ -7607,6 +8342,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -7637,7 +8387,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -7695,6 +8445,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -7725,7 +8490,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -7768,13 +8533,70 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "text": "Complete Steam Quest(s)",
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap after 00:00 UTC",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
       "urgency": {
-        "arp": 81,
-        "chain": "before",
+        "chain": "equip",
+        "deadlineMs": 3600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "Equip bonus before starting",
+      ],
+      "text": "Complete Steam Quest(s) (+27 equipped bonus)",
+      "urgency": {
+        "arp": 146,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP",
+      "urgency": {
+        "arp": 5,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
   ],
@@ -7796,6 +8618,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7881,6 +8718,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -7981,6 +8833,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-11T08:00:00.000Z": [
     {
@@ -8000,6 +8906,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8085,6 +9006,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8185,6 +9121,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-12T08:00:00.000Z": [
     {
@@ -8204,6 +9194,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8289,6 +9294,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8389,6 +9409,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-13T08:00:00.000Z": [
     {
@@ -8408,6 +9482,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8493,6 +9582,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8593,6 +9697,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-14T08:00:00.000Z": [
     {
@@ -8612,6 +9770,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8697,6 +9870,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8797,6 +9985,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "readyAtMs": 0,
       },
     },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
   ],
   "endgameHpc|battlePassOnly|2026-08-15T08:00:00.000Z": [
     {
@@ -8816,6 +10058,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -8907,6 +10164,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -8992,6 +10264,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -9017,6 +10304,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
   ],
@@ -11663,6 +12989,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -11756,6 +13097,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -11861,6 +13217,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -11887,6 +13258,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
     {
@@ -11942,6 +13352,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 82800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -11973,7 +13398,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -12044,6 +13469,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -12075,7 +13515,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -12146,6 +13586,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -12177,7 +13632,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -12233,13 +13688,70 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "text": "Complete Steam Quest(s)",
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap after 00:00 UTC",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
       "urgency": {
-        "arp": 81,
-        "chain": "before",
+        "chain": "equip",
+        "deadlineMs": 3600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "Equip bonus before starting",
+      ],
+      "text": "Complete Steam Quest(s) (+27 equipped bonus)",
+      "urgency": {
+        "arp": 146,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP",
+      "urgency": {
+        "arp": 5,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
     {
@@ -12274,6 +13786,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -12379,6 +13906,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -12472,6 +14014,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 14400000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -12587,6 +14144,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~25 ARP later",
       ],
@@ -12618,6 +14229,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 86400000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -12723,6 +14349,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -12816,6 +14457,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -12931,6 +14587,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~25 ARP later",
       ],
@@ -12962,6 +14672,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13061,6 +14786,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13176,6 +14916,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~25 ARP later",
       ],
@@ -13207,6 +15001,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13312,6 +15121,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 43200000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -13405,6 +15229,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13520,6 +15359,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -13551,6 +15444,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13650,6 +15558,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13765,6 +15688,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -13796,6 +15773,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -13901,6 +15893,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -14000,6 +16007,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -14026,6 +16048,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
     {
@@ -14081,6 +16142,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -14112,7 +16188,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -14183,6 +16259,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -14214,7 +16305,7 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       ],
       "text": "Complete Steam Quest(s) (+27 equipped bonus)",
       "urgency": {
-        "arp": 183,
+        "arp": 146,
         "chain": "after",
         "durationMs": 0,
         "kind": "action",
@@ -14270,13 +16361,70 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "text": "Complete Steam Quest(s)",
+      "loadout": "Kylorf's Sylphin Fission Blade + Pn 295 Recycler + Pn295 Collapsed Star",
+      "reasons": [
+        "+27 Steam Quests",
+        "+15 Watch Twitch cap after 00:00 UTC",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
       "urgency": {
-        "arp": 81,
-        "chain": "before",
+        "chain": "equip",
+        "deadlineMs": 3600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "Equip bonus before starting",
+      ],
+      "text": "Complete Steam Quest(s) (+27 equipped bonus)",
+      "urgency": {
+        "arp": 146,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP",
+      "urgency": {
+        "arp": 5,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
     {
@@ -14311,6 +16459,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -14410,6 +16573,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -14525,6 +16703,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -14556,6 +16788,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -14655,6 +16902,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -14770,6 +17032,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -14801,6 +17117,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -14900,6 +17231,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15015,6 +17361,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -15046,6 +17446,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15145,6 +17560,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15260,6 +17690,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "reasons": [
         "+~13 ARP later",
       ],
@@ -15291,6 +17775,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15387,6 +17886,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15499,6 +18013,60 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 7,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
       "text": "Community Event: ~13 ARP · 101,000/150,000h; ~25 ARP unlocked — not awarded yet",
       "urgency": {
         "arp": 30,
@@ -15527,6 +18095,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       "urgency": {
         "arp": 30,
         "chain": "before",
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
@@ -15629,6 +18212,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Eye of the Night → slot 2",
       "reasons": [
@@ -15725,6 +18323,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Chai Stone H\`erkow Display + Eye of the Night + Pn295 Collapsed Star",
+      "reasons": [
+        "+15 Watch Twitch cap after 00:00 UTC",
+        "+6 Tomorrow's Daily Calendar ",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 3600000,
+        "durationMs": 0,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
       "equipCombo": "best",
       "loadout": "Pn 295 Recycler → slot 2 + Kylorf's Sylphin Fission Blade → slot 3",
       "reasons": [
@@ -15751,6 +18364,45 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Complete Daily Quests",
+      "urgency": {
+        "arp": 12,
+        "chain": "after",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "after 00:00 UTC reset",
+      ],
+      "text": "Earn Time on Site ARP (equip ToS bonus before 5 ARP)",
+      "urgency": {
+        "arp": 11,
+        "chain": "after",
+        "durationMs": 300000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
+      },
+    },
+    {
+      "reasons": [
+        "+30 ARP after 00:00 UTC",
+      ],
+      "text": "Watch Twitch",
+      "urgency": {
+        "arp": 30,
+        "chain": "after",
+        "durationMs": 1800000,
+        "kind": "schedule",
+        "readyAtMs": 3600000,
       },
     },
     {
@@ -37976,17 +40628,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -38048,6 +40689,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -38094,17 +40746,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -38169,6 +40810,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -38230,17 +40882,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "Equip bonus before starting",
       ],
@@ -38251,6 +40892,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -38325,17 +40977,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (23h left)",
       "urgency": {
         "arp": 12,
@@ -38372,6 +41013,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -38446,17 +41098,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -38493,6 +41134,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -38567,17 +41219,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -38614,6 +41255,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -38668,17 +41320,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -38700,6 +41341,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -38749,17 +41401,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -38824,6 +41465,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -38870,17 +41522,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -38945,6 +41586,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -38991,17 +41643,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39066,6 +41707,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -39116,17 +41768,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -39148,6 +41789,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -39197,17 +41849,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39272,6 +41913,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -39318,17 +41970,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39393,6 +42034,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -39439,17 +42091,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39511,6 +42152,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -39564,17 +42216,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -39596,6 +42237,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -39645,17 +42297,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39720,6 +42361,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -39766,17 +42418,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -39841,6 +42482,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -39891,17 +42543,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -39923,6 +42564,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -39972,17 +42624,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40047,6 +42688,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40093,17 +42745,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40168,6 +42809,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40214,17 +42866,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40289,6 +42930,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40339,17 +42991,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -40371,6 +43012,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -40420,17 +43072,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40495,6 +43136,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40541,17 +43193,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40616,6 +43257,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40666,17 +43318,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -40698,6 +43339,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -40747,17 +43399,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40822,6 +43463,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -40868,17 +43520,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -40943,6 +43584,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -41004,17 +43656,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "Equip bonus before starting",
       ],
@@ -41025,6 +43666,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41099,17 +43751,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -41146,6 +43787,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41220,17 +43872,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -41267,6 +43908,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41321,17 +43973,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -41353,6 +43994,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41402,17 +44054,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -41477,6 +44118,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -41523,17 +44175,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -41595,6 +44236,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41648,17 +44300,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -41680,6 +44321,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41729,17 +44381,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -41804,6 +44445,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -41850,17 +44502,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -41922,6 +44563,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -41975,17 +44627,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -42007,6 +44648,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -42056,17 +44708,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42131,6 +44772,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -42177,17 +44829,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42249,6 +44890,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -42302,17 +44954,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -42334,6 +44975,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -42383,17 +45035,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42458,6 +45099,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -42504,17 +45156,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42579,6 +45220,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -42629,17 +45281,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -42661,6 +45302,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -42710,17 +45362,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42785,6 +45426,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -42831,17 +45483,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -42906,6 +45547,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -42956,17 +45608,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -42988,6 +45629,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -43037,17 +45689,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -43112,6 +45753,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
+      },
+    },
+    {
       "text": "Claim 30 Battle Pass ARP Boosts",
       "urgency": {
         "arp": 30,
@@ -43158,17 +45810,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
       },
     },
     {
@@ -43230,6 +45871,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -46328,17 +48980,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -46397,6 +49038,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -46472,17 +49124,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -46541,6 +49182,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -46628,17 +49280,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "Equip bonus before starting",
       ],
@@ -46649,6 +49290,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -46746,17 +49398,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (23h left)",
       "urgency": {
         "arp": 12,
@@ -46793,6 +49434,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -46890,17 +49542,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -46937,6 +49578,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47034,17 +49686,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -47081,6 +49722,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47158,17 +49810,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -47190,6 +49831,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47265,17 +49917,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -47334,6 +49975,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47409,17 +50061,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -47478,6 +50119,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47553,17 +50205,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (4h left)",
       "urgency": {
         "arp": 7,
@@ -47622,6 +50263,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47698,17 +50350,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -47730,6 +50371,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47805,17 +50457,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -47874,6 +50515,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -47949,17 +50601,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -48018,6 +50659,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -48093,17 +50745,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -48162,6 +50803,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -48238,17 +50890,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -48270,6 +50911,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -48340,6 +50992,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "before",
         "deadlineMs": 57600000,
         "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Pn295 Collapsed Star + Zorathian Library",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+5 Discord Poll",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -48473,6 +51140,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "before",
         "deadlineMs": 28800000,
         "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Pn295 Collapsed Star + Zorathian Library",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+5 Discord Poll",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -48614,30 +51296,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     },
     {
       "reasons": [
-        "+20 ARP later",
-      ],
-      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
-      "urgency": {
-        "arp": 30,
-        "deadlineMs": 27000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 27000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
-      "reasons": [
         "After equipping",
       ],
       "text": "Vote Discord Poll",
@@ -48658,6 +51316,30 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+20 ARP later",
+      ],
+      "text": "Community Event: 5 ARP · 74,000/75,000h; 5 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 27000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 27000000,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -48720,17 +51402,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -48789,6 +51460,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -48864,17 +51546,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -48933,6 +51604,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49008,17 +51690,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -49077,6 +51748,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49153,17 +51835,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -49185,6 +51856,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49260,17 +51942,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -49329,6 +52000,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49404,17 +52086,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -49473,6 +52144,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49549,17 +52231,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -49581,6 +52252,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49656,17 +52338,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -49725,6 +52396,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49800,17 +52482,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -49869,6 +52540,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -49956,17 +52638,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "Equip bonus before starting",
       ],
@@ -49977,6 +52648,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50074,17 +52756,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -50121,6 +52792,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50218,17 +52900,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -50265,6 +52936,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50342,17 +53024,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -50374,6 +53045,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50449,17 +53131,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -50518,6 +53189,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50593,17 +53275,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -50662,6 +53333,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50738,17 +53420,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -50770,6 +53441,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50845,17 +53527,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -50914,6 +53585,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -50989,17 +53671,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -51058,6 +53729,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -51134,17 +53816,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -51166,6 +53837,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -51241,17 +53923,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -51310,6 +53981,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -51385,17 +54067,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -51454,6 +54125,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -51530,17 +54212,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -51562,6 +54233,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -51632,6 +54314,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "before",
         "deadlineMs": 57600000,
         "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Pn295 Collapsed Star + Zorathian Library",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+5 Discord Poll",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 57600000,
+        "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -51765,6 +54462,21 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "chain": "before",
         "deadlineMs": 28800000,
         "durationMs": 1800000,
+        "kind": "action",
+        "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Pn295 Collapsed Star + Zorathian Library",
+      "reasons": [
+        "+15 Watch Twitch cap",
+        "+5 Discord Poll",
+      ],
+      "text": "Then equip flats for Twitch / dailies",
+      "urgency": {
+        "chain": "equip",
+        "deadlineMs": 28800000,
+        "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
       },
@@ -51906,30 +54618,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
     },
     {
       "reasons": [
-        "+10 ARP later",
-      ],
-      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
-      "urgency": {
-        "arp": 30,
-        "deadlineMs": 54000000,
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 54000000,
-      },
-    },
-    {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
-      "reasons": [
         "After equipping",
       ],
       "text": "Vote Discord Poll",
@@ -51950,6 +54638,30 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "reasons": [
+        "+10 ARP later",
+      ],
+      "text": "Community Event: 10 ARP · 98,000/100,000h; 10 ARP unlocked — not awarded yet",
+      "urgency": {
+        "arp": 30,
+        "deadlineMs": 54000000,
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 54000000,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -52012,17 +54724,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -52081,6 +54782,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -52153,17 +54865,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 7,
@@ -52222,6 +54923,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -52295,17 +55007,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "reasons": [
         "After equipping",
       ],
@@ -52327,6 +55028,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 0,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -52399,17 +55111,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (16h left)",
       "urgency": {
         "arp": 12,
@@ -52468,6 +55169,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {
@@ -52540,17 +55252,6 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
       },
     },
     {
-      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
-      "text": "Equip All-ARP% in 1d",
-      "urgency": {
-        "arp": 30,
-        "chain": "equip",
-        "durationMs": 0,
-        "kind": "schedule",
-        "readyAtMs": 86400000,
-      },
-    },
-    {
       "text": "Complete Daily Quests (8h left)",
       "urgency": {
         "arp": 12,
@@ -52609,6 +55310,17 @@ exports[`action plan golden > matches persona × scenario × time-grid fingerpri
         "durationMs": 1800000,
         "kind": "action",
         "readyAtMs": 0,
+      },
+    },
+    {
+      "loadout": "Eye of the Night + Spocot Flux Champion + Zorathian Library",
+      "text": "Equip All-ARP% in 1d",
+      "urgency": {
+        "arp": 30,
+        "chain": "equip",
+        "durationMs": 0,
+        "kind": "schedule",
+        "readyAtMs": 86400000,
       },
     },
     {

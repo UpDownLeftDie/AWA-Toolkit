@@ -293,6 +293,24 @@ export function isPersonalHoursMet(
 }
 
 /**
+True when the milestone is a non-ARP CE reward (fragments, cosmetics, bundles).
+Fragments are excluded from `isNonArpRewardLabel` (ASCE fill), so detect them
+here separately.
+*/
+export function isCommunityEventNonArpMilestone(
+  milestone: CommunityEventMilestone,
+): boolean {
+  if (milestone.arpReward > 0) {
+    return false;
+  }
+  const label = milestone.rewardLabel.trim();
+  if (!label) {
+    return false;
+  }
+  return isNonArpRewardLabel(label) || /\bFragments?\b/i.test(label);
+}
+
+/**
 True when a milestone can still auto-award: not awarded yet, has ARP, and at
 least one of the two gates is already satisfied. Award fires when both are.
 */
@@ -304,6 +322,23 @@ export function isCommunityEventMilestonePending(
   return !milestone.isAwarded && milestone.arpReward > 0 && (
     isPersonalHoursMet(milestone, personalHours) ||
     isCommunityGateMet(milestone, communityHours)
+  );
+}
+
+/**
+Non-ARP CE milestones (fragments / cosmetics) still waiting on a gate — same
+dual-gate rules as ARP, but arpReward is 0.
+*/
+export function isCommunityEventNonArpMilestonePending(
+  milestone: CommunityEventMilestone,
+  personalHours: number,
+  communityHours?: number,
+): boolean {
+  return (
+    !milestone.isAwarded &&
+    isCommunityEventNonArpMilestone(milestone) &&
+    (isPersonalHoursMet(milestone, personalHours) ||
+      isCommunityGateMet(milestone, communityHours))
   );
 }
 
@@ -340,6 +375,14 @@ export interface CommunityEventPendingBreakdown {
   */
   waitingPersonalArp: number;
   pendingCount: number;
+  /**
+  Unawarded non-ARP CE rewards (fragments / cosmetics) still waiting on a gate.
+  */
+  pendingNonArpCount: number;
+  /**
+  Labels for non-ARP milestones whose community gate is met but personal is not.
+  */
+  waitingPersonalNonArpLabels: string[];
 }
 
 /**
@@ -358,8 +401,30 @@ export function breakDownCommunityEventPending(
   let waitingCommunityArp = 0;
   let waitingPersonalArp = 0;
   let pendingCount = 0;
+  let pendingNonArpCount = 0;
+  const waitingPersonalNonArpLabels: string[] = [];
 
   for (const milestone of event.milestones) {
+    if (
+      isCommunityEventNonArpMilestonePending(
+        milestone,
+        event.personalHours,
+        event.communityHours,
+      )
+    ) {
+      pendingNonArpCount += 1;
+      const isPersonalMet = isPersonalHoursMet(
+        milestone,
+        event.personalHours,
+      );
+      const isCommunityMet = isCommunityGateMet(
+        milestone,
+        event.communityHours,
+      );
+      if (!isPersonalMet && isCommunityMet) {
+        waitingPersonalNonArpLabels.push(milestone.rewardLabel.trim());
+      }
+    }
     if (
       !isCommunityEventMilestonePending(
         milestone,
@@ -385,6 +450,8 @@ export function breakDownCommunityEventPending(
     waitingCommunityArp,
     waitingPersonalArp,
     pendingCount,
+    pendingNonArpCount,
+    waitingPersonalNonArpLabels,
   };
 }
 
@@ -430,20 +497,41 @@ export function describeCommunityEventPending(
 }
 
 /**
-Wall-clock ms of personal play still needed for any unawarded ARP milestone.
+Wall-clock ms of personal play still needed for unawarded ARP milestones.
 */
 export function communityEventPersonalNeedMs(
   event: CommunityEventState,
+): number {
+  return communityEventPersonalNeedMsFor(
+    event,
+    (milestone) => milestone.arpReward > 0,
+  );
+}
+
+/**
+Personal play still needed for unawarded non-ARP CE rewards (fragments, etc.).
+*/
+export function communityEventNonArpPersonalNeedMs(
+  event: CommunityEventState,
+): number {
+  return communityEventPersonalNeedMsFor(event, isCommunityEventNonArpMilestone);
+}
+
+function communityEventPersonalNeedMsFor(
+  event: CommunityEventState,
+  isRelevant: (milestone: CommunityEventMilestone) => boolean,
 ): number {
   let needHours = 0;
   for (const milestone of event.milestones) {
     if (
       milestone.isAwarded ||
-      milestone.arpReward <= 0 ||
+      !isRelevant(milestone) ||
       isPersonalHoursMet(milestone, event.personalHours)
     ) {
       continue;
     }
+    // Prefer actionable (community already unlocked); still count dual-gate
+    // personal so the plan shows remaining grind.
     if (milestone.personalHoursRequired > needHours) {
       needHours = milestone.personalHoursRequired;
     }
@@ -591,7 +679,9 @@ export function resolveCommunityEventPlayPlan(
   },
 ): CommunityEventPlayPlan {
   const nowMs = options.nowMs ?? Date.now();
-  const needPlayMs = communityEventPersonalNeedMs(event);
+  const arpNeedPlayMs = communityEventPersonalNeedMs(event);
+  const nonArpNeedPlayMs = communityEventNonArpPersonalNeedMs(event);
+  const needPlayMs = Math.max(arpNeedPlayMs, nonArpNeedPlayMs);
   const startByMs = communityEventPlayStartByMs(event, nowMs);
   const nextCommunityEtaMs = estimateNextCommunityUnlock(event, nowMs)?.etaMs;
   /*
@@ -599,9 +689,11 @@ export function resolveCommunityEventPlayPlan(
   still beats flat-at-unlock, and finishing personal early just idles on
   the community gate. Kept on the options bag for callers / future
   event-end checks.
+
+  Hold only for ARP personal grind — All-ARP% does not boost fragments.
   */
   const shouldHoldPlayForAllArp =
-    needPlayMs > 0 &&
+    arpNeedPlayMs > 0 &&
     options.hasAllArpInventory &&
     !options.hasAllArpEquipped;
 
@@ -613,20 +705,57 @@ export function resolveCommunityEventPlayPlan(
   };
 }
 
+function describeWaitingPersonalNonArp(
+  event: CommunityEventState,
+  labels: string[],
+): string {
+  const unmet = event.milestones.filter(
+    (milestone) =>
+      isCommunityEventNonArpMilestonePending(
+        milestone,
+        event.personalHours,
+        event.communityHours,
+      ) &&
+      isCommunityGateMet(milestone, event.communityHours) &&
+      !isPersonalHoursMet(milestone, event.personalHours),
+  );
+  let needHours = 0;
+  for (const milestone of unmet) {
+    if (milestone.personalHoursRequired > needHours) {
+      needHours = milestone.personalHoursRequired;
+    }
+  }
+  const moreHours = Math.max(0, needHours - event.personalHours);
+  const [onlyLabel] = labels;
+  const reward =
+    onlyLabel && labels.length === 1
+      ? onlyLabel
+      : `${String(labels.length)} non-ARP rewards`;
+  return moreHours <= 0 || needHours <= 0
+    ? `${reward} unlocked — not awarded yet`
+    : `${reward} — play ${String(moreHours)}h more (${String(event.personalHours)}h / ${String(needHours)}h)`;
+}
+
 export function describeCommunityEventPendingParts(
   event: CommunityEventState,
   allArpPct = 0,
 ): { text: string; later?: string } {
-  const { imminentArp, waitingCommunityArp, waitingPersonalArp } =
-    breakDownCommunityEventPending(event);
+  const {
+    imminentArp,
+    waitingCommunityArp,
+    waitingPersonalArp,
+    pendingNonArpCount,
+    waitingPersonalNonArpLabels,
+  } = breakDownCommunityEventPending(event);
   const nextLocked = nextLockedCommunityArpMilestone(event);
   if (
     nextLocked === undefined &&
     imminentArp <= 0 &&
     waitingCommunityArp <= 0 &&
-    waitingPersonalArp <= 0
+    waitingPersonalArp <= 0 &&
+    pendingNonArpCount <= 0
   ) {
-    return { text: 'no unawarded ARP remaining' };
+    return { text: 'no unawarded rewards remaining' };
   }
 
   const parts: string[] = [];
@@ -634,6 +763,11 @@ export function describeCommunityEventPendingParts(
   // Actionable first: community already unlocked — play hours with All-ARP%.
   if (waitingPersonalArp > 0) {
     parts.push(describeWaitingPersonalArp(event, waitingPersonalArp, allArpPct));
+  }
+  if (waitingPersonalNonArpLabels.length > 0) {
+    parts.push(
+      describeWaitingPersonalNonArp(event, waitingPersonalNonArpLabels),
+    );
   }
   const lockedArp =
     waitingCommunityArp > 0 ? waitingCommunityArp : (nextLocked?.arpReward ?? 0);
@@ -647,8 +781,16 @@ export function describeCommunityEventPendingParts(
       `${formatCommunityEventArp(imminentArp, allArpPct)} unlocked — not awarded yet`,
     );
   }
+  if (parts.length === 0 && pendingNonArpCount > 0) {
+    return {
+      text:
+        pendingNonArpCount === 1
+          ? '1 non-ARP reward still pending'
+          : `${String(pendingNonArpCount)} non-ARP rewards still pending`,
+    };
+  }
   if (parts.length === 0) {
-    return { text: 'no unawarded ARP remaining' };
+    return { text: 'no unawarded rewards remaining' };
   }
   return later ? { text: parts.join('; '), later } : { text: parts.join('; ') };
 }
@@ -880,9 +1022,10 @@ function preferCommunityEventMilestone(
     ...previous,
     ...scraped,
     arpReward,
-    // Complete ARP cells are source of truth after a visit; stubs keep prior.
+    // Complete ARP / Fragment / non-ARP cells are source of truth after a
+    // visit; incomplete ARP/Fragment teasers keep prior award status.
     isAwarded:
-      isScrapedIsNonArp || scraped.arpReward > 0
+      isCommunityEventNonArpMilestone(scraped) || scraped.arpReward > 0
         ? scraped.isAwarded
         : previous.isAwarded,
     // Scraped lock/unlock wins — never OR sticky previous unlocks (that kept

@@ -1038,23 +1038,31 @@ function communityEventTodoUrgency(
   pending: ReturnType<typeof breakDownCommunityEventPending>,
   etaMs: number | undefined,
   playPlan: ReturnType<typeof resolveCommunityEventPlayPlan>,
+  allArpWaitMs: number,
 ): ActionTodoUrgency {
   const needPlayMs =
     playPlan.needPlayMs > 0
       ? playPlan.needPlayMs
       : communityEventPersonalNeedMs(event);
-  if (needPlayMs > 0 || pending.waitingPersonalArp > 0) {
+  if (
+    needPlayMs > 0 ||
+    pending.waitingPersonalArp > 0 ||
+    pending.waitingPersonalNonArpLabels.length > 0
+  ) {
     const arp = Math.max(
       pending.waitingPersonalArp,
       pending.waitingCommunityArp,
     );
-    // Hold for All-ARP% → chain after equip; otherwise play now.
+    const isHoldForAllArp = playPlan.shouldHoldPlayForAllArp;
+    // When holding for All-ARP%, readyAt matches the equip wait so
+    // wireEquipConstraints still ties CE play after that equip step.
+    const readyAtMs = isHoldForAllArp ? allArpWaitMs : 0;
     return actionUrgency({
-      kind: 'action',
-      readyAtMs: 0,
+      kind: readyAtMs > 0 ? 'schedule' : 'action',
+      readyAtMs,
       durationMs: needPlayMs,
-      arp: arp > 0 ? arp : pending.waitingPersonalArp,
-      chain: playPlan.shouldHoldPlayForAllArp ? 'after' : 'before',
+      ...(arp > 0 && { arp }),
+      chain: isHoldForAllArp ? 'after' : 'before',
     });
   }
   const waitingArp =
@@ -1101,6 +1109,7 @@ function pushCommunityEventTodo(
   const pending = breakDownCommunityEventPending(event);
   if (
     pending.pendingCount <= 0 &&
+    pending.pendingNonArpCount <= 0 &&
     nextLockedCommunityArpMilestone(event) === undefined
   ) {
     return;
@@ -1128,6 +1137,7 @@ function pushCommunityEventTodo(
       pending,
       estimateNextCommunityUnlock(event, nowMs)?.etaMs,
       playPlan,
+      options.allArpWaitMs ?? 0,
     ),
   };
   if (reasons.length > 0) {

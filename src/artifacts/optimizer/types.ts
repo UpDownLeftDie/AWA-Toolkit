@@ -169,6 +169,16 @@ export interface OptimizerResult {
     displayArtifacts?: OwnedArtifact[];
   };
   /**
+  Boost→flats schedule: `best` is All-ARP% for CE/BP claims, then wear this
+  flat set (Twitch etc.) after those claims / slot unlock — not instead of
+  All-ARP% now.
+  */
+  deferredFlats?: {
+    waitMs: number;
+    artifacts: OwnedArtifact[];
+    displayArtifacts?: OwnedArtifact[];
+  };
+  /**
   Best owned loadout maximizing market discount (Stanley / Light Warping / etc.).
   */
   marketDiscountLoadout?: ScoredCombo;

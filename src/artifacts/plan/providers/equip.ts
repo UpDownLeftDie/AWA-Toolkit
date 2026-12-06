@@ -1,18 +1,19 @@
 import type { TaskCandidate } from '../../../planner';
+import {
+  pushAllArpGuardTodos,
+  pushScheduledAllArpTodos,
+} from '../battlePassTodos';
 import type { PlanContext } from '../buildActionPlan';
-import { actionTodoToTask } from '../todoAdapter';
-import type { ActionTodo } from '../types';
 import {
   buildSwapEquipTodos,
+  deferredFlatsTodo,
   deferredSteamTodo,
   pushEquipPlanTodos,
   pushLockedCommunityAllArpTodos,
   shouldFoldDeferredSteam,
 } from '../equipTodos';
-import {
-  pushAllArpGuardTodos,
-  pushScheduledAllArpTodos,
-} from '../battlePassTodos';
+import { actionTodoToTask } from '../todoAdapter';
+import type { ActionTodo } from '../types';
 
 function appendSwapOrPlanEquipTodos(
   pushEquipCandidate: (todo: ActionTodo, label: string) => void,
@@ -127,12 +128,18 @@ export function provideEquip(context: PlanContext): TaskCandidate[] {
     hasPlannedAllArp,
     hasDeferredAllArp: result.deferredAllArp !== undefined,
     // Locked CE personal grind schedules All-ARP% even when flat wins weeklyArp.
-    hasScheduledAllArp:
-      allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
+    hasScheduledAllArp: allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
     allArpLoadout: result.allArpLoadout,
   });
   for (const todo of guardTodos) {
     pushEquipCandidate(todo, 'guard');
+  }
+
+  if (result.deferredFlats && result.deferredFlats.artifacts.length > 0) {
+    pushEquipCandidate(
+      deferredFlatsTodo(result.deferredFlats, siteState, nowMs),
+      'deferredFlats',
+    );
   }
 
   if (

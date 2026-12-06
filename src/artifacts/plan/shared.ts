@@ -112,6 +112,15 @@ export function plannedWearForResets(
       waitMs: deferred.waitMs,
     };
   }
+  // Boost→flats phase 2: activities (Twitch) phase against these flats, not
+  // against All-ARP% `best` alone.
+  const flats = result.deferredFlats;
+  if (flats && flats.artifacts.length > 0) {
+    return {
+      stats: activityStatsForArtifacts(flats.artifacts),
+      waitMs: flats.waitMs,
+    };
+  }
   const steam = result.deferredSteam;
   if (steam && steam.artifacts.length > 0) {
     return {

@@ -1,11 +1,25 @@
 import { TIER_LABELS } from '../data';
 import {
+  artifactsForDisplay,
+  comboLabel,
+  formatMs,
+  loadoutLabel,
+  msUntilUtcMidnight,
+} from '../loadoutFormat';
+import {
   activityStatsForArtifacts,
+  isResetInWearWindow,
+  msUntilNextSteamQuestWeek,
   type OptimizerResult,
   type ScoredCombo,
   type UpgradeSuggestion,
   VAULT_PRIORITY_DISCOUNT_PCT,
 } from '../optimizer';
+import {
+  type LoadoutChangePlan,
+  planLoadoutChanges,
+  plannedEquipLabel,
+} from '../optimizer/swapPlan';
 import type { OwnedArtifact } from '../scraper';
 import {
   type ArtifactOptimizerSettings,
@@ -22,26 +36,10 @@ import {
   type SiteState,
 } from '../siteState';
 import {
-  isResetInWearWindow,
-} from '../optimizer';
-import { describeWaitingCommunityArpLine, formatCommunityEventArp } from '../siteState/communityEvent';
-import {
-  type LoadoutChangePlan,
-  planLoadoutChanges,
-} from '../optimizer/swapPlan';
-import {
-  artifactsForDisplay,
-  comboLabel,
-  formatMs,
-  loadoutLabel,
-  msUntilUtcMidnight,
-} from '../loadoutFormat';
-import {
-  plannedEquipLabel,
-} from '../optimizer/swapPlan';
-import {
-  msUntilNextSteamQuestWeek,
-} from '../optimizer';
+  describeWaitingCommunityArpLine,
+  formatCommunityEventArp,
+} from '../siteState/communityEvent';
+import { actionUrgency } from './shared';
 import type {
   ActionTodo,
   ActionTodoReason,
@@ -49,7 +47,6 @@ import type {
   ActionTone,
   EquipComboKey,
 } from './types';
-import { actionUrgency } from './shared';
 
 // ── Equip / swap helpers ───────────────────────────────────────────────
 
@@ -251,6 +248,8 @@ export function deferredSteamTodo(
   nowMs: number,
 ): ActionTodo {
   const { waitMs, artifacts } = deferred;
+  // No `chain: equip` — this is a side swap after the primary wear. Tagging
+  // it as equip made every `after` activity (Twitch) wait on the Steam ETA.
   return buildEquipTodo({
     headline: deferredSteamSetHeadline(waitMs),
     loadout: loadoutLabel(artifactsForDisplay(deferred)),
@@ -260,7 +259,6 @@ export function deferredSteamTodo(
       readyAtMs: waitMs,
       durationMs: 0,
       deadlineMs: msUntilNextSteamQuestWeek(nowMs),
-      chain: 'equip',
     }),
   });
 }
@@ -275,6 +273,40 @@ function deferredSteamSetHeadline(waitMs: number): string {
   return waitMs >= COOLDOWN_MS
     ? 'Equip Steam Quests set in 24h'
     : `Equip Steam Quests set in ${formatMs(waitMs)}`;
+}
+
+/**
+Phase-2 flats after All-ARP% boost claims (CE/BP). Same shape as deferred Steam.
+*/
+export function deferredFlatsTodo(
+  deferred: NonNullable<OptimizerResult['deferredFlats']>,
+  siteState: SiteState,
+  nowMs: number,
+): ActionTodo {
+  const { waitMs, artifacts } = deferred;
+  const deadlineMs = msUntilUtcMidnight(new Date(nowMs));
+  return buildEquipTodo({
+    headline: deferredFlatsSetHeadline(waitMs),
+    loadout: loadoutLabel(artifactsForDisplay(deferred)),
+    reasons: collectEquipReasons(siteState, waitMs, artifacts, { nowMs }),
+    urgency: actionUrgency({
+      kind: waitMs > 0 ? 'schedule' : 'action',
+      readyAtMs: waitMs,
+      durationMs: 0,
+      deadlineMs,
+      chain: 'equip',
+    }),
+  });
+}
+
+function deferredFlatsSetHeadline(waitMs: number): string {
+  if (waitMs <= 0) {
+    return 'Then equip flats for Twitch / dailies';
+  }
+  if (waitMs > COOLDOWN_MS) {
+    return 'Then equip flats after this 24h wear';
+  }
+  return `Then equip flats in ${formatMs(waitMs)}`;
 }
 
 export function shouldFoldDeferredSteam(
@@ -473,7 +505,13 @@ export function buildSwapEquipTodos(options: {
     deferredSteam,
     nowMs,
   } = options;
-  const plan = planLoadoutChanges(best.artifacts, current, settings, slotLocks, nowMs);
+  const plan = planLoadoutChanges(
+    best.artifacts,
+    current,
+    settings,
+    slotLocks,
+    nowMs,
+  );
   const swapWaitMs = plan.waitMs > 0 ? plan.waitMs : waitMs;
   const laterIds = new Set(plan.later.map((change) => change.artifactId));
   const laterArtifacts = comboArtifactsByIds(best, laterIds);

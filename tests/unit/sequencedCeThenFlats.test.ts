@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { ArtifactTier } from '../../src/artifacts/data';
 import { buildContext } from '../../src/artifacts/optimizer/context';
 import { optimize } from '../../src/artifacts/optimizer/index';
+import { scoreCombo } from '../../src/artifacts/optimizer/scoring';
 import {
   scoreBoostThenFlatsSchedule,
   sequencedCeThenFlatsWeeklyArp,
 } from '../../src/artifacts/optimizer/search';
-import { scoreCombo } from '../../src/artifacts/optimizer/scoring';
 import { defaultArtifactSettings } from '../../src/artifacts/settings';
 import { makeArtifact, makeSnapshot } from '../fixtures/artifactFactory';
 import { isoAt, utcAt } from '../fixtures/scenarios/shared';
