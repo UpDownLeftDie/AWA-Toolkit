@@ -578,6 +578,47 @@ export function mergeBattlePassScrape(
   return merged;
 }
 
+const LIVE_SCRAPE_CLAIM_RESURRECT_MS = 5000;
+
+/**
+Apply a sessionStorage live scrape from claim → navigate-away.
+
+Unload often stashes a pre-claim DOM (CLAIM still visible) after GM already
+persisted 0. Never let that resurrect readyToClaim over a same-season
+persist within a few seconds.
+*/
+export function mergeBattlePassLiveScrape(
+  live: BattlePassState,
+  previous: BattlePassState | undefined,
+): BattlePassState {
+  if (!previous) {
+    return live;
+  }
+  const liveAt = Date.parse(live.scrapedAt);
+  const previousAt = Date.parse(previous.scrapedAt);
+  if (
+    !Number.isNaN(liveAt) &&
+    !Number.isNaN(previousAt) &&
+    liveAt < previousAt
+  ) {
+    return previous;
+  }
+  const liveId = battlePassSeasonId(live.url);
+  const previousId = battlePassSeasonId(previous.url);
+  const isSameSeason =
+    liveId !== undefined && previousId !== undefined && liveId === previousId;
+  if (
+    isSameSeason &&
+    live.readyToClaim > previous.readyToClaim &&
+    !Number.isNaN(liveAt) &&
+    !Number.isNaN(previousAt) &&
+    liveAt - previousAt < LIVE_SCRAPE_CLAIM_RESURRECT_MS
+  ) {
+    return previous;
+  }
+  return mergeBattlePassScrape(live, previous);
+}
+
 export function applyBattlePassEndFromDocument(
   next: SiteState,
   document_: Document,
@@ -686,7 +727,14 @@ function countBattlePassClaims(document_: Document): {
     };
   }
 
-  // Legacy / alternate copy.
+  // Popup track is loaded: CLAIM buttons are the source of truth. Do not fall
+  // back to body "Ready to claim" copy — that text often lingers after claim
+  // and resurrected stale todos after back-navigation.
+  if (document_.querySelectorAll('.bp-popup[data-milestone-id]').length > 0) {
+    return { readyToClaim: 0, readyToClaimArp: 0 };
+  }
+
+  // Legacy / alternate copy when the popup track is not in the DOM.
   const legacy = (pageText(document_).match(/Ready to claim/gi) ?? []).length;
   return { readyToClaim: legacy, readyToClaimArp: legacy };
 }

@@ -14,6 +14,7 @@ import {
   battlePassClaimSignature,
   clearBattlePassLiveScrape,
   isBattlePassDocumentReady,
+  mergeBattlePassLiveScrape,
   mergeBattlePassScrape,
   scrapeBattlePass,
   stashBattlePassLiveScrape,
@@ -126,7 +127,7 @@ export async function loadSiteState(): Promise<SiteState | undefined> {
     }
     return {
       ...withCaps,
-      battlePass: mergeBattlePassScrape(liveScrape, withCaps.battlePass),
+      battlePass: mergeBattlePassLiveScrape(liveScrape, withCaps.battlePass),
     };
   } catch {
     return liveScrape
@@ -306,6 +307,7 @@ function watchLiveSiteStatePage(options: {
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
   let lastSignature = "";
+  let lastPersistedReadyToClaim: number | undefined;
   let isPersisting = false;
   let isPendingAfterPersist = false;
 
@@ -329,10 +331,11 @@ function watchLiveSiteStatePage(options: {
       }
       const state = await refreshSiteStateFromPage();
       lastSignature = signature;
-      await options.onPersist?.(state);
       if (options.datasetFlag === "aoBpWatch") {
+        lastPersistedReadyToClaim = state.battlePass?.readyToClaim ?? 0;
         clearBattlePassLiveScrape();
       }
+      await options.onPersist?.(state);
     } finally {
       isPersisting = false;
       if (isPendingAfterPersist) {
@@ -354,7 +357,21 @@ function watchLiveSiteStatePage(options: {
 
   const flushOnLeave = (): void => {
     if (options.datasetFlag === "aoBpWatch") {
-      stashBattlePassLiveScrape();
+      // Claim → back before DOM drops CLAIM: do not stash a higher count than
+      // the last successful persist (that resurrected "Claim 1" on the next page).
+      const signature = options.isReady(document)
+        ? options.signature(document)
+        : "";
+      const readyToClaim = signature
+        ? Number(signature.split(":", 1)[0] ?? Number.NaN)
+        : Number.NaN;
+      const shouldStash =
+        lastPersistedReadyToClaim === undefined ||
+        Number.isNaN(readyToClaim) ||
+        readyToClaim <= lastPersistedReadyToClaim;
+      if (shouldStash) {
+        stashBattlePassLiveScrape();
+      }
     }
     if (debounceTimer !== undefined) {
       clearTimeout(debounceTimer);
@@ -702,6 +719,7 @@ export {
   discoverBattlePassPath,
   isPublicBattlePassSeasonPage,
   mergeBattlePassScrape,
+  mergeBattlePassLiveScrape,
   applyBattlePassEndFromDocument,
   applyBattlePassStartHintFromDocument,
   battlePassClaimableArp,

@@ -15,6 +15,7 @@ export function provideBattlePass(context: PlanContext): TaskCandidate[] {
 
   const claimTodos: ActionTodo[] = [];
   if (context.shouldDeferBattlePassClaim) {
+    // Hold ARP Boosts for All-ARP%; still offer non-ARP claims now.
     pushBattlePassTodo(claimTodos, context.siteState, {
       ownsAllArp: context.hasOwnedAllArp,
       hasAllArpEquipped: false,
@@ -23,10 +24,13 @@ export function provideBattlePass(context: PlanContext): TaskCandidate[] {
       nowMs: context.nowMs,
     });
   } else {
+    // optimize said do not defer — claim ARP now when unequipped only if the
+    // season ends before All-ARP% can go on (same predicate as defer=false).
     pushBattlePassTodo(claimTodos, context.siteState, {
       ownsAllArp: context.hasOwnedAllArp,
       hasAllArpEquipped: context.hasAllArpEquipped,
-      seasonEndsBeforeAllArp: context.hasOwnedAllArp && !context.hasAllArpEquipped,
+      seasonEndsBeforeAllArp:
+        context.hasOwnedAllArp && !context.hasAllArpEquipped,
       nowMs: context.nowMs,
     });
   }

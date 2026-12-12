@@ -202,10 +202,17 @@ export function pushBattlePassTodo(
   );
   const countLabel = battlePassClaimCountLabel(readyAll, readyArp);
 
+  // Non-ARP only (cosmetics / fragments) — claim without All-ARP%; label must
+  // not read like an ARP Boost that should wait for the multiplier.
   if (readyArp <= 0) {
+    const nonArp = battlePassReadyNonArp(siteState.battlePass);
     todos.push({
-      text: `Claim ${countLabel}`,
+      text:
+        nonArp > 0
+          ? `Claim ${nonArpBattlePassClaimLabel(nonArp)}`
+          : `Claim ${countLabel}`,
       claimBattlePass: shouldShowClaimAll,
+      claimBattlePassSkipArp: true,
       urgency: {
         kind: 'action',
         readyAtMs: 0,

@@ -96,6 +96,10 @@ before giving up and marking the snapshot stale for the post-reload hydrate.
 const EQUIP_CONFIRM_RETRY_MS = 750;
 const BATTLE_PASS_STALE_MS = 60 * 60 * 1000;
 /**
+Pending claims: rescrape sooner so post-claim visits clear the todo.
+*/
+const BATTLE_PASS_PENDING_STALE_MS = 2 * 60 * 1000;
+/**
 Live event page refresh for personal hours / awards. Community-hour rate
 comes from ASCE (~hourly), so this can follow the normal 6h cadence.
 */
@@ -446,7 +450,16 @@ function shouldRescrapeBattlePass(state: SiteState | undefined): boolean {
     return true;
   }
   const scrapedAt = Date.parse(bp.scrapedAt);
-  return Number.isNaN(scrapedAt) || Date.now() - scrapedAt > BATTLE_PASS_STALE_MS;
+  if (Number.isNaN(scrapedAt)) {
+    return true;
+  }
+  const ageMs = Date.now() - scrapedAt;
+  // Eagerly re-check while claims are pending — claim → back often left a
+  // stale readyToClaim until the hourly TTL.
+  if (bp.readyToClaim > 0) {
+    return ageMs > BATTLE_PASS_PENDING_STALE_MS;
+  }
+  return ageMs > BATTLE_PASS_STALE_MS;
 }
 
 async function refreshBattlePassOnly(

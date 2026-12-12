@@ -133,6 +133,35 @@ describe('Battle Pass action-plan order', () => {
     );
   });
 
+  it('claims non-ARP-only BP rewards without All-ARP% (clear label)', () => {
+    vi.stubGlobal('location', { pathname: '/ucf/Giveaway' });
+    const nowMs = AFTER_POLL_POST;
+    const endsAt = new Date(nowMs + 14 * 86_400_000).toISOString();
+    const snapshot = midZorathianSnapshot();
+    const state = siteState(nowMs, {
+      readyToClaim: 1,
+      readyToClaimArp: 0,
+      endsAt,
+    });
+    const result = optimize(
+      buildContext(snapshot, defaultArtifactSettings, state, nowMs),
+    );
+    expect(result.hasAllArpOwned).toBe(true);
+    expect(result.hasAllArpEquipped).toBe(false);
+
+    const todos = buildActionPlan(
+      result,
+      defaultArtifactSettings,
+      state,
+      nowMs,
+    );
+    const claim = todos.find((todo) => todo.claimBattlePass === true);
+    expect(claim?.text).toMatch(/cosmetic|fragment/i);
+    expect(claim?.text).not.toMatch(/arp boost/i);
+    expect(claim?.claimBattlePassSkipArp).toBe(true);
+    expect(claim?.urgency?.chain).toBe('before');
+  });
+
   it('claims ARP Boosts without All-ARP% only when the season ends first', () => {
     vi.stubGlobal('location', { pathname: '/ucf/Giveaway' });
     const nowMs = AFTER_POLL_POST;

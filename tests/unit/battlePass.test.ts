@@ -9,6 +9,7 @@ import {
   hasBattlePassStartUi,
   isBattlePassDocumentReady,
   isPublicBattlePassSeasonPage,
+  mergeBattlePassLiveScrape,
   mergeBattlePassScrape,
   newerBattlePassPath,
   scrapeBattlePassFromDocument,
@@ -588,6 +589,56 @@ describe('scrapeBattlePassFromDocument', () => {
     const current = passState('/control-center/battle-pass/2', 3);
     const afterClaim = passState('/control-center/battle-pass/2', 0);
     expect(mergeBattlePassScrape(afterClaim, current)).toEqual(afterClaim);
+  });
+
+  it('does not count lingering Ready to claim text once popups are loaded', () => {
+    // Regression: after claim, CLAIM buttons are gone but body copy still
+    // matched /Ready to claim/ and kept the Claim todo after back-nav.
+    const claimed = element('div', 'bp-popup__claimed', { text: 'COMPLETE' });
+    const popup = element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': '40' },
+      children: [
+        element('h3', 'bp-popup__title', { text: 'Some Border' }),
+        claimed,
+      ],
+    });
+    const state = scrapeBattlePassFromDocument(
+      asDocument(
+        element('div', 'bp-landing bp-landing--personal', {
+          children: [popup],
+        }),
+        'Ready to claim rewards on the Battle Pass',
+      ),
+      '/control-center/battle-pass/2',
+    );
+    expect(state?.readyToClaim).toBe(0);
+    expect(state?.readyToClaimArp).toBe(0);
+  });
+
+  it('does not let a claim→back live stash resurrect readyToClaim', () => {
+    const cleared: BattlePassState = {
+      ...passState('/control-center/battle-pass/2', 0),
+      scrapedAt: '2026-12-07T02:09:10.000Z',
+    };
+    const staleLive: BattlePassState = {
+      ...passState('/control-center/battle-pass/2', 1),
+      readyToClaim: 1,
+      scrapedAt: '2026-12-07T02:09:10.500Z',
+    };
+    expect(mergeBattlePassLiveScrape(staleLive, cleared).readyToClaim).toBe(0);
+  });
+
+  it('still accepts a later live scrape that adds new ready claims', () => {
+    const cleared: BattlePassState = {
+      ...passState('/control-center/battle-pass/2', 0),
+      scrapedAt: '2026-12-07T02:00:00.000Z',
+    };
+    const unlocked: BattlePassState = {
+      ...passState('/control-center/battle-pass/2', 2),
+      readyToClaim: 2,
+      scrapedAt: '2026-12-07T02:10:00.000Z',
+    };
+    expect(mergeBattlePassLiveScrape(unlocked, cleared).readyToClaim).toBe(2);
   });
 
   it('labels skip-ARP claim buttons as non-ARP, not bare Claim rewards', () => {
