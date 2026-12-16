@@ -299,7 +299,9 @@ export function hasBattlePassStartUi(document_: Document): boolean {
   );
 }
 
-function isFormElement(node: Element | null | undefined): node is HTMLFormElement {
+function isFormElement(
+  node: Element | undefined,
+): node is HTMLFormElement {
   if (!node) {
     return false;
   }
@@ -311,12 +313,13 @@ function isFormElement(node: Element | null | undefined): node is HTMLFormElemen
 }
 
 function battlePassStartForm(document_: Document): HTMLFormElement | undefined {
-  const fromWidget = document_.querySelector('.bp-widget__start-form');
+  const fromWidget =
+    document_.querySelector('.bp-widget__start-form') ?? undefined;
   if (isFormElement(fromWidget)) {
     return fromWidget;
   }
   const button = document_.querySelector('.bp-header__start-btn');
-  const fromButton = button?.closest('form');
+  const fromButton = button?.closest('form') ?? undefined;
   return isFormElement(fromButton) ? fromButton : undefined;
 }
 
@@ -656,20 +659,21 @@ export function applyBattlePassStartHintFromDocument(
 Battle Pass track popups use `.bp-popup__claim-btn` (often hidden until opened).
 Free and premium tracks share one form action — count unique claim POSTs.
 */
+function popupMilestoneId(popup: Element): string {
+  return (popup as HTMLElement).dataset.milestoneId ?? '';
+}
+
 function listReadyClaimsFromDocument(
   document_: Document,
 ): BattlePassReadyClaim[] {
   const claims: BattlePassReadyClaim[] = [];
   const popups = document_.querySelectorAll('.bp-popup[data-milestone-id]');
   for (const popup of popups) {
-    if (!(popup instanceof HTMLElement)) {
-      continue;
-    }
-    const milestoneId = popup.dataset.milestoneId ?? '';
+    const milestoneId = popupMilestoneId(popup);
     if (!milestoneId) {
       continue;
     }
-    claims.push(...readyClaimsFromPopup(popup));
+    claims.push(...readyClaimsFromPopup(popup as HTMLElement));
   }
   return uniqueReadyClaims(claims);
 }
@@ -686,8 +690,7 @@ function readyClaimFromButton(
     ?.value;
   const milestoneId =
     (form instanceof HTMLElement ? form.dataset.milestoneId : undefined) ??
-    popup.dataset.milestoneId ??
-    '';
+    popupMilestoneId(popup);
   const claim: BattlePassReadyClaim = {
     milestoneId,
     isArp: isArpClaimPopup(popup),
@@ -708,10 +711,8 @@ function readyClaimFromButton(
 }
 
 function readyClaimsFromPopup(popup: HTMLElement): BattlePassReadyClaim[] {
-  return [...popup.querySelectorAll('.bp-popup__claim-btn')].flatMap(
-    (button) => {
-      return (button instanceof HTMLElement) ? [readyClaimFromButton(button, popup)] : [];
-    },
+  return [...popup.querySelectorAll('.bp-popup__claim-btn')].map((button) =>
+    readyClaimFromButton(button as HTMLElement, popup),
   );
 }
 
@@ -754,12 +755,13 @@ function countBattlePassArpTrack(document_: Document): {
   for (const node of document_.querySelectorAll(
     '.bp-popup[data-milestone-id]',
   )) {
-    if (!(node instanceof HTMLElement) || !isArpClaimPopup(node)) {
+    const popup = node as HTMLElement;
+    if (!isArpClaimPopup(popup)) {
       continue;
     }
-    if (node.querySelector('.bp-popup__claim-btn')) {
+    if (popup.querySelector('.bp-popup__claim-btn')) {
       readyArp += 1;
-    } else if (node.querySelector('.bp-popup__claimed')) {
+    } else if (popup.querySelector('.bp-popup__claimed')) {
       claimedArp += 1;
     } else {
       lockedArp += 1;
@@ -811,7 +813,7 @@ function uniqueReadyClaims(
 function claimButtonIdentity(button: HTMLElement, popup: HTMLElement): string {
   const form = button.closest('form');
   return firstNonEmpty(
-    form?.getAttribute('action')?.trim(),
+    form?.getAttribute('action')?.trim() ?? undefined,
     popup.dataset.milestoneId,
   );
 }
@@ -822,15 +824,12 @@ function pushUniqueClaimButton(
   button: Element,
   popup: HTMLElement,
 ): void {
-  if (!(button instanceof HTMLElement)) {
-    return;
-  }
-  const key = claimButtonIdentity(button, popup);
+  const key = claimButtonIdentity(button as HTMLElement, popup);
   if (!key || seen.has(key)) {
     return;
   }
   seen.add(key);
-  items.push({ button, popup });
+  items.push({ button: button as HTMLElement, popup });
 }
 
 export function listBattlePassClaimButtons(
@@ -845,14 +844,12 @@ export function listBattlePassClaimButtons(
   const items: { button: HTMLElement; popup: HTMLElement }[] = [];
   const seen = new Set<string>();
   for (const popup of popups) {
-    if (!(popup instanceof HTMLElement)) {
+    const popupElement = popup as HTMLElement;
+    if (shouldSkipArpBoosts && isArpClaimPopup(popupElement)) {
       continue;
     }
-    if (shouldSkipArpBoosts && isArpClaimPopup(popup)) {
-      continue;
-    }
-    for (const button of popup.querySelectorAll('.bp-popup__claim-btn')) {
-      pushUniqueClaimButton(items, seen, button, popup);
+    for (const button of popupElement.querySelectorAll('.bp-popup__claim-btn')) {
+      pushUniqueClaimButton(items, seen, button, popupElement);
     }
   }
   return items;
@@ -1025,8 +1022,7 @@ function endpointFromScripts(source: string): BattlePassClaimEndpoint | undefine
   }
   const quotedPath =
     /['"](\/[^'"]*(?:claim[^'"]*(?:battle|milestone)|(?:battle-pass|milestone)[^'"]*claim)[^'"]*)['"]/gi;
-  let match: RegExpExecArray | null;
-  while ((match = quotedPath.exec(source))) {
+  for (const match of source.matchAll(quotedPath)) {
     const endpoint = endpointFromQuotedPath(match[1] ?? '', source);
     if (endpoint) {
       return endpoint;
@@ -1034,7 +1030,7 @@ function endpointFromScripts(source: string): BattlePassClaimEndpoint | undefine
   }
   const ajaxPath =
     /(?:\.post|\.ajax|fetch)\(\s*['"](\/[^'"]+)['"]/gi;
-  while ((match = ajaxPath.exec(source))) {
+  for (const match of source.matchAll(ajaxPath)) {
     const endpoint = endpointFromQuotedPath(match[1] ?? '', source);
     if (endpoint) {
       return endpoint;
@@ -1051,7 +1047,7 @@ function collectInlineScriptText(document_: Document): string {
 
 function pageScriptUrls(document_: Document): string[] {
   const urls: string[] = [];
-  const add = (raw: string | null): void => {
+  const add = (raw: string | undefined): void => {
     if (!raw) {
       return;
     }
@@ -1066,12 +1062,12 @@ function pageScriptUrls(document_: Document): string[] {
     }
   };
   for (const script of document_.querySelectorAll('script[src]')) {
-    add(script.getAttribute('src'));
+    add(script.getAttribute('src') ?? undefined);
   }
   for (const link of document_.querySelectorAll(
     'link[rel="preload"][as="script"], link[as="script"]',
   )) {
-    add(link.getAttribute('href'));
+    add(link.getAttribute('href') ?? undefined);
   }
   return [...new Set(urls)]
     .filter(
@@ -1090,13 +1086,13 @@ interface JQueryEventBag {
 function endpointFromJquery(
   document_: Document,
 ): BattlePassClaimEndpoint | undefined {
-  const view = document_.defaultView as
+  const view = (document_.defaultView ?? undefined) as
     | (Window & {
         jQuery?: {
           _data?: (element: EventTarget, key: string) => unknown;
         };
       })
-    | null;
+    | undefined;
   const readEvents = view?.jQuery?._data;
   if (typeof readEvents !== 'function') {
     return undefined;
@@ -1654,34 +1650,61 @@ export function isBattlePassDocumentReady(document_: Document): boolean {
   return hasBattlePassClaimUi(document_) || hasBattlePassStartUi(document_);
 }
 
+/**
+COMPLETE / claimed markers can exist in SSR before JS paints CLAIM buttons.
+A claimed-only shell is not a settled scrape unless claim-button wait finished
+(true 0) or Start UI is showing.
+*/
+const battlePassLiveWait = { claimButtonsSettled: false };
+
+export function isBattlePassLiveScrapeSettled(
+  document_: Document,
+): boolean {
+  if (hasBattlePassStartUi(document_)) {
+    return true;
+  }
+  if (!isBattlePassDocumentReady(document_)) {
+    return false;
+  }
+  if (document_.querySelector('.bp-popup__claim-btn')) {
+    return true;
+  }
+  return battlePassLiveWait.claimButtonsSettled;
+}
+
 export async function waitForBattlePassDocument(
   timeoutMs = 12_000,
 ): Promise<void> {
-  if (isBattlePassDocumentReady(document)) {
-    return;
+  battlePassLiveWait.claimButtonsSettled = false;
+  if (!isBattlePassDocumentReady(document)) {
+    await new Promise<void>((resolve) => {
+      let isSettled = false;
+      const observer = new MutationObserver(() => {
+        if (isBattlePassDocumentReady(document)) {
+          finish();
+        }
+      });
+      const timer = setTimeout(finish, timeoutMs);
+      function finish(): void {
+        if (isSettled) {
+          return;
+        }
+        isSettled = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve();
+      }
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    });
   }
-  await new Promise<void>((resolve) => {
-    let isSettled = false;
-    const observer = new MutationObserver(() => {
-      if (isBattlePassDocumentReady(document)) {
-        finish();
-      }
-    });
-    const timer = setTimeout(finish, timeoutMs);
-    function finish(): void {
-      if (isSettled) {
-        return;
-      }
-      isSettled = true;
-      observer.disconnect();
-      clearTimeout(timer);
-      resolve();
-    }
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  });
+  if (!hasBattlePassStartUi(document)) {
+    // Match remote iframe settle: wait for CLAIM to paint (or confirm none).
+    await waitForBattlePassClaimButtons(document, {}, 4000);
+  }
+  battlePassLiveWait.claimButtonsSettled = true;
 }
 
 /**
@@ -1691,7 +1714,42 @@ don't keep stale "claim N boosts" todos.
 */
 export function battlePassClaimSignature(document_: Document): string {
   const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
-  return `${readyToClaim}:${readyToClaimArp}`;
+  const { claimedArp, lockedArp } = countBattlePassArpTrack(document_);
+  const needsStart = hasBattlePassStartUi(document_) ? '1' : '0';
+  return `${readyToClaim}:${readyToClaimArp}:${lockedArp}:${claimedArp}:${needsStart}`;
+}
+
+const BP_VISIT_AT_KEY = 'ao-bp-visit-at';
+
+export function markBattlePassPageVisit(at = new Date().toISOString()): void {
+  try {
+    sessionStorage.setItem(BP_VISIT_AT_KEY, at);
+  } catch {
+    // Private mode / quota — hydrate TTL still applies.
+  }
+}
+
+export function peekBattlePassPageVisitAt(): string | undefined {
+  try {
+    return sessionStorage.getItem(BP_VISIT_AT_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function isBattlePassVisitNewerThanScrape(
+  battlePass: { scrapedAt?: string } | undefined,
+): boolean {
+  const visitAt = peekBattlePassPageVisitAt();
+  if (!visitAt) {
+    return false;
+  }
+  const visitMs = Date.parse(visitAt);
+  if (Number.isNaN(visitMs)) {
+    return false;
+  }
+  const scrapedMs = Date.parse(battlePass?.scrapedAt ?? '');
+  return Number.isNaN(scrapedMs) || visitMs > scrapedMs;
 }
 
 /**
@@ -1718,7 +1776,7 @@ export function stashBattlePassLiveScrape(
   if (!pageUrl.includes('/battle-pass')) {
     return;
   }
-  if (!isBattlePassDocumentReady(document_)) {
+  if (!isBattlePassLiveScrapeSettled(document_)) {
     return;
   }
   const scraped = scrapeBattlePassFromDocument(document_, pageUrl);

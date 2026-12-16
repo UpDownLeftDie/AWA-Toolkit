@@ -14,8 +14,7 @@ import {
 
 function mockFeedDocument(ids: Array<string | number>): Document {
   const buttons = ids.map((id) => ({
-    getAttribute: (name: string) =>
-      name === 'data-post-id' ? String(id) : null,
+    dataset: { postId: String(id) },
   }));
   return {
     querySelectorAll: (selector: string) => {
@@ -62,14 +61,8 @@ describe('scrapeRelayFeedReactionPostIds', () => {
         }
         if (String(selector).includes('data-content-type')) {
           return [
-            {
-              getAttribute: (name: string) =>
-                name === 'data-content-id' ? '31419' : null,
-            },
-            {
-              getAttribute: (name: string) =>
-                name === 'data-content-id' ? 'not-a-number' : null,
-            },
+            { dataset: { contentId: '31419' } },
+            { dataset: { contentId: 'not-a-number' } },
           ];
         }
         return [];

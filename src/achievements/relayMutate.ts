@@ -234,10 +234,10 @@ over scraping arbitrary UUIDs out of feed HTML (that can pick the wrong post).
 export function parseRelayPostIdFromCreateResponse(options: {
   url: string;
   html: string;
-  locationHeader?: string | null;
+  locationHeader?: string;
 }): string | undefined {
   const fromLocation =
-    options.locationHeader === undefined || options.locationHeader === null
+    options.locationHeader === undefined
       ? undefined
       : parseRelayPostIdFromUrl(options.locationHeader);
   if (fromLocation) {
@@ -270,10 +270,11 @@ export async function createRelayPost(
     body: buildRelayCreateFormData(form, content),
   });
   const html = await response.text();
+  const locationHeader = response.headers.get('Location') ?? undefined;
   const postId = parseRelayPostIdFromCreateResponse({
     url: response.url,
     html,
-    locationHeader: response.headers.get('Location'),
+    ...(locationHeader !== undefined && { locationHeader }),
   });
   if (!postId) {
     // Successful creates redirect to /relay/{uuid}. Rate-limited / rejected

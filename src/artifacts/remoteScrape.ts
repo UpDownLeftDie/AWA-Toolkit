@@ -29,14 +29,19 @@ import {
   applySteamQuestsFromDocument,
   emptySiteState,
   hasMarketplaceFragmentPurchaseAttributes,
+  waitForMarketplaceFragmentsDocument,
   isArpLogDocumentReady,
+  waitForArpLogDocument,
   isBattlePassDocumentReady,
+  isBattlePassVisitNewerThanScrape,
   listBattlePassClaimButtons,
   waitForBattlePassClaimButtons,
-  isChooseYourOwnGameQuest,
+  waitForBattlePassDocument,
+  waitForCommunityEventDocument,
   isControlCenterActivityReady,
   isControlCenterDocumentReady,
   isGameVaultDocumentReady,
+  waitForGameVaultDocument,
   isGameVaultMonthlyClaimUsedFromDocument,
   scrapeMarketplaceFragmentsFromDocument,
   loadSiteState,
@@ -56,7 +61,11 @@ import {
   scrapeCommunityEventFromDocument,
   scrapeControlCenterCapsFromDocument,
   scrapeLiveCommunityEventBanner,
+  adoptLiveCommunityEventBanner,
   scrapeSteamPlayEligibilityFromDocument,
+  hasSteamPlayEligibilitySignal,
+  waitForSteamQuestDetailDocument,
+  shouldFetchSteamQuestEligibility,
   scrapeUserArpTierFromDocument,
   scrapeWatchTwitchProgressFromDocument,
   steamQuestsCapFromRows,
@@ -355,20 +364,61 @@ function requiresIframeFallback(path: string, fetched: Document): boolean {
   return /\/steam\/quests\/.+/.test(path) && !hasSteamPlayEligibilitySignal(fetched);
 }
 
-function hasSteamPlayEligibilitySignal(document_: Document): boolean {
-  if (
-    document_.querySelector(
-      ".btn-check-owned-games, .btn-start-quest, .alert-steam, a[href^='steam://']",
-    )
-  ) {
-    return true;
+function pathPathname(path: string): string {
+  try {
+    return new URL(path, 'https://na.alienwarearena.com').pathname;
+  } catch {
+    return path.split('?', 1)[0] ?? path;
   }
-  const labels = [...document_.querySelectorAll('a, button')].map((element) =>
-    (element.textContent).replaceAll(/\s+/g, ' ').trim(),
+}
+
+function isLiveTwitchCapPage(path: string, current: string): boolean {
+  return (
+    (path.includes('/steam/questsetup') &&
+      current.includes('/steam/questsetup')) ||
+    (path.includes('/rewards/terms') && current.includes('/rewards/terms')) ||
+    (path.includes('/faq-contact') && current.includes('/faq-contact'))
   );
-  return labels.some((label) =>
-      /^(Check Game|Visit Steam|Sync Games|Launch Game)$/i.test(label),
-    ) || /completed this quest/i.test(documentBody(document_)?.textContent ?? '');
+}
+
+async function loadLiveDocumentForPath(
+  path: string,
+): Promise<Document | undefined> {
+  const target = pathPathname(path);
+  const current = location.pathname;
+  if (path.includes('/battle-pass') && current.includes('/battle-pass')) {
+    await waitForBattlePassDocument();
+    return document;
+  }
+  if (path.includes('/game-vault') && current.includes('/game-vault')) {
+    await waitForGameVaultDocument();
+    return document;
+  }
+  if (
+    path.includes('/marketplace') &&
+    !path.includes('/game-vault') &&
+    current.includes('/marketplace') &&
+    !current.includes('/game-vault')
+  ) {
+    await waitForMarketplaceFragmentsDocument();
+    return document;
+  }
+  if (path.includes('/arp-log') && current.includes('/arp-log')) {
+    await waitForArpLogDocument();
+    return document;
+  }
+  if (
+    path.includes('/steam/community-event') &&
+    current.includes('/steam/community-event')
+  ) {
+    await waitForCommunityEventDocument();
+    return document;
+  }
+  if (/\/steam\/quests\/.+/.test(target) && current.includes(target)) {
+    await waitForSteamQuestDetailDocument();
+    return document;
+  }
+  return isLiveTwitchCapPage(path, current) ? document : undefined;
 }
 
 async function loadRemotePage(path: string): Promise<LoadedPage | undefined> {
@@ -380,6 +430,10 @@ async function loadRemotePage(path: string): Promise<LoadedPage | undefined> {
 }
 
 async function loadRemoteDocument(path: string): Promise<Document | undefined> {
+  const live = await loadLiveDocumentForPath(path);
+  if (live) {
+    return live;
+  }
   const loaded = await loadRemotePage(path);
   return loaded?.document;
 }
@@ -443,6 +497,10 @@ function shouldRescrapeBattlePass(state: SiteState | undefined): boolean {
   }
   const bp = state?.battlePass;
   if (!bp || typeof bp.readyToClaimArp !== 'number') {
+    return true;
+  }
+  // Visit persisted after GM write lost on navigate, or visit stamp is newer.
+  if (isBattlePassVisitNewerThanScrape(bp)) {
     return true;
   }
   // Keep refreshing until Start succeeds / the user enrolls manually.
@@ -509,7 +567,7 @@ async function refreshPartialSitePages(
     await refreshStaleLiveEvent(next);
   }
   if (options.requiresSteamEligibility) {
-    await enrichSteamQuestEligibility(next);
+    await enrichSteamQuestEligibility(next, { force: options.isForce });
   }
   if (options.isForce) {
     await refreshGameVaultOnly(next);
@@ -868,31 +926,11 @@ function cachedLiveCommunityEvent(
   next: SiteState,
   banner: { url: string; title?: string },
 ): NonNullable<SiteState['communityEvent']> {
-  const previous = next.communityEvent;
+  const adopted = adoptLiveCommunityEventBanner(next.communityEvent, banner);
   return {
+    ...adopted,
     scrapedAt: new Date().toISOString(),
-    url: banner.url,
-    isLive: true,
-    personalHours: previous?.personalHours ?? 0,
-    milestones: previous?.milestones ?? [],
-    pendingArp: previous?.pendingArp ?? 0,
-    awardedArp: previous?.awardedArp ?? 0,
-    ...(previous?.communityHours !== undefined && {
-      communityHours: previous.communityHours,
-    }),
-    ...(previous?.communityHoursCap !== undefined && {
-      communityHoursCap: previous.communityHoursCap,
-    }),
-    ...(previous?.communityHoursSamples && {
-      communityHoursSamples: previous.communityHoursSamples,
-    }),
-    ...(previous?.communityHoursSource && {
-      communityHoursSource: previous.communityHoursSource,
-    }),
     ...(banner.title && { title: banner.title }),
-    ...(previous?.playEligibility && {
-      playEligibility: previous.playEligibility,
-    }),
   };
 }
 
@@ -954,20 +992,11 @@ function applyWatchTwitchProgress(next: SiteState, document_: Document): void {
   }
 }
 
-function shouldFetchSteamQuestEligibility(quest: SteamQuestRow): boolean {
-  return (
-    quest.status !== 'complete' &&
-    Boolean(quest.href) &&
-    !isChooseYourOwnGameQuest(quest) &&
-    quest.eligibility !== 'eligible' &&
-    quest.isFree !== false
-  );
-}
-
 async function enrichSteamQuestRow(
   quest: SteamQuestRow,
+  options: { force?: boolean } = {},
 ): Promise<SteamQuestRow> {
-  if (!shouldFetchSteamQuestEligibility(quest) || !quest.href) {
+  if (!shouldFetchSteamQuestEligibility(quest, options) || !quest.href) {
     return quest;
   }
   const questDocument = await loadRemoteDocument(quest.href);
@@ -979,20 +1008,30 @@ async function enrichSteamQuestRow(
   });
   const steamAppId =
     scrapeSteamAppIdFromDocument(questDocument) ?? quest.steamAppId;
-  const nextQuest: SteamQuestRow = { ...quest, eligibility };
+  const nextQuest: SteamQuestRow = {
+    ...quest,
+    eligibility:
+      eligibility === 'unknown' ? quest.eligibility : eligibility,
+  };
+  if (eligibility !== 'unknown') {
+    nextQuest.eligibilityCheckedAt = new Date().toISOString();
+  }
   if (steamAppId !== undefined) {
     nextQuest.steamAppId = steamAppId;
   }
   return nextQuest;
 }
 
-async function enrichSteamQuestEligibility(next: SiteState): Promise<void> {
+async function enrichSteamQuestEligibility(
+  next: SiteState,
+  options: { force?: boolean } = {},
+): Promise<void> {
   const quests = next.steamQuests?.quests;
   if (!quests || quests.length === 0) {
     return;
   }
   const updated = await Promise.all(
-    quests.map((quest) => enrichSteamQuestRow(quest)),
+    quests.map((quest) => enrichSteamQuestRow(quest, options)),
   );
   next.steamQuests = {
     scrapedAt: new Date().toISOString(),
@@ -1068,6 +1107,7 @@ async function applyRemoteBattlePass(
 async function refreshActivityPages(
   next: SiteState,
   battlePassPath: string | undefined,
+  options: { force?: boolean } = {},
 ): Promise<void> {
   const [
     controlDocument,
@@ -1108,7 +1148,7 @@ async function refreshActivityPages(
     controlDocument
       ? refreshLiveCommunityEvent(next, controlDocument)
       : Promise.resolve(),
-    enrichSteamQuestEligibility(next),
+    enrichSteamQuestEligibility(next, { force: options.force === true }),
   ]);
 }
 
@@ -1256,7 +1296,8 @@ export async function ensureSiteState(
     shouldRefreshCommunityEventArpLog(existing);
   const requiresEventRefresh = isForceEvent || !isCommunityEventFresh(existing);
   const requiresSteamEligibility =
-    isForceCaps || requiresSteamQuestEligibilityFetch(existing);
+    isForceCaps ||
+    requiresSteamQuestEligibilityFetch(existing, { force: isForceCaps });
 
   if (
     !requiresCapsRefresh &&
@@ -1278,7 +1319,7 @@ export async function ensureSiteState(
   };
 
   if (requiresCapsRefresh) {
-    await refreshActivityPages(next, battlePassPath);
+    await refreshActivityPages(next, battlePassPath, { force: isForceCaps });
   } else {
     await refreshPartialSitePages(next, {
       isForce,

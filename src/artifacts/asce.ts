@@ -17,6 +17,7 @@ import {
   upsertCommunityEventMilestoneGates,
   applyCommunityHoursUnlocks,
   applySequentialCommunityAwards,
+  communityEventSlug,
 } from './siteState/communityEvent';
 
 const ASCE_CACHE_KEY = 'asceCommunityHours';
@@ -136,17 +137,6 @@ function isCacheFresh(cache: AsceCache): boolean {
   }
   const ttl = cache.error ? ASCE_ERROR_TTL_MS : ASCE_CACHE_TTL_MS;
   return cacheAgeMs(cache) < ttl;
-}
-
-function communityEventSlug(url: string): string | undefined {
-  try {
-    const path = new URL(url, 'https://na.alienwarearena.com').pathname;
-    const parts = path.split('/').filter(Boolean);
-    const index = parts.indexOf('community-event');
-    return index === -1 ? undefined : parts[index + 1];
-  } catch {
-    return undefined;
-  }
 }
 
 export function isAsceFeedForEvent(
@@ -420,11 +410,21 @@ function applyAsceUnlocks(
 function resolveCommunityHours(
   scraped: number | undefined,
   asceHours: number | undefined,
+  goalHours: number | undefined,
 ): number | undefined {
-  if (scraped === undefined) {
+  // Prior-event totals can sit above this event's cap (100k leftover on a
+  // 40k Hotline Miami bar). Trust the matching ASCE sample instead of max().
+  const isScrapedStale =
+    scraped !== undefined &&
+    ((goalHours !== undefined && scraped > goalHours) ||
+      (asceHours !== undefined &&
+        scraped > asceHours &&
+        asceHours < scraped * 0.5));
+  const liveScraped = isScrapedStale ? undefined : scraped;
+  if (liveScraped === undefined) {
     return asceHours;
   }
-  return asceHours === undefined ? scraped : Math.max(scraped, asceHours);
+  return asceHours === undefined ? liveScraped : Math.max(liveScraped, asceHours);
 }
 
 function withLiveHoursSample(
@@ -455,19 +455,30 @@ export function applyAsceFeedToEvent(
     return;
   }
 
-  const samples = withLiveHoursSample(feed.samples, event);
-  if (samples.length === 0) {
-    return;
-  }
-
   const lastAsceHours = feed.samples.at(-1)?.hours;
   const communityHours = resolveCommunityHours(
     event.communityHours,
     lastAsceHours,
+    feed.goalHours ?? event.communityHoursCap,
   );
+  const samples = withLiveHoursSample(feed.samples, {
+    ...event,
+    ...(communityHours !== undefined && { communityHours }),
+  });
+  if (samples.length === 0) {
+    return;
+  }
 
+  const feedHours = new Set((feed.gates ?? []).map((gate) => gate.hours));
+  const currentMilestones =
+    feedHours.size === 0
+      ? event.milestones
+      : event.milestones.filter((milestone) => {
+          const required = milestone.communityHoursRequired;
+          return required === undefined || feedHours.has(required);
+        });
   const withGates = upsertCommunityEventMilestoneGates(
-    applyAsceUnlocks(event.milestones, feed.unlockedHours),
+    applyAsceUnlocks(currentMilestones, feed.unlockedHours),
     feed.gates ?? [],
   );
   const unlocked = applyCommunityHoursUnlocks(withGates, communityHours);
@@ -486,7 +497,7 @@ export function applyAsceFeedToEvent(
   if (communityHours !== undefined) {
     next.communityHours = communityHours;
   }
-  if (next.communityHoursCap === undefined && feed.goalHours !== undefined) {
+  if (feed.goalHours !== undefined) {
     next.communityHoursCap = feed.goalHours;
   }
   return next;
@@ -534,11 +545,14 @@ export async function applyAsceCommunityHours(state: SiteState): Promise<void> {
     return;
   }
   const cache = await loadAsceCache();
-  if (cache.feed && !cache.error) {
+  const isFeedForEvent =
+    cache.feed !== undefined && isAsceFeedForEvent(cache.feed, event.url);
+  if (isFeedForEvent && !cache.error && cache.feed) {
     applyFeedIfLive(state, cache.feed);
   }
-  if (!isCacheFresh(cache)) {
-    void loadAsceCommunityFeed();
+  const isFeedMismatch = cache.feed !== undefined && !isFeedForEvent;
+  if (isFeedMismatch || !isCacheFresh(cache)) {
+    void loadAsceCommunityFeed({ force: isFeedMismatch });
     return;
   }
   if (cache.error || !requiresAsceGateRefresh(cache.feed)) {
@@ -563,7 +577,12 @@ export async function didRefreshAsceCommunityHours(
     return false;
   }
   const before = asceEventSignature(event);
-  const feed = await loadAsceCommunityFeed({ force: options.force === true });
+  const cache = await loadAsceCache();
+  const isFeedMismatch =
+    cache.feed !== undefined && !isAsceFeedForEvent(cache.feed, event.url);
+  const feed = await loadAsceCommunityFeed({
+    force: options.force === true || isFeedMismatch,
+  });
   if (!feed) {
     return false;
   }

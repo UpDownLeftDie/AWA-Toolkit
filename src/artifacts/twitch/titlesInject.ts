@@ -122,7 +122,7 @@ function collectLoginsFromLivePage(root: Element): string[] {
 }
 
 function doesMarkedSlotNeedFill(
-  slot: Element | null | undefined,
+  slot: Element | undefined,
   attribute: string,
 ): boolean {
   if (!slot?.hasAttribute(attribute)) {
@@ -142,14 +142,14 @@ function titleSlotCandidate(parent: Element): Element | undefined {
   );
 }
 
-function doesHelixInfoNeedFill(parent: Element | null | undefined): boolean {
+function doesHelixInfoNeedFill(parent: Element | undefined): boolean {
   if (!parent) {
     return true;
   }
   return (
     doesMarkedSlotNeedFill(titleSlotCandidate(parent), TITLE_ATTR) ||
     doesMarkedSlotNeedFill(
-      parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`),
+      parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`) ?? undefined,
       GAME_ATTR,
     )
   );
@@ -276,7 +276,8 @@ function collectQuestLoginsNeedingTitles(card: Element): string[] {
     if (!login || seen.has(login)) {
       continue;
     }
-    const details = row.querySelector('.quest-list__quest-details');
+    const details =
+      row.querySelector('.quest-list__quest-details') ?? undefined;
     if (!doesHelixInfoNeedFill(details)) {
       continue;
     }
@@ -349,8 +350,8 @@ function didSortRowsByPreference(
   if (!isChanged) {
     return false;
   }
-  const anchor = rows[0]?.previousElementSibling;
-  let reference: Element | null | undefined = anchor;
+  const anchor = rows[0]?.previousElementSibling ?? undefined;
+  let reference: Element | undefined = anchor;
   for (const item of ranked) {
     if (reference) {
       reference.after(item.row);
@@ -478,7 +479,7 @@ function collectLiveLoginsNeedingTitles(root: Element): string[] {
     if (!login || seen.has(login)) {
       continue;
     }
-    const body = media.querySelector('.media-body');
+    const body = media.querySelector('.media-body') ?? undefined;
     if (!doesHelixInfoNeedFill(body)) {
       continue;
     }

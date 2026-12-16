@@ -70,7 +70,7 @@ export function documentHead(
 First string that is not null, undefined, or empty.
 */
 export function firstNonEmpty(
-  ...values: readonly (string | null | undefined)[]
+  ...values: readonly (string | undefined)[]
 ): string {
   for (const value of values) {
     if (typeof value === 'string' && value !== '') {

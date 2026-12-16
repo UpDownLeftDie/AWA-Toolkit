@@ -11,9 +11,9 @@ import { clearTwitchFollowsCache } from './follows';
 import { refreshAwaTwitchTeamRosters } from './teams';
 
 export interface TwitchAuthUi {
-  status?: HTMLElement | null;
-  connect?: HTMLButtonElement | null;
-  disconnect?: HTMLButtonElement | null;
+  status?: HTMLElement;
+  connect?: HTMLButtonElement;
+  disconnect?: HTMLButtonElement;
 }
 
 export async function paintTwitchAuthUi(ui: TwitchAuthUi): Promise<void> {

@@ -1,8 +1,36 @@
-import { applyAsceCommunityHours } from "../asce";
-import { documentBody } from "../../pageGlobals";
-import type { OptimizerResult } from "../optimizer";
-import { isArtifactsShowroomPage, waitForShowroomDocument } from "../scraper";
-import { areAccountActionsEnabled, areAchievementsEnabled, isAchievementsHelperFeatureEnabled } from "../settings";
+import {
+  ensureAchievementSnapshot,
+  isAchievementsPage,
+  resolveAchievementsUrl,
+  runDeferredHeavyAchievementAutomations,
+  waitForAchievementsDocument,
+} from '../../achievements/scraper';
+import { areAchievementAutomationsEnabled } from '../../achievements/settings';
+import {
+  bindAchievementAutomationSwitches,
+  bindAchievementHelperSwitch,
+  bindAchievementOpenButtons,
+  renderAchievementAutoControls,
+  renderAchievementHelperSwitch,
+  renderAchievementsControlBlock,
+  renderAchievementsPanel,
+} from '../../achievements/ui';
+import { documentBody } from '../../pageGlobals';
+import type { RankDecision } from '../../planner';
+import {
+  downloadBackupJson,
+  exportBackup,
+  importBackup,
+  parseBackupPayload,
+} from '../../storage/backup';
+import { applyAsceCommunityHours } from '../asce';
+import type { OptimizerResult } from '../optimizer';
+import { isArtifactsShowroomPage, waitForShowroomDocument } from '../scraper';
+import {
+  areAccountActionsEnabled,
+  areAchievementsEnabled,
+  isAchievementsHelperFeatureEnabled,
+} from '../settings';
 import {
   listBattlePassClaimButtons,
   refreshSiteStateFromPage,
@@ -14,18 +42,21 @@ import {
   watchBattlePassPage,
   watchCommunityEventPage,
   watchControlCenterPage,
-} from "../siteState";
+  watchGameVaultPage,
+  watchMarketplaceFragmentsPage,
+  watchSteamQuestDetailPage,
+} from '../siteState';
 import {
   battlePassClaimButtonLabel,
   shouldShowBattlePassClaimAll,
   shouldSkipArpInBattlePassClaimAll,
-} from "../siteState/battlePass";
+} from '../siteState/battlePass';
+import { initTwitchQuestTitleInject } from '../twitch/titlesInject';
 import {
   buildActionPlanDetailed,
   isKeepingCurrentLoadout,
   renderActionPlan,
-} from "./actionPlan";
-import type { RankDecision } from "../../planner";
+} from './actionPlan';
 import {
   bindDynamicBody,
   bindEquipTodoButtons,
@@ -34,35 +65,17 @@ import {
   confirmAndApplyLoadout,
   persistFormSettings,
   showLoadoutPreview,
-} from "./actions";
+} from './actions';
+import {
+  bindArtifactTips,
+  hideArtifactTip,
+  wrapArtifactNames,
+} from './artifactTip';
 import {
   bindClaimAllButtons,
   consumePendingBattlePassClaimAll,
-} from "./battlePassClaim";
-import { didConfirmAoDialog, showAoAlert, showAoToast } from "./dialog";
-import {
-  downloadBackupJson,
-  exportBackup,
-  importBackup,
-  parseBackupPayload,
-} from "../../storage/backup";
-import {
-  bindAchievementAutomationSwitches,
-  bindAchievementHelperSwitch,
-  bindAchievementOpenButtons,
-  renderAchievementAutoControls,
-  renderAchievementHelperSwitch,
-  renderAchievementsControlBlock,
-  renderAchievementsPanel,
-} from "../../achievements/ui";
-import {
-  ensureAchievementSnapshot,
-  isAchievementsPage,
-  resolveAchievementsUrl,
-  runDeferredHeavyAchievementAutomations,
-  waitForAchievementsDocument,
-} from "../../achievements/scraper";
-import { areAchievementAutomationsEnabled } from "../../achievements/settings";
+} from './battlePassClaim';
+import { didConfirmAoDialog, showAoAlert, showAoToast } from './dialog';
 import {
   armAutoEquipFromPaintedGather,
   gatherData,
@@ -74,13 +87,8 @@ import {
   requiresSeasonChangeHydrate,
   warmNotificationSchedule,
   type GatheredData,
-} from "./gather";
-import {
-  bindArtifactTips,
-  hideArtifactTip,
-  wrapArtifactNames,
-} from "./artifactTip";
-import { comboLabel, escapeHtml } from "./loadoutPlan";
+} from './gather';
+import { comboLabel, escapeHtml } from './loadoutPlan';
 import {
   bindVaultDiscountActions,
   renderBreakdown,
@@ -94,12 +102,12 @@ import {
   renderSectionDivider,
   renderVaultDiscountBlock,
   supplementalNotes,
-} from "./render";
+} from './render';
 import {
+  ACH_PANEL_ID,
   BACKDROP_ID,
   BP_CLAIM_BAR_ID,
   CC_PANEL_ID,
-  ACH_PANEL_ID,
   INLINE_ID,
   MODAL_ID,
   applyOpaqueBackdropChrome,
@@ -107,18 +115,17 @@ import {
   buildInlineShadowCss,
   buildModalShadowCss,
   ensureOptimizerStyles,
-} from "./styles";
-import { initTwitchQuestTitleInject } from "../twitch/titlesInject";
-import { bindOpenTwitchButtons } from "./twitchPick";
+} from './styles';
+import { bindOpenTwitchButtons } from './twitchPick';
 
 function ensureOptimizerBackdrop(): HTMLElement {
   let backdrop = document.querySelector<HTMLElement>(`#${BACKDROP_ID}`);
   if (!backdrop) {
-    backdrop = document.createElement("div");
+    backdrop = document.createElement('div');
     backdrop.id = BACKDROP_ID;
-    backdrop.style.setProperty("display", "none", "important");
+    backdrop.style.setProperty('display', 'none', 'important');
     applyOpaqueBackdropChrome(backdrop);
-    backdrop.addEventListener("click", () => {
+    backdrop.addEventListener('click', () => {
       setOptimizerModalOpen(false);
     });
     document.body.append(backdrop);
@@ -130,18 +137,18 @@ function setOptimizerModalOpen(isOpen: boolean): void {
   const modal = document.querySelector<HTMLElement>(`#${MODAL_ID}`);
   const backdrop = ensureOptimizerBackdrop();
   if (!modal) {
-    backdrop.style.setProperty("display", "none", "important");
+    backdrop.style.setProperty('display', 'none', 'important');
     return;
   }
   modal.hidden = !isOpen;
   if (isOpen) {
     applyOpaqueModalChrome(modal);
     applyOpaqueBackdropChrome(backdrop);
-    modal.style.setProperty("display", "block", "important");
-    backdrop.style.setProperty("display", "block", "important");
+    modal.style.setProperty('display', 'block', 'important');
+    backdrop.style.setProperty('display', 'block', 'important');
   } else {
-    modal.style.setProperty("display", "none", "important");
-    backdrop.style.setProperty("display", "none", "important");
+    modal.style.setProperty('display', 'none', 'important');
+    backdrop.style.setProperty('display', 'none', 'important');
     hideArtifactTip();
   }
 }
@@ -177,31 +184,33 @@ Prefer a non-link insertion point so site link styles cannot leak in.
 function resolveShowroomInsertTarget():
   | {
       parent: Element;
-      before: ChildNode | null;
+      before: ChildNode | undefined;
     }
   | undefined {
-  const fragments = [...document.querySelectorAll("div, p, span")].find(
+  const fragments = [...document.querySelectorAll('div, p, span')].find(
     (element) => /^Fragments:\s*\d+/i.test(element.textContent.trim()),
   );
   let target: Element | undefined =
-    fragments ?? document.querySelector("#weapon-section") ?? undefined;
+    fragments ?? document.querySelector('#weapon-section') ?? undefined;
   if (!target) {
     return undefined;
   }
-  const link = target.closest("a");
+  const link = target.closest('a');
   if (link) {
     target = link;
   }
   const parent = target.parentElement;
-  return parent ? { parent, before: target.nextSibling } : undefined;
+  return parent
+    ? { parent, before: target.nextSibling ?? undefined }
+    : undefined;
 }
 
 async function pickAndImportBackup(
   afterImport: () => Promise<void>,
 ): Promise<void> {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = "application/json,.json";
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json,.json';
   const file = await new Promise<File | undefined>((resolve) => {
     let isSettled = false;
     const finish = (picked: File | undefined): void => {
@@ -209,7 +218,7 @@ async function pickAndImportBackup(
         return;
       }
       isSettled = true;
-      removeEventListener("focus", onWindowFocus);
+      removeEventListener('focus', onWindowFocus);
       resolve(picked);
     };
     const onWindowFocus = (): void => {
@@ -219,13 +228,13 @@ async function pickAndImportBackup(
       }, 300);
     };
     input.addEventListener(
-      "change",
+      'change',
       () => {
         finish(input.files?.[0]);
       },
       { once: true },
     );
-    addEventListener("focus", onWindowFocus, { once: true });
+    addEventListener('focus', onWindowFocus, { once: true });
     input.click();
   });
   if (!file) {
@@ -238,7 +247,7 @@ async function pickAndImportBackup(
   } catch (error) {
     await showAoAlert(
       `Could not read file: ${error instanceof Error ? error.message : String(error)}`,
-      "Import failed",
+      'Import failed',
     );
     return;
   }
@@ -247,7 +256,7 @@ async function pickAndImportBackup(
   try {
     payload = JSON.parse(text) as unknown;
   } catch {
-    await showAoAlert("Backup file is not valid JSON.", "Import failed");
+    await showAoAlert('Backup file is not valid JSON.', 'Import failed');
     return;
   }
 
@@ -257,22 +266,22 @@ async function pickAndImportBackup(
   } catch (error) {
     await showAoAlert(
       error instanceof Error ? error.message : String(error),
-      "Import failed",
+      'Import failed',
     );
     return;
   }
 
   const isConfirmed = await didConfirmAoDialog(
-    "Import slot cooldowns and settings from this backup?\n\nTwitch login, notification history, and scrape caches are not included. Prefer Account actions / automations on one PC at a time.",
+    'Import slot cooldowns and settings from this backup?\n\nTwitch login, notification history, and scrape caches are not included. Prefer Account actions / automations on one PC at a time.',
     {
-      title: "Import backup",
-      confirmLabel: "Import",
+      title: 'Import backup',
+      confirmLabel: 'Import',
       detailBox: {
-        title: "Backup",
+        title: 'Backup',
         lines: [
           `Exported ${backup.exportedAt}`,
           `From version ${backup.appVersion}`,
-          `Keys: ${Object.keys(backup.values).join(", ") || "(none)"}`,
+          `Keys: ${Object.keys(backup.values).join(', ') || '(none)'}`,
         ],
       },
     },
@@ -286,14 +295,14 @@ async function pickAndImportBackup(
     showAoToast(
       result.appliedKeys.length > 0
         ? `Imported ${String(result.appliedKeys.length)} setting group(s).`
-        : "Backup had nothing to apply.",
+        : 'Backup had nothing to apply.',
     );
     await afterImport();
   } catch (error) {
-    console.error("[AWA Toolkit] Import failed:", error);
+    console.error('[AWA Toolkit] Import failed:', error);
     await showAoAlert(
       `Could not import backup: ${error instanceof Error ? error.message : String(error)}`,
-      "Import failed",
+      'Import failed',
     );
   }
 }
@@ -311,7 +320,7 @@ function bindModalEvents(
     options: { isHydrating?: boolean } = {},
   ): void => {
     cache = data;
-    const credits = tree().querySelector(".ao-credit");
+    const credits = tree().querySelector('.ao-credit');
     if (credits) {
       credits.outerHTML = renderCredits({
         ...(cache.asceUpdatedAt !== undefined && {
@@ -319,7 +328,7 @@ function bindModalEvents(
         }),
       });
     }
-    const body = tree().querySelector("#ao-body");
+    const body = tree().querySelector('#ao-body');
     if (!body) {
       return;
     }
@@ -336,7 +345,7 @@ function bindModalEvents(
         achievementCooldowns: cache.achievementCooldowns,
       },
     );
-    const equipButton = tree().querySelector("#ao-equip");
+    const equipButton = tree().querySelector('#ao-equip');
     if (equipButton instanceof HTMLButtonElement) {
       equipButton.hidden = !areAccountActionsEnabled(cache.settings);
     }
@@ -370,61 +379,61 @@ function bindModalEvents(
   };
 
   tree()
-    .querySelector("#ao-close")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-close')
+    ?.addEventListener('click', () => {
       setOptimizerModalOpen(false);
     });
 
   tree()
-    .querySelector("#ao-save")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-save')
+    ?.addEventListener('click', () => {
       void (async () => {
         await persistFormSettings(tree());
         await refreshView({ persist: false });
-        showAoToast("Settings saved.");
+        showAoToast('Settings saved.');
       })();
     });
 
   tree()
-    .querySelector("#ao-export")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-export')
+    ?.addEventListener('click', () => {
       void (async () => {
         try {
           const backup = await exportBackup();
           downloadBackupJson(backup);
-          showAoToast("Backup downloaded.");
+          showAoToast('Backup downloaded.');
         } catch (error) {
-          console.error("[AWA Toolkit] Export failed:", error);
+          console.error('[AWA Toolkit] Export failed:', error);
           await showAoAlert(
             `Could not export backup: ${error instanceof Error ? error.message : String(error)}`,
-            "Export failed",
+            'Export failed',
           );
         }
       })();
     });
 
   tree()
-    .querySelector("#ao-import")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-import')
+    ?.addEventListener('click', () => {
       void pickAndImportBackup(async () => {
         await refreshView({ force: true });
       });
     });
 
   tree()
-    .querySelector("#ao-equip")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-equip')
+    ?.addEventListener('click', () => {
       void confirmAndApplyLoadout(cache.result, cache.settings);
     });
 
   tree()
-    .querySelector("#ao-refresh")
-    ?.addEventListener("click", () => {
+    .querySelector('#ao-refresh')
+    ?.addEventListener('click', () => {
       void refreshView({ force: true });
     });
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden) {
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !modal.hidden) {
       setOptimizerModalOpen(false);
     }
   });
@@ -467,13 +476,13 @@ async function openOptimizerModal(): Promise<void> {
   }
   const isNew = !modal;
   if (!modal) {
-    const shell = document.createElement("div") as OptimizerModal;
+    const shell = document.createElement('div') as OptimizerModal;
     shell.id = MODAL_ID;
-    shell.setAttribute("role", "dialog");
-    shell.setAttribute("aria-modal", "true");
-    shell.setAttribute("aria-labelledby", "ao-title");
+    shell.setAttribute('role', 'dialog');
+    shell.setAttribute('aria-modal', 'true');
+    shell.setAttribute('aria-labelledby', 'ao-title');
     shell.hidden = true;
-    const shadow = shell.attachShadow({ mode: "open" });
+    const shadow = shell.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>${buildModalShadowCss()}</style>
       <div class="ao-panel">
@@ -514,17 +523,17 @@ async function openOptimizerModal(): Promise<void> {
 
 export function addOptimizerMenuButton(): void {
   const menuList = document.querySelector<HTMLElement>(
-    ".nav-item-mus .dropdown-menu.dropdown-menu-end",
+    '.nav-item-mus .dropdown-menu.dropdown-menu-end',
   );
-  if (!menuList || menuList.querySelector("[data-ao-menu]")) {
+  if (!menuList || menuList.querySelector('[data-ao-menu]')) {
     return;
   }
-  const item = document.createElement("a");
-  item.className = "dropdown-item";
-  item.href = "#";
-  item.dataset.aoMenu = "1";
-  item.textContent = "Artifact Optimizer";
-  item.addEventListener("click", (event) => {
+  const item = document.createElement('a');
+  item.className = 'dropdown-item';
+  item.href = '#';
+  item.dataset.aoMenu = '1';
+  item.textContent = 'Artifact Optimizer';
+  item.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
     void openOptimizerModal();
@@ -534,12 +543,12 @@ export function addOptimizerMenuButton(): void {
 
 function watchOptimizerMenuButton(): void {
   addOptimizerMenuButton();
-  if (document.documentElement.dataset.aoMenuWatch === "1") {
+  if (document.documentElement.dataset.aoMenuWatch === '1') {
     return;
   }
-  document.documentElement.dataset.aoMenuWatch = "1";
+  document.documentElement.dataset.aoMenuWatch = '1';
   const observer = new MutationObserver(() => {
-    if (!document.querySelector("[data-ao-menu]")) {
+    if (!document.querySelector('[data-ao-menu]')) {
       addOptimizerMenuButton();
     }
   });
@@ -558,9 +567,9 @@ function parkElement(element: HTMLElement): void {
 
 function findControlCenterMount(): HTMLElement | undefined {
   return (
-    document.querySelector<HTMLElement>(".container.account.has-fixed-menu") ??
-    document.querySelector<HTMLElement>("main .container.account") ??
-    document.querySelector<HTMLElement>("main") ??
+    document.querySelector<HTMLElement>('.container.account.has-fixed-menu') ??
+    document.querySelector<HTMLElement>('main .container.account') ??
+    document.querySelector<HTMLElement>('main') ??
     undefined
   );
 }
@@ -605,10 +614,10 @@ function insertControlCenterAchievementsHost(panel: HTMLElement): void {
 
 function watchControlCenterAchievementsHost(panel: HTMLElement): void {
   insertControlCenterAchievementsHost(panel);
-  if (panel.dataset.aoHostWatch === "1") {
+  if (panel.dataset.aoHostWatch === '1') {
     return;
   }
-  panel.dataset.aoHostWatch = "1";
+  panel.dataset.aoHostWatch = '1';
   const observer = new MutationObserver(() => {
     if (!panel.isConnected) {
       insertControlCenterAchievementsHost(panel);
@@ -627,10 +636,10 @@ function watchControlCenterAchievementsHost(panel: HTMLElement): void {
 
 function watchControlCenterHost(panel: HTMLElement): void {
   insertControlCenterHost(panel);
-  if (panel.dataset.aoHostWatch === "1") {
+  if (panel.dataset.aoHostWatch === '1') {
     return;
   }
-  panel.dataset.aoHostWatch = "1";
+  panel.dataset.aoHostWatch = '1';
   const observer = new MutationObserver(() => {
     if (!panel.isConnected) {
       insertControlCenterHost(panel);
@@ -654,16 +663,20 @@ function insertShowroomHost(panel: HTMLElement): void {
     return;
   }
   if (panel.parentNode !== insert.parent) {
-    insert.parent.insertBefore(panel, insert.before);
+    if (insert.before) {
+      insert.parent.insertBefore(panel, insert.before);
+    } else {
+      insert.parent.append(panel);
+    }
   }
 }
 
 function watchShowroomHost(panel: HTMLElement): void {
   insertShowroomHost(panel);
-  if (panel.dataset.aoHostWatch === "1") {
+  if (panel.dataset.aoHostWatch === '1') {
     return;
   }
-  panel.dataset.aoHostWatch = "1";
+  panel.dataset.aoHostWatch = '1';
   const observer = new MutationObserver(() => {
     if (!panel.isConnected) {
       insertShowroomHost(panel);
@@ -684,8 +697,8 @@ function watchShowroomHost(panel: HTMLElement): void {
 
 function findAchievementsMount(): HTMLElement | undefined {
   return (
-    document.querySelector<HTMLElement>("main.flex-shrink-0 > .container") ??
-    document.querySelector<HTMLElement>("main > .container") ??
+    document.querySelector<HTMLElement>('main.flex-shrink-0 > .container') ??
+    document.querySelector<HTMLElement>('main > .container') ??
     undefined
   );
 }
@@ -731,10 +744,10 @@ function insertAchievementsHost(panel: HTMLElement): void {
 
 function watchAchievementsHost(panel: HTMLElement): void {
   insertAchievementsHost(panel);
-  if (panel.dataset.aoHostWatch === "1") {
+  if (panel.dataset.aoHostWatch === '1') {
     return;
   }
-  panel.dataset.aoHostWatch = "1";
+  panel.dataset.aoHostWatch = '1';
   const observer = new MutationObserver(() => {
     if (!panel.isConnected) {
       insertAchievementsHost(panel);
@@ -766,7 +779,7 @@ function mountInlinePanelShadow(
   if (host.shadowRoot) {
     host.shadowRoot.replaceChildren();
   }
-  const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   shadow.innerHTML = `
     <style>${buildInlineShadowCss()}</style>
     <div class="ao-panel">
@@ -778,7 +791,7 @@ function mountInlinePanelShadow(
 }
 
 function replaceInlinePanelBody(panel: HTMLElement, bodyHtml: string): void {
-  const box = panelTree(panel).querySelector(".ao-panel");
+  const box = panelTree(panel).querySelector('.ao-panel');
   if (box) {
     hideArtifactTip();
     box.innerHTML = bodyHtml;
@@ -788,7 +801,7 @@ function replaceInlinePanelBody(panel: HTMLElement, bodyHtml: string): void {
 }
 
 function bumpPanelGeneration(panel: HTMLElement): number {
-  const generation = Number(panel.dataset.aoGen ?? "0") + 1;
+  const generation = Number(panel.dataset.aoGen ?? '0') + 1;
   panel.dataset.aoGen = String(generation);
   return generation;
 }
@@ -801,10 +814,10 @@ function isPanelGenerationCurrent(
 }
 
 function compactLoadoutSummary(data: GatheredData): {
-  todos: ReturnType<typeof buildActionPlanDetailed>["todos"];
+  todos: ReturnType<typeof buildActionPlanDetailed>['todos'];
   trace: RankDecision[];
-  combo: OptimizerResult["best"];
-  label: "Currently equipped" | "Recommended";
+  combo: OptimizerResult['best'];
+  label: 'Currently equipped' | 'Recommended';
   hideRecommendedEquip: boolean;
 } {
   const { todos, trace } = buildActionPlanDetailed(
@@ -819,7 +832,7 @@ function compactLoadoutSummary(data: GatheredData): {
     todos,
     trace,
     combo: isHideRecommendedEquip ? data.result.current : data.result.best,
-    label: isHideRecommendedEquip ? "Currently equipped" : "Recommended",
+    label: isHideRecommendedEquip ? 'Currently equipped' : 'Recommended',
     hideRecommendedEquip: isHideRecommendedEquip,
   };
 }
@@ -829,8 +842,8 @@ function renderShowroomPanelBody(
   options: { isHydrating?: boolean } = {},
 ): string {
   const hydrateBanner = options.isHydrating
-    ? renderHydrateBanner("Updating in the background…")
-    : "";
+    ? renderHydrateBanner('Updating in the background…')
+    : '';
   const summary = compactLoadoutSummary(data);
   return `
     <div class="ao-heading">Artifact Optimizer</div>
@@ -854,16 +867,16 @@ function renderShowroomPanelBody(
 function compactClaimAllBpButton(data: GatheredData): string {
   const shouldWait = data.result.deferBattlePassClaims === true;
   if (!shouldShowBattlePassClaimAll(data.siteState.battlePass, shouldWait)) {
-    return "";
+    return '';
   }
   const shouldSkipArpBoosts = shouldSkipArpInBattlePassClaimAll(
     data.siteState.battlePass,
     shouldWait,
   );
-  const skipArp = shouldSkipArpBoosts ? ' data-skip-arp="1"' : "";
+  const skipArp = shouldSkipArpBoosts ? ' data-skip-arp="1"' : '';
   const title = shouldSkipArpBoosts
     ? ' title="Claims cosmetics/fragments only — leaves ARP Boosts until All-ARP% is equipped"'
-    : "";
+    : '';
   return `<button type="button" class="ao-claim-btn ao-secondary"${skipArp}${title}>${battlePassClaimButtonLabel(shouldSkipArpBoosts, { compact: true })}</button>`;
 }
 
@@ -872,23 +885,23 @@ function renderControlCenterPanelBody(
   options: { isHydrating?: boolean } = {},
 ): string {
   const hydrateBanner = options.isHydrating
-    ? renderHydrateBanner("Updating in the background…")
-    : "";
+    ? renderHydrateBanner('Updating in the background…')
+    : '';
   const summary = compactLoadoutSummary(data);
   const areActionsEnabled = areAccountActionsEnabled(data.settings);
   const equipButton =
     areActionsEnabled && !summary.hideRecommendedEquip
       ? '<button type="button" id="ao-cc-equip">Equip Recommended</button>'
-      : "";
+      : '';
   const allArpButton =
     areActionsEnabled &&
     data.result.allArpLoadout &&
     (data.result.current?.allArpPct ?? 0) <= 0
       ? '<button type="button" id="ao-cc-equip-allarp" class="ao-secondary">Equip All-ARP%</button>'
-      : "";
-  const claimBpButton = areActionsEnabled ? compactClaimAllBpButton(data) : "";
+      : '';
+  const claimBpButton = areActionsEnabled ? compactClaimAllBpButton(data) : '';
   const actionsOffNote = areActionsEnabled
-    ? ""
+    ? ''
     : '<div class="ao-muted">Account actions are off — enable in Open Full Panel.</div>';
   return `
     <div class="ao-heading">Artifact Optimizer</div>
@@ -907,7 +920,7 @@ function renderControlCenterPanelBody(
     ${renderVaultDiscountBlock(data.result)}
     ${supplementalNotes(data.result.notes)
       .map((note) => `<div class="ao-note">${wrapArtifactNames(note)}</div>`)
-      .join("")}
+      .join('')}
     ${actionsOffNote}
     <div class="ao-actions">
       ${equipButton}
@@ -915,7 +928,7 @@ function renderControlCenterPanelBody(
       ${
         equipButton || allArpButton
           ? '<span class="ao-actions-sep" aria-hidden="true"></span>'
-          : ""
+          : ''
       }
       ${claimBpButton}
       <button type="button" id="ao-cc-open" class="ao-secondary">Open Full Panel</button>
@@ -931,7 +944,7 @@ function ensureControlCenterHost(): HTMLElement {
     watchControlCenterHost(existing);
     return existing;
   }
-  const panel = document.createElement("div");
+  const panel = document.createElement('div');
   panel.id = CC_PANEL_ID;
   mountInlinePanelShadow(panel, renderPanelSkeleton());
   watchControlCenterHost(panel);
@@ -944,7 +957,7 @@ function ensureShowroomHost(): HTMLElement {
     watchShowroomHost(existing);
     return existing;
   }
-  const panel = document.createElement("div");
+  const panel = document.createElement('div');
   panel.id = INLINE_ID;
   mountInlinePanelShadow(panel, renderPanelSkeleton());
   watchShowroomHost(panel);
@@ -994,7 +1007,7 @@ function scheduleHeavyAchievementAutomations(isForce: boolean): void {
   // (toasts from watch/read/relay are the sole UI).
   void runDeferredHeavyAchievementAutomations({ isForce }).catch(
     (error: unknown) => {
-      console.warn("[Achievements] deferred heavy automations failed", error);
+      console.warn('[Achievements] deferred heavy automations failed', error);
     },
   );
 }
@@ -1059,7 +1072,7 @@ async function fillPanelFromCacheThenHydrate(
     paint(hydrated, false);
     armAutoEquipFromPaintedGather(hydrated);
   } catch (error) {
-    console.error("[AWA Toolkit] Failed to load recommendations", error);
+    console.error('[AWA Toolkit] Failed to load recommendations', error);
     if (!isPanelGenerationCurrent(panel, generation)) {
       return;
     }
@@ -1073,16 +1086,16 @@ async function fillPanelFromCacheThenHydrate(
 function renderShowroomLoadoutButton(options: {
   id: string;
   role: string;
-  combo: OptimizerResult["best"] | undefined;
+  combo: OptimizerResult['best'] | undefined;
   allowAccountActions: boolean;
   isPrimary?: boolean;
 }): string {
   if (!options.combo) {
-    return "";
+    return '';
   }
   const names = comboLabel(options.combo);
   if (options.allowAccountActions) {
-    const className = options.isPrimary === true ? "" : ' class="ao-secondary"';
+    const className = options.isPrimary === true ? '' : ' class="ao-secondary"';
     return `<button type="button" id="${options.id}"${className} title="${escapeHtml(names)}">Equip ${escapeHtml(options.role)}</button>`;
   }
   return `<button type="button" id="${options.id}" class="ao-secondary ao-loadout-preview">${escapeHtml(options.role)}: ${wrapArtifactNames(names)}</button>`;
@@ -1097,29 +1110,29 @@ function renderShowroomEquipActions(
 ): string {
   const areActionsEnabled = options.allowAccountActions === true;
   const recommended = options.hideRecommendedEquip
-    ? ""
+    ? ''
     : renderShowroomLoadoutButton({
-        id: "ao-inline-equip",
-        role: "Recommended",
+        id: 'ao-inline-equip',
+        role: 'Recommended',
         combo: result.best,
         allowAccountActions: areActionsEnabled,
         isPrimary: true,
       });
   const allArp = renderShowroomLoadoutButton({
-    id: "ao-inline-equip-allarp",
-    role: "All-ARP%",
+    id: 'ao-inline-equip-allarp',
+    role: 'All-ARP%',
     combo: result.allArpLoadout,
     allowAccountActions: areActionsEnabled,
   });
   const monthlyMeta = renderShowroomLoadoutButton({
-    id: "ao-inline-equip-monthly",
-    role: "Monthly META",
+    id: 'ao-inline-equip-monthly',
+    role: 'Monthly META',
     combo: result.monthlyMetaLoadout,
     allowAccountActions: areActionsEnabled,
   });
   const market = renderShowroomLoadoutButton({
-    id: "ao-inline-equip-market",
-    role: "Market Discount",
+    id: 'ao-inline-equip-market',
+    role: 'Market Discount',
     combo: result.marketDiscountLoadout,
     allowAccountActions: areActionsEnabled,
   });
@@ -1128,7 +1141,7 @@ function renderShowroomEquipActions(
   );
   const separator = isLoadoutButtons
     ? '<span class="ao-actions-sep" aria-hidden="true"></span>'
-    : "";
+    : '';
   return `
     <div class="ao-actions">
       ${recommended}
@@ -1149,7 +1162,7 @@ export async function injectShowroomPanel(
   }
   ensureOptimizerStyles();
   const panel = ensureShowroomHost();
-  if (panel.dataset.aoReady === "1" && options.force !== true) {
+  if (panel.dataset.aoReady === '1' && options.force !== true) {
     return;
   }
   const generation = bumpPanelGeneration(panel);
@@ -1167,7 +1180,7 @@ export async function injectShowroomPanel(
 
   await fillPanelFromCacheThenHydrate(panel, generation, paint, options);
   if (isPanelGenerationCurrent(panel, generation)) {
-    panel.dataset.aoReady = "1";
+    panel.dataset.aoReady = '1';
   }
 }
 
@@ -1182,16 +1195,16 @@ function paintControlCenterPanel(
   );
   const tree = panelTree(panel);
   bindInlinePanelActions(panel, data, {
-    equipId: "ao-cc-equip",
-    openId: "ao-cc-open",
+    equipId: 'ao-cc-equip',
+    openId: 'ao-cc-open',
   });
   bindEquipTodoButtons(tree, data.result, data.settings);
-  tree.querySelector("#ao-cc-equip-allarp")?.addEventListener("click", () => {
+  tree.querySelector('#ao-cc-equip-allarp')?.addEventListener('click', () => {
     void confirmAndApplyCombo(
       data.result.allArpLoadout,
       data.result.current,
       data.settings,
-      "All-ARP%",
+      'All-ARP%',
       { result: data.result },
     );
   });
@@ -1203,10 +1216,10 @@ function paintControlCenterPanel(
   bindVaultDiscountActions(tree, () => {
     void injectControlCenterPanel({ force: true });
   });
-  tree.querySelector("#ao-cc-artifacts")?.addEventListener("click", () => {
-    location.assign("/user-artifacts-room");
+  tree.querySelector('#ao-cc-artifacts')?.addEventListener('click', () => {
+    location.assign('/user-artifacts-room');
   });
-  tree.querySelector("#ao-cc-refresh")?.addEventListener("click", () => {
+  tree.querySelector('#ao-cc-refresh')?.addEventListener('click', () => {
     void injectControlCenterPanel({ force: true });
   });
 }
@@ -1223,9 +1236,9 @@ function ensureControlCenterAchievementsHost(
     watchControlCenterAchievementsHost(existing);
     return existing;
   }
-  const panel = document.createElement("div");
+  const panel = document.createElement('div');
   panel.id = ACH_PANEL_ID;
-  mountInlinePanelShadow(panel, renderPanelSkeleton("Loading achievements…"));
+  mountInlinePanelShadow(panel, renderPanelSkeleton('Loading achievements…'));
   watchControlCenterAchievementsHost(panel);
   return panel;
 }
@@ -1235,11 +1248,11 @@ function renderControlCenterAchievementsBody(
   options: { isHydrating?: boolean } = {},
 ): string {
   if (!areAchievementsEnabled(data.settings)) {
-    return "";
+    return '';
   }
   const hydrateBanner = options.isHydrating
-    ? renderHydrateBanner("Updating in the background…")
-    : "";
+    ? renderHydrateBanner('Updating in the background…')
+    : '';
   const list = renderAchievementsControlBlock({
     isHelperEnabled: true,
     snapshot: data.achievements,
@@ -1279,15 +1292,17 @@ function paintControlCenterAchievementsPanel(
   );
   const tree = panelTree(panel);
   bindAchievementOpenButtons(tree, refreshControlCenterAchievements);
-  tree.querySelector("#ao-cc-achievements")?.addEventListener("click", () => {
+  tree.querySelector('#ao-cc-achievements')?.addEventListener('click', () => {
     const href = resolveAchievementsUrl(data.achievements?.username);
     if (!href) {
-      showAoToast("Open your profile achievements once so we know your username.");
+      showAoToast(
+        'Open your profile achievements once so we know your username.',
+      );
       return;
     }
     location.assign(href);
   });
-  tree.querySelector("#ao-cc-ach-refresh")?.addEventListener("click", () => {
+  tree.querySelector('#ao-cc-ach-refresh')?.addEventListener('click', () => {
     void refreshControlCenterAchievements();
   });
 }
@@ -1318,7 +1333,7 @@ export async function injectControlCenterPanel(
   }
   ensureOptimizerStyles();
   const panel = ensureControlCenterHost();
-  if (panel.dataset.aoReady === "1" && options.force !== true) {
+  if (panel.dataset.aoReady === '1' && options.force !== true) {
     return;
   }
   const generation = bumpPanelGeneration(panel);
@@ -1335,14 +1350,14 @@ export async function injectControlCenterPanel(
       return;
     }
     paintControlCenterAchievementsPanel(achPanel, data, isHydrating);
-    achPanel.dataset.aoReady = "1";
+    achPanel.dataset.aoReady = '1';
   };
 
   await fillPanelFromCacheThenHydrate(panel, generation, paint, options);
   if (!isPanelGenerationCurrent(panel, generation)) {
     return;
   }
-  panel.dataset.aoReady = "1";
+  panel.dataset.aoReady = '1';
 }
 
 /**
@@ -1370,8 +1385,8 @@ export async function reloadOptimizerFromCache(): Promise<void> {
 }
 
 const DEFAULT_INLINE_PANEL_IDS = {
-  equipId: "ao-inline-equip",
-  openId: "ao-inline-open",
+  equipId: 'ao-inline-equip',
+  openId: 'ao-inline-open',
 } as const;
 
 function bindShowroomPanelActions(
@@ -1382,10 +1397,10 @@ function bindShowroomPanelActions(
   const areActionsEnabled = areAccountActionsEnabled(data.settings);
   const bindLoadoutButton = (
     id: string,
-    combo: OptimizerResult["best"],
+    combo: OptimizerResult['best'],
     label: string,
   ): void => {
-    tree.querySelector(id)?.addEventListener("click", () => {
+    tree.querySelector(id)?.addEventListener('click', () => {
       if (areActionsEnabled) {
         void confirmAndApplyCombo(
           combo,
@@ -1398,23 +1413,23 @@ function bindShowroomPanelActions(
       void showLoadoutPreview(combo, label);
     });
   };
-  bindLoadoutButton("#ao-inline-equip", data.result.best, "recommended");
+  bindLoadoutButton('#ao-inline-equip', data.result.best, 'recommended');
   bindLoadoutButton(
-    "#ao-inline-equip-allarp",
+    '#ao-inline-equip-allarp',
     data.result.allArpLoadout,
-    "All-ARP%",
+    'All-ARP%',
   );
   bindLoadoutButton(
-    "#ao-inline-equip-monthly",
+    '#ao-inline-equip-monthly',
     data.result.monthlyMetaLoadout,
-    "monthly META",
+    'monthly META',
   );
   bindLoadoutButton(
-    "#ao-inline-equip-market",
+    '#ao-inline-equip-market',
     data.result.marketDiscountLoadout,
-    "market discount",
+    'market discount',
   );
-  tree.querySelector("#ao-inline-open")?.addEventListener("click", () => {
+  tree.querySelector('#ao-inline-open')?.addEventListener('click', () => {
     void openOptimizerModal();
   });
 }
@@ -1428,10 +1443,10 @@ function bindInlinePanelActions(
   } = DEFAULT_INLINE_PANEL_IDS,
 ): void {
   const tree = panelTree(panel);
-  tree.querySelector(`#${ids.equipId}`)?.addEventListener("click", () => {
+  tree.querySelector(`#${ids.equipId}`)?.addEventListener('click', () => {
     void confirmAndApplyLoadout(data.result, data.settings);
   });
-  tree.querySelector(`#${ids.openId}`)?.addEventListener("click", () => {
+  tree.querySelector(`#${ids.openId}`)?.addEventListener('click', () => {
     void openOptimizerModal();
   });
 }
@@ -1462,7 +1477,7 @@ function renderBattlePassClaimBarBody(): string {
     battlePass,
     shouldWait,
   );
-  const skipArp = shouldSkipArpBoosts ? ' data-skip-arp="1"' : "";
+  const skipArp = shouldSkipArpBoosts ? ' data-skip-arp="1"' : '';
   const areActionsEnabled =
     cached !== undefined && areAccountActionsEnabled(cached.settings);
   let claimButton =
@@ -1470,7 +1485,7 @@ function renderBattlePassClaimBarBody(): string {
   if (shouldShowClaimAll && areActionsEnabled) {
     claimButton = `<div class="ao-actions"><button type="button" class="ao-claim-btn"${skipArp}>${battlePassClaimButtonLabel(shouldSkipArpBoosts)}</button></div>`;
   } else if (shouldShowClaimAll) {
-    claimButton = "";
+    claimButton = '';
   }
   return `
     <div class="ao-heading">Battle Pass</div>
@@ -1495,7 +1510,7 @@ function injectBattlePassClaimBar(): void {
   ensureOptimizerStyles();
   let panel = document.querySelector<HTMLElement>(`#${BP_CLAIM_BAR_ID}`);
   if (!panel) {
-    panel = document.createElement("div");
+    panel = document.createElement('div');
     panel.id = BP_CLAIM_BAR_ID;
     mountInlinePanelShadow(panel, renderBattlePassClaimBarBody());
   }
@@ -1509,9 +1524,9 @@ function ensureAchievementsHost(): HTMLElement {
     watchAchievementsHost(existing);
     return existing;
   }
-  const panel = document.createElement("div");
+  const panel = document.createElement('div');
   panel.id = ACH_PANEL_ID;
-  mountInlinePanelShadow(panel, renderPanelSkeleton("Loading achievements…"));
+  mountInlinePanelShadow(panel, renderPanelSkeleton('Loading achievements…'));
   watchAchievementsHost(panel);
   return panel;
 }
@@ -1521,18 +1536,18 @@ function renderAchievementsPageBody(
   options: { isHydrating?: boolean } = {},
 ): string {
   const hydrateBanner = options.isHydrating
-    ? renderHydrateBanner("Updating in the background…")
-    : "";
+    ? renderHydrateBanner('Updating in the background…')
+    : '';
   const isEnabled = areAchievementsEnabled(data.settings);
   const helperSwitch = isAchievementsHelperFeatureEnabled
     ? `<div class="ao-notify">${renderAchievementHelperSwitch(isEnabled)}</div>`
-    : "";
+    : '';
   // Profile page: only show automation controls when already on (turn on elsewhere).
   const autoControls = areAchievementAutomationsEnabled(
     data.achievementSettings,
   )
     ? renderAchievementAutoControls(data.achievementSettings)
-    : "";
+    : '';
   const body = isEnabled
     ? `${autoControls}
     ${renderAchievementsPanel({
@@ -1577,10 +1592,10 @@ function paintAchievementsPanel(
     renderAchievementsPageBody(data, { isHydrating }),
   );
   const tree = panelTree(panel);
-  tree.querySelector("#ao-ach-open")?.addEventListener("click", () => {
+  tree.querySelector('#ao-ach-open')?.addEventListener('click', () => {
     void openOptimizerModal();
   });
-  tree.querySelector("#ao-ach-refresh")?.addEventListener("click", () => {
+  tree.querySelector('#ao-ach-refresh')?.addEventListener('click', () => {
     void injectAchievementsPanel({ force: true });
   });
   bindAchievementOpenButtons(tree, () =>
@@ -1602,7 +1617,7 @@ export async function injectAchievementsPanel(
   ensureOptimizerStyles();
   await waitForAchievementsMount();
   const panel = ensureAchievementsHost();
-  if (panel.dataset.aoReady === "1" && options.force !== true) {
+  if (panel.dataset.aoReady === '1' && options.force !== true) {
     return;
   }
   const generation = bumpPanelGeneration(panel);
@@ -1611,7 +1626,7 @@ export async function injectAchievementsPanel(
   };
   await fillPanelFromCacheThenHydrate(panel, generation, paint, options);
   if (isPanelGenerationCurrent(panel, generation)) {
-    panel.dataset.aoReady = "1";
+    panel.dataset.aoReady = '1';
   }
 }
 
@@ -1651,7 +1666,7 @@ export function initArtifactOptimizer(): void {
       void injectAchievementsPanel();
     }
   } else if (isSiteStatePage()) {
-    if (location.pathname.includes("/battle-pass")) {
+    if (location.pathname.includes('/battle-pass')) {
       injectBattlePassClaimBar();
       watchBattlePassPage(async (state) => {
         await applyAsceCommunityHours(state);
@@ -1664,13 +1679,34 @@ export function initArtifactOptimizer(): void {
         await consumePendingBattlePassClaimAll();
         await paintBattlePassClaimBar();
       })();
-    } else if (location.pathname.includes("/arp-log")) {
+    } else if (location.pathname.includes('/arp-log')) {
       watchArpLogPage(async (state) => {
         await applyAsceCommunityHours(state);
         await saveSiteState(state);
       });
-    } else if (location.pathname.includes("/steam/community-event")) {
+    } else if (location.pathname.includes('/steam/community-event')) {
       watchCommunityEventPage(async (state) => {
+        await applyAsceCommunityHours(state);
+        await saveSiteState(state);
+      });
+    } else if (
+      location.pathname.includes('/game-vault') ||
+      location.pathname.includes('/marketplace/game-vault')
+    ) {
+      watchGameVaultPage(async (state) => {
+        await applyAsceCommunityHours(state);
+        await saveSiteState(state);
+      });
+    } else if (
+      location.pathname.includes('/marketplace') &&
+      !location.pathname.includes('/game-vault')
+    ) {
+      watchMarketplaceFragmentsPage(async (state) => {
+        await applyAsceCommunityHours(state);
+        await saveSiteState(state);
+      });
+    } else if (/\/steam\/quests\/.+/.test(location.pathname)) {
+      watchSteamQuestDetailPage(async (state) => {
         await applyAsceCommunityHours(state);
         await saveSiteState(state);
       });

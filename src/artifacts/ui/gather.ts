@@ -72,7 +72,11 @@ export function isSiteStatePage(): boolean {
     path.includes('/game-vault') ||
     path.includes('/battle-pass') ||
     path.includes('/arp-log') ||
-    path.includes('/steam/community-event')
+    path.includes('/steam/community-event') ||
+    /\/steam\/quests\/.+/.test(path) ||
+    path.includes('/steam/questsetup') ||
+    path.includes('/rewards/terms') ||
+    path.includes('/faq-contact')
   );
 }
 
@@ -279,7 +283,9 @@ export async function gatherData(options?: {
     if (isRemote) {
       siteState = await refreshSiteStateFromPage();
     } else {
-      applyLiveDocumentToSiteState(siteState);
+      applyLiveDocumentToSiteState(siteState, {
+        skipUnsettledBattlePass: location.pathname.includes('/battle-pass'),
+      });
     }
   }
   await applyAsceCommunityHours(siteState);
@@ -398,10 +404,18 @@ export function snapshotForOptimize(data: GatheredData): ArtifactSnapshot {
 }
 
 function requiresAsceHydrate(state: SiteState): boolean {
+  const event = state.communityEvent;
+  if (event?.isLive !== true) {
+    return false;
+  }
+  const isHoursPastCap =
+    event.communityHours !== undefined &&
+    event.communityHoursCap !== undefined &&
+    event.communityHours > event.communityHoursCap;
   return (
-    state.communityEvent?.isLive === true &&
-    (state.communityEvent.communityHoursSource !== 'asce' ||
-      hasPendingAsceRefresh())
+    event.communityHoursSource !== 'asce' ||
+    hasPendingAsceRefresh() ||
+    isHoursPastCap
   );
 }
 

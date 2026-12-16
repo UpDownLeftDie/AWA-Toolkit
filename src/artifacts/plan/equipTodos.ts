@@ -213,13 +213,13 @@ export function buildEquipTodo(options: {
   urgency?: ActionTodoUrgency;
   equipCombo?: EquipComboKey;
 }): ActionTodo {
-  const { headline, loadout, reasons, tone, urgency, equipCombo } = options;
-  const resolvedUrgency = urgency ?? {
+  const { headline, loadout, reasons, tone, urgency = {
     kind: 'action' as const,
     readyAtMs: 0,
     durationMs: 0,
     chain: 'equip' as const,
-  };
+  }, equipCombo } = options;
+  const resolvedUrgency = urgency;
   const todo: ActionTodo = {
     text: headline,
     loadout,

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AWA Toolkit
 // @namespace    https://github.com/UpDownLeftDie/AWA-Toolkit
-// @version      2.9.7
+// @version      2.9.8
 // @author       jaredcat
 // @description  Artifact Optimizer, Control Center tasks, giveaway/vault filters, and UCF reading mode
 // @license      AGPL-3.0-or-later
@@ -52,6 +52,70 @@
 		_GM = (() => typeof GM != "undefined" ? GM : void 0)();
 		_GM_xmlhttpRequest = (() => typeof GM_xmlhttpRequest != "undefined" ? GM_xmlhttpRequest : void 0)();
 		_unsafeWindow = (() => typeof unsafeWindow != "undefined" ? unsafeWindow : void 0)();
+	}));
+	var settingsPopup_DRD9jZMb_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
+	function closeTwitchSettingsPopup() {
+		if (popupState.keyListener) {
+			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
+			delete popupState.keyListener;
+		}
+		document.querySelector(`#${TWITCH_SETTINGS_ID}`)?.remove();
+	}
+	async function openTwitchSettingsPopup() {
+		ensureOptimizerStyles();
+		closeTwitchSettingsPopup();
+		const settings = await getArtifactSettings();
+		const root = document.createElement("div");
+		root.id = TWITCH_SETTINGS_ID;
+		root.setAttribute("role", "dialog");
+		root.setAttribute("aria-modal", "true");
+		root.setAttribute("aria-label", "Twitch settings");
+		root.innerHTML = `
+    <div class="ao-dialog-scrim" data-ao-twitch-settings="cancel"></div>
+    <div class="ao-dialog">
+      <div class="ao-dialog-title">Twitch settings</div>
+      <div class="ao-muted">Open stream picker options and Twitch login for follows / titles.</div>
+      ${renderTwitchSettingsFieldsHtml(settings)}
+      <div class="ao-dialog-actions">
+        <button type="button" class="ao-secondary" data-ao-twitch-settings="cancel">Cancel</button>
+        <button type="button" data-ao-twitch-settings="save">Save</button>
+      </div>
+    </div>
+  `;
+		const onKeydown = (event) => {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			closeTwitchSettingsPopup();
+		};
+		popupState.keyListener = onKeydown;
+		document.addEventListener("keydown", onKeydown, { capture: true });
+		root.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const action = target.closest("[data-ao-twitch-settings]");
+			if (!action || !root.contains(action)) return;
+			const kind = action.dataset.aoTwitchSettings;
+			if (kind === "cancel") {
+				closeTwitchSettingsPopup();
+				return;
+			}
+			if (kind !== "save") return;
+			(async () => {
+				if (!await didPersistTwitchFormSettings(root)) return;
+				closeTwitchSettingsPopup();
+				showAoToast("Twitch settings saved.");
+			})();
+		});
+		document.body.append(root);
+		bindTwitchAuthControls(root);
+		bindTwitchPickRuleControls(root);
+		root.querySelector("#ao-twitch-connect")?.focus();
+	}
+	var popupState;
+	var init_settingsPopup_DRD9jZMb = __esmMin((() => {
+		init_panels_D96hZtRD();
+		popupState = {};
 	}));
 	function traceHost() {
 		try {
@@ -110,7 +174,7 @@
 		FLAG_KEY = "__AWA_ACTION_TRACE__";
 		lines = [];
 	}));
-	var autoEquip_BefnqxGN_exports = __exportAll({
+	var autoEquip_B1hCYALD_exports = __exportAll({
 		onSwapScheduleDueForAutoEquip: () => onSwapScheduleDueForAutoEquip,
 		scheduleAutoEquip: () => scheduleAutoEquip
 	});
@@ -345,78 +409,14 @@
 		}
 	}
 	var AUTO_EQUIP_SETTLE_MS, runtime;
-	var init_autoEquip_BefnqxGN = __esmMin((() => {
+	var init_autoEquip_B1hCYALD = __esmMin((() => {
 		init_debugTrace_3_NrRQK2();
-		init_panels_QdxMPJib();
+		init_panels_D96hZtRD();
 		AUTO_EQUIP_SETTLE_MS = 1e3;
 		runtime = {
 			isApplying: false,
 			generation: 0
 		};
-	}));
-	var settingsPopup_BfNZ12dP_exports = __exportAll({ openTwitchSettingsPopup: () => openTwitchSettingsPopup });
-	function closeTwitchSettingsPopup() {
-		if (popupState.keyListener) {
-			document.removeEventListener("keydown", popupState.keyListener, { capture: true });
-			delete popupState.keyListener;
-		}
-		document.querySelector(`#${TWITCH_SETTINGS_ID}`)?.remove();
-	}
-	async function openTwitchSettingsPopup() {
-		ensureOptimizerStyles();
-		closeTwitchSettingsPopup();
-		const settings = await getArtifactSettings();
-		const root = document.createElement("div");
-		root.id = TWITCH_SETTINGS_ID;
-		root.setAttribute("role", "dialog");
-		root.setAttribute("aria-modal", "true");
-		root.setAttribute("aria-label", "Twitch settings");
-		root.innerHTML = `
-    <div class="ao-dialog-scrim" data-ao-twitch-settings="cancel"></div>
-    <div class="ao-dialog">
-      <div class="ao-dialog-title">Twitch settings</div>
-      <div class="ao-muted">Open stream picker options and Twitch login for follows / titles.</div>
-      ${renderTwitchSettingsFieldsHtml(settings)}
-      <div class="ao-dialog-actions">
-        <button type="button" class="ao-secondary" data-ao-twitch-settings="cancel">Cancel</button>
-        <button type="button" data-ao-twitch-settings="save">Save</button>
-      </div>
-    </div>
-  `;
-		const onKeydown = (event) => {
-			if (event.key !== "Escape") return;
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			closeTwitchSettingsPopup();
-		};
-		popupState.keyListener = onKeydown;
-		document.addEventListener("keydown", onKeydown, { capture: true });
-		root.addEventListener("click", (event) => {
-			const target = event.target;
-			if (!(target instanceof Element)) return;
-			const action = target.closest("[data-ao-twitch-settings]");
-			if (!action || !root.contains(action)) return;
-			const kind = action.dataset.aoTwitchSettings;
-			if (kind === "cancel") {
-				closeTwitchSettingsPopup();
-				return;
-			}
-			if (kind !== "save") return;
-			(async () => {
-				if (!await didPersistTwitchFormSettings(root)) return;
-				closeTwitchSettingsPopup();
-				showAoToast("Twitch settings saved.");
-			})();
-		});
-		document.body.append(root);
-		bindTwitchAuthControls(root);
-		bindTwitchPickRuleControls(root);
-		root.querySelector("#ao-twitch-connect")?.focus();
-	}
-	var popupState;
-	var init_settingsPopup_BfNZ12dP = __esmMin((() => {
-		init_panels_QdxMPJib();
-		popupState = {};
 	}));
 	var debugTrace_BkCxnYrb_exports = __exportAll({
 		debugActionTrace: () => debugActionTrace,
@@ -425,120 +425,359 @@
 	var init_debugTrace_BkCxnYrb = __esmMin((() => {
 		init_debugTrace_3_NrRQK2();
 	}));
-	function pageWindow() {
-		try {
-			return _unsafeWindow;
-		} catch {}
-		return globalThis;
+	function isPartialSettings$1(value) {
+		return typeof value === "object" && !!value;
 	}
-	function optionalDocumentNode(document_, key) {
-		const value = Reflect.get(document_, key);
-		if (typeof value !== "object" || !value) return;
-		return value;
-	}
-	function documentBody(document_ = document) {
-		return optionalDocumentNode(document_, "body");
-	}
-	function documentHead(document_ = document) {
-		return optionalDocumentNode(document_, "head");
-	}
-	function firstNonEmpty(...values) {
-		for (const value of values) if (typeof value === "string" && value !== "") return value;
-		return "";
-	}
-	function asFiniteNumber(value) {
-		if (typeof value === "number" && Number.isFinite(value)) return value;
-		if (typeof value === "string" && value.trim() !== "") {
-			const parsed = Number(value.replaceAll(",", ""));
-			if (Number.isFinite(parsed)) return parsed;
+	function mergeActivities(base, incoming) {
+		if (!incoming) return base;
+		const legacy = incoming;
+		const next = { ...base };
+		if (legacy.communityEvent && !legacy.dailyQuests) next.dailyQuests = {
+			enabled: legacy.communityEvent.enabled,
+			frequency: typeof legacy.communityEvent.frequency === "number" ? legacy.communityEvent.frequency : 1
+		};
+		for (const key of Object.keys(DEFAULT_ACTIVITIES)) {
+			const value = incoming[key];
+			if (!value) continue;
+			next[key] = {
+				enabled: value.enabled,
+				frequency: typeof value.frequency === "number" ? value.frequency : 1
+			};
 		}
+		return next;
 	}
-	function readPageNumber(name) {
+	function parseStoredTwitchLogins(value) {
+		if (!Array.isArray(value)) return;
+		return parsePreferredTwitchStreamers(value.filter((item) => typeof item === "string").join("\n"));
+	}
+	function applyTwitchStreamerLists(settings, parsed) {
+		const preferredLogins = parseStoredTwitchLogins(parsed.preferredTwitchStreamers);
+		if (preferredLogins) settings.preferredTwitchStreamers = preferredLogins;
+		const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
+		if (blockedLogins) settings.blockedTwitchStreamers = blockedLogins;
+		if (typeof parsed.twitchTitlePreferPattern === "string") settings.twitchTitlePreferPattern = normalizeTwitchTitlePreferPattern(parsed.twitchTitlePreferPattern);
+		if (parsed.twitchPickRuleOrder !== void 0) settings.twitchPickRuleOrder = normalizeTwitchPickRuleOrder(parsed.twitchPickRuleOrder);
+	}
+	function applyVaultDiscountDismissedCycle(settings, value) {
+		if (typeof value !== "string") return;
+		if (value) settings.vaultDiscountDismissedCycle = value;
+		else delete settings.vaultDiscountDismissedCycle;
+	}
+	function applyParsedSettings(settings, parsed) {
+		settings.activities = mergeActivities(settings.activities, parsed.activities);
+		if (typeof parsed.pendingVaultPurchaseArp === "number") settings.pendingVaultPurchaseArp = parsed.pendingVaultPurchaseArp;
+		if (typeof parsed.manualFragments === "number") settings.manualFragments = parsed.manualFragments;
+		if (Array.isArray(parsed.manualArtifacts)) settings.manualArtifacts = parsed.manualArtifacts;
+		if (typeof parsed.preferScraped === "boolean") settings.preferScraped = parsed.preferScraped;
+		if (Array.isArray(parsed.slotCooldowns)) settings.slotCooldowns = parsed.slotCooldowns;
+		applyVaultDiscountDismissedCycle(settings, parsed.vaultDiscountDismissedCycle);
+		if (typeof parsed.marketplaceDiscountPriorityPending === "boolean") settings.marketplaceDiscountPriorityPending = parsed.marketplaceDiscountPriorityPending;
+		applyTwitchStreamerLists(settings, parsed);
+		if (typeof parsed.utcDailyEndBufferHours === "number") settings.utcDailyEndBufferHours = clampUtcDailyEndBufferHours(parsed.utcDailyEndBufferHours);
+		if (typeof parsed.browserNotifications === "boolean") settings.browserNotifications = parsed.browserNotifications;
+		if (typeof parsed.allowAccountActions === "boolean") settings.allowAccountActions = parsed.allowAccountActions;
+		if (typeof parsed.autoEquipArtifacts === "boolean") settings.autoEquipArtifacts = parsed.autoEquipArtifacts;
+		if (typeof parsed.achievementsEnabled === "boolean") settings.achievementsEnabled = parsed.achievementsEnabled;
+		settings.notificationTypes = mergeNotificationTypes(settings.notificationTypes, parsed.notificationTypes);
+	}
+	function mergeNotificationTypes(base, incoming) {
+		if (!incoming) return base;
+		const next = { ...base };
+		for (const key of NOTIFICATION_TYPE_KEYS) if (typeof incoming[key] === "boolean") next[key] = incoming[key];
+		return next;
+	}
+	function twitchLoginFromInput(value) {
+		let text = value.trim();
+		if (!text) return "";
+		text = text.replace(/^https?:\/\//i, "");
+		text = text.replace(/^(www\.)?twitch\.tv\//i, "");
+		text = text.replace(/^@/, "");
+		return (text.split(/[/?#]/, 1)[0] ?? "").trim().toLowerCase();
+	}
+	function parsePreferredTwitchStreamers(raw) {
+		const logins = [];
+		const seen = new Set();
+		for (const token of raw.split(/[\n,]+/)) {
+			const login = twitchLoginFromInput(token);
+			if (!login || seen.has(login)) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins;
+	}
+	function normalizeTwitchTitlePreferPattern(raw) {
+		return raw.trim();
+	}
+	function compileTwitchTitlePreferRegex(pattern) {
+		const source = normalizeTwitchTitlePreferPattern(pattern);
+		if (!source) return;
 		try {
-			return asFiniteNumber(Reflect.get(pageWindow(), name));
+			return new RegExp(source, "i");
 		} catch {
 			return;
 		}
 	}
-	function parseInlineNumber(document_, names) {
-		const pattern = new RegExp(String.raw`(?:var\s+|window\.)?(?:${names.join("|")})\s*=\s*(\d+)`);
-		for (const script of document_.querySelectorAll("script")) {
-			const match = pattern.exec(script.textContent);
-			if (match?.[1]) return Number(match[1]);
-		}
+	function isTwitchPickRule(value) {
+		return typeof value === "string" && TWITCH_PICK_RULES.includes(value);
 	}
-	function readPageArpTier(document_ = document) {
-		if (document_ === document) {
-			const tier = readPageNumber("arp_tier");
-			if (tier !== void 0 && tier >= 0) return tier;
+	function normalizeTwitchPickRuleOrder(value) {
+		const ordered = [];
+		const seen = new Set();
+		if (Array.isArray(value)) for (const item of value) {
+			if (!isTwitchPickRule(item) || seen.has(item)) continue;
+			seen.add(item);
+			ordered.push(item);
 		}
-		const fromScript = parseInlineNumber(document_, ["arp_tier"]);
-		if (fromScript !== void 0) return fromScript;
-		const tierImg = document_.querySelector("img[src*=\"/images/content/tier-tags/\"]");
-		const tierMatch = /tier-tags\/(\d+)\.png/.exec(tierImg?.src ?? "");
-		if (!tierMatch?.[1]) return;
-		const tier = Number(tierMatch[1]);
-		return Number.isFinite(tier) ? tier : void 0;
-	}
-	function readPageFragmentBalance(document_ = document) {
-		if (document_ === document) {
-			const fragments = readPageNumber("fragment_balance");
-			if (fragments !== void 0 && fragments >= 0) return fragments;
+		for (const rule of DEFAULT_TWITCH_PICK_RULE_ORDER) {
+			if (seen.has(rule)) continue;
+			seen.add(rule);
+			if (rule === "preferred") {
+				ordered.unshift(rule);
+				continue;
+			}
+			ordered.push(rule);
 		}
-		const fromScript = parseInlineNumber(document_, ["fragment_balance"]);
-		return fromScript !== void 0 && fromScript >= 0 ? fromScript : void 0;
+		return ordered;
 	}
-	function readPageRedeemableArp(document_ = document) {
-		const names = [
-			"arp_balance",
-			"user_arp",
-			"arp_points",
-			"redeemable_arp"
-		];
-		if (document_ === document) for (const name of names) {
-			const value = readPageNumber(name);
-			if (value !== void 0 && value >= 0) return value;
-		}
-		const fromScript = parseInlineNumber(document_, names);
-		return fromScript !== void 0 && fromScript >= 0 ? fromScript : void 0;
+	function clampUtcDailyEndBufferHours(hours) {
+		return Number.isFinite(hours) ? Math.min(12, Math.max(0, hours)) : 1;
 	}
-	function giveawayKeyFromUnknown(value) {
-		if (typeof value !== "object" || !value) return;
-		const row = value;
-		const id = row.giveaway_id ?? row.giveawayId ?? row.id;
-		if (typeof id !== "string" && typeof id !== "number") return;
-		const status = typeof row.status === "string" ? row.status : "";
-		const entry = {
-			giveawayId: String(id),
-			status
+	function utcDailyEndBufferMs(settings) {
+		return clampUtcDailyEndBufferHours(settings.utcDailyEndBufferHours) * MS_PER_HOUR$1;
+	}
+	async function getArtifactSettings() {
+		const raw = await _GM.getValue(SETTINGS_KEY$1);
+		const settings = {
+			...defaultArtifactSettings,
+			activities: { ...DEFAULT_ACTIVITIES },
+			manualArtifacts: [],
+			slotCooldowns: [],
+			preferredTwitchStreamers: [],
+			blockedTwitchStreamers: [],
+			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
+			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES }
 		};
-		const remaining = asFiniteNumber(row.remaining);
-		if (remaining !== void 0) entry.remaining = remaining;
-		return entry;
-	}
-	function readPageGiveawayKeys() {
-		let raw;
+		if (!raw) return settings;
 		try {
-			raw = pageWindow().giveawayKeys;
-		} catch {
-			return [];
+			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
+			if (!isPartialSettings$1(parsedUnknown)) return settings;
+			applyParsedSettings(settings, parsedUnknown);
+		} catch (error) {
+			console.error("[Artifact Optimizer] Error parsing settings:", error);
 		}
-		if (!Array.isArray(raw)) return [];
-		const keys = [];
-		for (const item of raw) {
-			const entry = giveawayKeyFromUnknown(item);
-			if (entry) keys.push(entry);
+		return settings;
+	}
+	async function saveArtifactSettings(patch) {
+		const previous = await getArtifactSettings();
+		const next = {
+			...previous,
+			...patch,
+			activities: patch.activities ? {
+				...previous.activities,
+				...patch.activities
+			} : previous.activities,
+			notificationTypes: patch.notificationTypes ? {
+				...previous.notificationTypes,
+				...patch.notificationTypes
+			} : previous.notificationTypes,
+			utcDailyEndBufferHours: clampUtcDailyEndBufferHours(patch.utcDailyEndBufferHours ?? previous.utcDailyEndBufferHours)
+		};
+		await _GM.setValue(SETTINGS_KEY$1, JSON.stringify(next));
+		return next;
+	}
+	function findCooldownEntry(settings, position) {
+		return settings.slotCooldowns.find((entry) => entry.position === position);
+	}
+	function isShowroomSlotLocked(position, options = {}) {
+		return options.equippedSlotLocked ?? options.slotLocks?.[position] === true;
+	}
+	function showroomCooldownRemainingMs(settings, position, options = {}) {
+		return isShowroomSlotLocked(position, options) ? cooldownRemainingMs(settings, position, options.now) : 0;
+	}
+	function cooldownRemainingMs(settings, position, now = Date.now()) {
+		const entry = findCooldownEntry(settings, position);
+		if (!entry) return 0;
+		const changedAt = Date.parse(entry.changedAt);
+		return Number.isNaN(changedAt) ? 0 : Math.max(0, COOLDOWN_MS - (now - changedAt));
+	}
+	function hasElapsedShowroomLock(settings, slotLocks, now = Date.now()) {
+		if (!slotLocks) return false;
+		return [
+			1,
+			2,
+			3
+		].some((position) => {
+			return slotLocks[position] === true && findCooldownEntry(settings, position) !== void 0 && cooldownRemainingMs(settings, position, now) <= 0;
+		});
+	}
+	function areAllLockedSlotsElapsed(settings, slotLocks, now = Date.now()) {
+		if (!slotLocks) return false;
+		const locked = [
+			1,
+			2,
+			3
+		].filter((position) => slotLocks[position] === true);
+		if (locked.length === 0) return false;
+		return locked.every((position) => {
+			return findCooldownEntry(settings, position) !== void 0 && cooldownRemainingMs(settings, position, now) <= 0;
+		});
+	}
+	async function recordSlotChange(position, artifactInstanceId) {
+		const rest = (await getArtifactSettings()).slotCooldowns.filter((entry) => entry.position !== position);
+		const entry = {
+			position,
+			changedAt: new Date().toISOString()
+		};
+		if (artifactInstanceId !== void 0) entry.artifactInstanceId = artifactInstanceId;
+		rest.push(entry);
+		await saveArtifactSettings({ slotCooldowns: rest });
+	}
+	function isCompleteSlotLockMap(slotLocks) {
+		return SLOT_POSITIONS$1.every((position) => typeof slotLocks[position] === "boolean");
+	}
+	async function syncSlotLocksFromScrape(slotLocks, now = Date.now()) {
+		const previous = (await getArtifactSettings()).slotCooldowns;
+		const next = [];
+		for (const position of SLOT_POSITIONS$1) {
+			if (slotLocks[position] !== true) continue;
+			const existing = previous.find((entry) => entry.position === position);
+			if (existing) {
+				next.push(existing);
+				continue;
+			}
+			next.push({
+				position,
+				changedAt: new Date(now).toISOString(),
+				estimated: true
+			});
 		}
-		return keys;
+		if (!isCompleteSlotLockMap(slotLocks)) {
+			for (const entry of previous) if (slotLocks[entry.position] !== false && next.every((row) => row.position === entry.position)) next.push(entry);
+		}
+		if (JSON.stringify(previous) !== JSON.stringify(next)) await saveArtifactSettings({ slotCooldowns: next });
 	}
-	function giveawayKeyStatus(giveawayId) {
-		return readPageGiveawayKeys().find((entry) => entry.giveawayId === giveawayId);
+	function isNotificationTypeEnabled(settings, key) {
+		return settings.notificationTypes[key];
 	}
-	function readPageUsername() {
-		try {
-			const value = pageWindow().user_username;
-			if (typeof value === "string" && value.trim() !== "") return value.trim();
-		} catch {}
+	function areAccountActionsEnabled(settings) {
+		return settings.allowAccountActions;
+	}
+	function isAutoEquipEnabled(settings) {
+		return settings.allowAccountActions && settings.autoEquipArtifacts;
+	}
+	function areAchievementsEnabled(settings) {
+		return settings.achievementsEnabled;
+	}
+	function artifactTierAt(index) {
+		return ARTIFACT_TIERS[index];
+	}
+	function upgradeFocusOrder(ownedFamilyIds) {
+		if (ownedFamilyIds.has("herkow-plasma-chamber")) return END_GAME_HPC_UPGRADE_ORDER;
+		return ownedFamilyIds.has("pn295") ? END_GAME_NO_HPC_UPGRADE_ORDER : NEW_GAME_UPGRADE_ORDER;
+	}
+	function monthlyMetaStandingFamilies(ownedFamilyIds) {
+		if (ownedFamilyIds.has("herkow-plasma-chamber")) return {
+			standing: END_GAME_HPC_STANDING,
+			fillOrder: END_GAME_HPC_UPGRADE_ORDER
+		};
+		if (ownedFamilyIds.has("pn295")) return {
+			standing: END_GAME_NO_HPC_STANDING,
+			fillOrder: END_GAME_NO_HPC_UPGRADE_ORDER
+		};
+		return {
+			standing: NEW_GAME_STANDING,
+			fillOrder: NEW_GAME_UPGRADE_ORDER
+		};
+	}
+	function getArtifactById(id) {
+		return ARTIFACTS.find((a) => a.id === id);
+	}
+	function listArtifactNameEntries() {
+		const seen = new Set();
+		const entries = [];
+		const push = (name, definition, tier) => {
+			if (seen.has(name)) return;
+			seen.add(name);
+			entries.push({
+				name,
+				definition,
+				tier
+			});
+		};
+		for (const definition of ARTIFACTS) for (const [index, name] of definition.tierNames.entries()) {
+			const tier = artifactTierAt(index);
+			if (name && tier !== void 0) push(name, definition, tier);
+		}
+		for (const [name, alias] of Object.entries(TIER_NAME_ALIASES)) {
+			const definition = getArtifactById(alias.id);
+			if (definition) push(name, definition, alias.tier);
+		}
+		return entries.toSorted((left, right) => right.name.length - left.name.length);
+	}
+	function resolveArtifactByDisplayName(displayName) {
+		const alias = TIER_NAME_ALIASES[displayName];
+		if (alias) {
+			const definition = getArtifactById(alias.id);
+			if (definition) return {
+				definition,
+				tier: alias.tier
+			};
+		}
+		for (const definition of ARTIFACTS) {
+			const tier = artifactTierAt(definition.tierNames.findIndex((name) => name?.toLowerCase() === displayName.toLowerCase()));
+			if (tier !== void 0) return {
+				definition,
+				tier
+			};
+		}
+		const normalized = normalizeName$1(displayName);
+		for (const definition of ARTIFACTS) {
+			const tier = artifactTierAt(definition.tierNames.findIndex((name) => name !== void 0 && normalizeName$1(name) === normalized));
+			if (tier !== void 0) return {
+				definition,
+				tier
+			};
+		}
+	}
+	function normalizeName$1(name) {
+		return name.toLowerCase().replaceAll(/[`'’]/g, "").replaceAll(/\s+/g, " ").trim();
+	}
+	function getNumericEffect(definition, tier) {
+		if (definition.effectUnit === "cosmetic") return 0;
+		const value = definition.effects[tier];
+		return typeof value === "number" ? value : 0;
+	}
+	function fragmentCostToUpgradeFrom(tier) {
+		const next = artifactTierAt(tier + 1);
+		return next === void 0 ? void 0 : FRAGMENT_COST_TO_TIER[next];
+	}
+	function displayNameFor(definition, tier) {
+		return definition.tierNames[tier] ?? definition.id;
+	}
+	function utcAtHour(date, hour) {
+		return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, 0, 0, 0));
+	}
+	function isUtcWeekday(date) {
+		const day = date.getUTCDay();
+		return day >= 1 && day <= 5;
+	}
+	function nextDiscordPollPostAt(now = new Date()) {
+		for (let offset = 0; offset <= 7; offset += 1) {
+			const post = utcAtHour(new Date(now.getTime() + offset * MS_PER_DAY$1), BASE_ACTIVITY.discordPollPostHourUtc);
+			if (isUtcWeekday(post) && post.getTime() > now.getTime()) return post;
+		}
+		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
+	}
+	function lastDiscordPollPostAt(now = new Date()) {
+		for (let offset = 0; offset <= 7; offset += 1) {
+			const post = utcAtHour(new Date(now.getTime() - offset * MS_PER_DAY$1), BASE_ACTIVITY.discordPollPostHourUtc);
+			if (isUtcWeekday(post) && post.getTime() <= now.getTime()) return post;
+		}
+		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
+	}
+	function msUntilNextDiscordPollPost(now = new Date()) {
+		return Math.max(0, nextDiscordPollPostAt(now).getTime() - now.getTime());
 	}
 	function parseSteamAppId(value) {
 		if (!value) return;
@@ -735,6 +974,121 @@
 			...upgraded.libraryPending === true && { libraryPending: true }
 		};
 	}
+	function pageWindow() {
+		try {
+			return _unsafeWindow;
+		} catch {}
+		return globalThis;
+	}
+	function optionalDocumentNode(document_, key) {
+		const value = Reflect.get(document_, key);
+		if (typeof value !== "object" || !value) return;
+		return value;
+	}
+	function documentBody(document_ = document) {
+		return optionalDocumentNode(document_, "body");
+	}
+	function documentHead(document_ = document) {
+		return optionalDocumentNode(document_, "head");
+	}
+	function firstNonEmpty(...values) {
+		for (const value of values) if (typeof value === "string" && value !== "") return value;
+		return "";
+	}
+	function asFiniteNumber(value) {
+		if (typeof value === "number" && Number.isFinite(value)) return value;
+		if (typeof value === "string" && value.trim() !== "") {
+			const parsed = Number(value.replaceAll(",", ""));
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	function readPageNumber(name) {
+		try {
+			return asFiniteNumber(Reflect.get(pageWindow(), name));
+		} catch {
+			return;
+		}
+	}
+	function parseInlineNumber(document_, names) {
+		const pattern = new RegExp(String.raw`(?:var\s+|window\.)?(?:${names.join("|")})\s*=\s*(\d+)`);
+		for (const script of document_.querySelectorAll("script")) {
+			const match = pattern.exec(script.textContent);
+			if (match?.[1]) return Number(match[1]);
+		}
+	}
+	function readPageArpTier(document_ = document) {
+		if (document_ === document) {
+			const tier = readPageNumber("arp_tier");
+			if (tier !== void 0 && tier >= 0) return tier;
+		}
+		const fromScript = parseInlineNumber(document_, ["arp_tier"]);
+		if (fromScript !== void 0) return fromScript;
+		const tierImg = document_.querySelector("img[src*=\"/images/content/tier-tags/\"]");
+		const tierMatch = /tier-tags\/(\d+)\.png/.exec(tierImg?.src ?? "");
+		if (!tierMatch?.[1]) return;
+		const tier = Number(tierMatch[1]);
+		return Number.isFinite(tier) ? tier : void 0;
+	}
+	function readPageFragmentBalance(document_ = document) {
+		if (document_ === document) {
+			const fragments = readPageNumber("fragment_balance");
+			if (fragments !== void 0 && fragments >= 0) return fragments;
+		}
+		const fromScript = parseInlineNumber(document_, ["fragment_balance"]);
+		return fromScript !== void 0 && fromScript >= 0 ? fromScript : void 0;
+	}
+	function readPageRedeemableArp(document_ = document) {
+		const names = [
+			"arp_balance",
+			"user_arp",
+			"arp_points",
+			"redeemable_arp"
+		];
+		if (document_ === document) for (const name of names) {
+			const value = readPageNumber(name);
+			if (value !== void 0 && value >= 0) return value;
+		}
+		const fromScript = parseInlineNumber(document_, names);
+		return fromScript !== void 0 && fromScript >= 0 ? fromScript : void 0;
+	}
+	function giveawayKeyFromUnknown(value) {
+		if (typeof value !== "object" || !value) return;
+		const row = value;
+		const id = row.giveaway_id ?? row.giveawayId ?? row.id;
+		if (typeof id !== "string" && typeof id !== "number") return;
+		const status = typeof row.status === "string" ? row.status : "";
+		const entry = {
+			giveawayId: String(id),
+			status
+		};
+		const remaining = asFiniteNumber(row.remaining);
+		if (remaining !== void 0) entry.remaining = remaining;
+		return entry;
+	}
+	function readPageGiveawayKeys() {
+		let raw;
+		try {
+			raw = pageWindow().giveawayKeys;
+		} catch {
+			return [];
+		}
+		if (!Array.isArray(raw)) return [];
+		const keys = [];
+		for (const item of raw) {
+			const entry = giveawayKeyFromUnknown(item);
+			if (entry) keys.push(entry);
+		}
+		return keys;
+	}
+	function giveawayKeyStatus(giveawayId) {
+		return readPageGiveawayKeys().find((entry) => entry.giveawayId === giveawayId);
+	}
+	function readPageUsername() {
+		try {
+			const value = pageWindow().user_username;
+			if (typeof value === "string" && value.trim() !== "") return value.trim();
+		} catch {}
+	}
 	function pageText(document_ = document) {
 		return documentBody(document_)?.textContent ?? "";
 	}
@@ -770,115 +1124,1153 @@
 		const ms = Date.parse(value);
 		return Number.isFinite(ms) ? ms : NaN;
 	}
-	function artifactTierAt(index) {
-		return ARTIFACT_TIERS[index];
+	function parseRedeemableArpText(text) {
+		const match = /Redeemable ARP:\s*([\d,]+)/i.exec(text);
+		if (!match?.[1]) return;
+		const value = Number(match[1].replaceAll(",", ""));
+		return Number.isFinite(value) ? value : void 0;
 	}
-	function upgradeFocusOrder(ownedFamilyIds) {
-		if (ownedFamilyIds.has("herkow-plasma-chamber")) return END_GAME_HPC_UPGRADE_ORDER;
-		return ownedFamilyIds.has("pn295") ? END_GAME_NO_HPC_UPGRADE_ORDER : NEW_GAME_UPGRADE_ORDER;
+	function scrapeRedeemableArpFromDocument(document_) {
+		return readPageRedeemableArp(document_) ?? parseRedeemableArpText(pageText(document_));
 	}
-	function monthlyMetaStandingFamilies(ownedFamilyIds) {
-		if (ownedFamilyIds.has("herkow-plasma-chamber")) return {
-			standing: END_GAME_HPC_STANDING,
-			fillOrder: END_GAME_HPC_UPGRADE_ORDER
+	function applyRedeemableArpFromDocument(next, document_) {
+		const arp = scrapeRedeemableArpFromDocument(document_);
+		if (arp === void 0) return;
+		next.arpLog = {
+			scrapedAt: next.arpLog?.scrapedAt ?? new Date().toISOString(),
+			recent: next.arpLog?.recent ?? [],
+			...next.arpLog,
+			redeemableArp: arp
 		};
-		if (ownedFamilyIds.has("pn295")) return {
-			standing: END_GAME_NO_HPC_STANDING,
-			fillOrder: END_GAME_NO_HPC_UPGRADE_ORDER
+	}
+	function parseArpAmount(text) {
+		const value = Number(text.replaceAll(",", "").replace(/^\+/, ""));
+		return Number.isFinite(value) ? value : void 0;
+	}
+	function scrapeArpLogRowsFromTable(document_) {
+		const entries = [];
+		for (const row of document_.querySelectorAll(ARP_LOG_ROW_SELECTOR)) {
+			const cols = [...row.children].map((element) => element.textContent.replaceAll(/\s+/g, " ").trim());
+			const date = cols.find((col) => ARP_LOG_DATE_RE.test(col));
+			const arpText = cols.findLast((col) => col !== date && ARP_LOG_AMOUNT_RE.test(col));
+			const action = cols.find((col) => col.length > 0 && col !== date && col !== arpText && !ARP_LOG_TOGGLE_RE.test(col));
+			if (!action || arpText === void 0) continue;
+			const arp = parseArpAmount(arpText);
+			if (arp === void 0) continue;
+			const entry = {
+				action,
+				arp
+			};
+			if (date) entry.date = date;
+			entries.push(entry);
+		}
+		return entries;
+	}
+	function scrapeArpLogRowsFromText(body) {
+		const actionNames = [
+			"Time On Site",
+			"Game Prize",
+			"Daily Login Calendar",
+			"Daily Login Streak",
+			"Discord Poll",
+			"Steam Community Event Reward",
+			"Steam Quest",
+			"Steam Quests",
+			"Twitch Passive",
+			"Watch Twitch",
+			"Community Event",
+			"Forum Post",
+			"Giveaway",
+			"Battle Pass Reward",
+			"Battle Pass",
+			"Quest"
+		].join("|");
+		const rowPattern = new RegExp(String.raw`(${actionNames})\s+(\d+)\s+(\d{4}-\d{2}-\d{2})`, "gi");
+		const entries = [];
+		for (const match of body.matchAll(rowPattern)) {
+			const entry = {
+				action: match[1] ?? "Unknown",
+				arp: Number(match[2])
+			};
+			if (match[3]) entry.date = match[3];
+			entries.push(entry);
+		}
+		return entries;
+	}
+	function isArpLogDocumentReady(document_) {
+		return Boolean(documentBody(document_)) && Boolean(document_.querySelector(`${ARP_LOG_ROW_SELECTOR}, ${ARP_LOG_AFTER_ROWS_SELECTOR}`));
+	}
+	function arpLogSignature(document_) {
+		return isArpLogDocumentReady(document_) ? scrapeArpLogFromDocument(document_).recent.map((entry) => `${entry.date ?? ""}|${entry.action}|${entry.arp}`).join(";") : "";
+	}
+	async function waitForArpLogDocument(timeoutMs = 12e3) {
+		if (isArpLogDocumentReady(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (isArpLogDocumentReady(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
+		});
+	}
+	function scrapeArpLogFromDocument(document_) {
+		const body = pageText(document_);
+		const state = {
+			scrapedAt: new Date().toISOString(),
+			recent: []
+		};
+		const redeemableArp = parseRedeemableArpText(body);
+		if (redeemableArp !== void 0) state.redeemableArp = redeemableArp;
+		const lifetime = /Lifetime ARP:\s*([\d,]+)/i.exec(body);
+		if (lifetime?.[1]) state.lifetimeArp = Number(lifetime[1].replaceAll(",", ""));
+		const todayTotal = /Total ARP earned today:\s*([\d,]+)/i.exec(body);
+		if (todayTotal?.[1]) state.todayDelta = Number(todayTotal[1].replaceAll(",", ""));
+		else {
+			const plusMatch = /Redeemable ARP:[\s\S]{0,80}?\+\s*([\d,]+)/i.exec(body);
+			if (plusMatch?.[1]) state.todayDelta = Number(plusMatch[1].replaceAll(",", ""));
+		}
+		const fromTable = scrapeArpLogRowsFromTable(document_);
+		state.recent = fromTable.length > 0 ? fromTable : scrapeArpLogRowsFromText(body);
+		return state;
+	}
+	function mergeArpLogScrapedAt(scraped, previous) {
+		if (scraped.recent.length > 0) return scraped.scrapedAt;
+		return previous.recent.length > 0 ? previous.scrapedAt : ARP_LOG_UNSEEN_SCRAPED_AT;
+	}
+	function mergeArpLogScrape(scraped, previous) {
+		if (!previous) return scraped.recent.length === 0 ? {
+			...scraped,
+			scrapedAt: ARP_LOG_UNSEEN_SCRAPED_AT
+		} : scraped;
+		const seen = new Set();
+		const recent = [];
+		for (const entry of [...scraped.recent, ...previous.recent]) {
+			const key = `${entry.date ?? ""}|${entry.action}|${entry.arp}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			recent.push(entry);
+		}
+		recent.sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""));
+		const redeemableArp = scraped.redeemableArp ?? previous.redeemableArp;
+		const lifetimeArp = scraped.lifetimeArp ?? previous.lifetimeArp;
+		const todayDelta = scraped.todayDelta ?? previous.todayDelta;
+		return {
+			scrapedAt: mergeArpLogScrapedAt(scraped, previous),
+			...redeemableArp !== void 0 && { redeemableArp },
+			...lifetimeArp !== void 0 && { lifetimeArp },
+			...todayDelta !== void 0 && { todayDelta },
+			recent
+		};
+	}
+	function serializePostBody(body, encoding) {
+		if (encoding === "json") return JSON.stringify(body);
+		const parameters = new URLSearchParams();
+		for (const [key, value] of Object.entries(body)) {
+			if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") continue;
+			parameters.set(key, String(value));
+		}
+		return parameters.toString();
+	}
+	function resultFromResponse(status, parsed) {
+		if (status < 200 || status >= 300) {
+			const result = {
+				ok: false,
+				status,
+				error: parsed?.message ?? `Request failed (${status})`
+			};
+			if (parsed?.message) result.message = parsed.message;
+			return result;
+		}
+		if (parsed?.success === false) {
+			const result = {
+				ok: false,
+				status,
+				error: parsed.message ?? "Request rejected (slot may be on 24h cooldown or already set)."
+			};
+			if (parsed.message) result.message = parsed.message;
+			return result;
+		}
+		const result = {
+			ok: true,
+			status
+		};
+		if (parsed?.message) result.message = parsed.message;
+		return result;
+	}
+	async function postRequest(path, body, encoding) {
+		try {
+			const response = await fetch(path, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+					Accept: "application/json, text/javascript, */*; q=0.01",
+					"X-Requested-With": "XMLHttpRequest"
+				},
+				body: serializePostBody(body, encoding)
+			});
+			const text = await response.text();
+			let parsed;
+			try {
+				parsed = JSON.parse(text);
+			} catch {
+				parsed = void 0;
+			}
+			return resultFromResponse(response.status, parsed);
+		} catch (error) {
+			return {
+				ok: false,
+				status: 0,
+				error: error instanceof Error ? error.message : "Network error"
+			};
+		}
+	}
+	async function postJson(path, body) {
+		return postRequest(path, body, "json");
+	}
+	async function postForm(path, body) {
+		return postRequest(path, body, "form");
+	}
+	async function equipArtifact(artifactId, position) {
+		const result = await postJson("/change-user-artifacts", {
+			artifactId,
+			position
+		});
+		if (result.ok) await recordSlotChange(position, artifactId);
+		return result;
+	}
+	async function upgradeArtifact(artifactId) {
+		return postJson("/upgrade-user-artifact", { artifactId });
+	}
+	async function claimBattlePassReward(path, body = {}) {
+		return postForm(path, body);
+	}
+	async function startBattlePassReward(path, body = {}) {
+		return postForm(path, body);
+	}
+	function pickStuckLockNudgeTarget(artifacts) {
+		const maxed = artifacts.filter((artifact) => artifact.maxLevel || artifact.upgradeCost === 0);
+		if (maxed.length === 0) return;
+		const target = maxed.find((artifact) => /warrior script/i.test(artifact.displayName)) ?? maxed[0];
+		if (!target) return;
+		return {
+			instanceId: target.instanceId,
+			displayName: target.displayName
+		};
+	}
+	async function nudgeStuckSlotLocks(artifacts) {
+		const target = pickStuckLockNudgeTarget(artifacts);
+		if (!target) {
+			console.info("[Artifact Optimizer] Stuck-lock nudge skipped — no maxed 0-frag artifact");
+			return;
+		}
+		const result = await upgradeArtifact(target.instanceId);
+		console.info("[Artifact Optimizer] Stuck-lock nudge", {
+			name: target.displayName,
+			id: target.instanceId,
+			ok: result.ok,
+			message: result.message ?? result.error
+		});
+		return result;
+	}
+	async function applyLoadout(targets, currentlyEquipped) {
+		const results = [];
+		const applied = [];
+		for (const target of targets) {
+			if (currentlyEquipped.some((c) => c.artifactId === target.artifactId && c.position === target.position)) continue;
+			const equipResult = await equipArtifact(target.artifactId, target.position);
+			results.push(equipResult);
+			if (!equipResult.ok) return {
+				results,
+				allOk: false,
+				applied
+			};
+			applied.push(target);
+		}
+		return {
+			results,
+			allOk: results.every((result) => result.ok),
+			applied
+		};
+	}
+	function battlePassSeasonId(href) {
+		if (!href) return;
+		const match = BATTLE_PASS_SEASON_RE.exec(href);
+		if (!match?.[1]) return;
+		const seasonId = Number(match[1]);
+		return Number.isSafeInteger(seasonId) && seasonId > 0 ? seasonId : void 0;
+	}
+	function battlePassControlCenterPath(href) {
+		const seasonId = battlePassSeasonId(href);
+		return seasonId === void 0 ? void 0 : `/control-center/battle-pass/${seasonId}`;
+	}
+	function highestBattlePassSeasonId(document_, selector) {
+		let newest;
+		for (const node of document_.querySelectorAll(selector)) {
+			const seasonId = battlePassSeasonId(node.getAttribute("href") ?? void 0);
+			if (seasonId === void 0) continue;
+			if (newest === void 0 || seasonId > newest) newest = seasonId;
+		}
+		return newest;
+	}
+	function battlePassPathFromDocument(document_) {
+		if (!document_) return;
+		const seasonId = highestBattlePassSeasonId(document_, "a.um-nav-link[href*=\"/battle-pass/\"]") ?? highestBattlePassSeasonId(document_, ".bp-widget a[href*=\"/battle-pass/\"]") ?? highestBattlePassSeasonId(document_, "a[href*=\"/battle-pass/\"]");
+		return seasonId === void 0 ? void 0 : `/control-center/battle-pass/${seasonId}`;
+	}
+	function newerBattlePassPath(current, document_) {
+		const linked = battlePassPathFromDocument(document_);
+		const linkedId = battlePassSeasonId(linked);
+		const currentId = battlePassSeasonId(current);
+		if (linked && linkedId !== void 0 && (currentId === void 0 || linkedId > currentId)) return linked;
+		return current;
+	}
+	function isPublicBattlePassSeasonPage(options) {
+		if (!options.ok || isLoginUrl(options.finalUrl)) return false;
+		return /class=["'][^"']*\bbp-(?:landing|popup)\b/.test(options.html);
+	}
+	function isLoginUrl(finalUrl) {
+		try {
+			const pathname = new URL(finalUrl, "https://www.alienwarearena.com").pathname;
+			return pathname === "/login" || pathname.startsWith("/login/");
+		} catch {
+			return false;
+		}
+	}
+	async function isLivePublicBattlePassSeason(seasonId) {
+		const response = await fetch(`/battle-pass/${seasonId}`, { headers: { Accept: "text/html" } });
+		const html = response.ok ? await response.text() : "";
+		return isPublicBattlePassSeasonPage({
+			ok: response.ok,
+			finalUrl: response.url || `/battle-pass/${seasonId}`,
+			html
+		});
+	}
+	async function newestLiveSeasonId(startId, isLiveSeason) {
+		const lastId = startId + BATTLE_PASS_SEASON_LOOKAHEAD;
+		let newest;
+		const scan = async (seasonId) => {
+			if (seasonId > lastId) return newest;
+			try {
+				if (await isLiveSeason(seasonId)) newest = seasonId;
+				else if (newest !== void 0) return newest;
+			} catch {
+				return newest;
+			}
+			return scan(seasonId + 1);
+		};
+		return scan(startId);
+	}
+	async function discoverBattlePassPath(options = {}) {
+		const shouldRememberPath = options.isLiveSeason === void 0;
+		if (shouldRememberPath && options.force !== true && battlePassPathCache.path && Date.now() - battlePassPathCache.at < BATTLE_PASS_PATH_CACHE_MS) return battlePassPathCache.path;
+		const hintedIds = [
+			battlePassSeasonId(options.knownUrl),
+			battlePassSeasonId(battlePassPathFromDocument(options.hintDocument)),
+			battlePassSeasonId(battlePassPathFromDocument(document)),
+			battlePassSeasonId(location.pathname)
+		].filter((seasonId) => seasonId !== void 0);
+		const newest = await newestLiveSeasonId(hintedIds.length > 0 ? Math.max(...hintedIds) : 1, options.isLiveSeason ?? isLivePublicBattlePassSeason);
+		const path = newest === void 0 ? battlePassControlCenterPath(options.knownUrl) : `/control-center/battle-pass/${newest}`;
+		if (shouldRememberPath && path) {
+			battlePassPathCache.at = Date.now();
+			battlePassPathCache.path = path;
+		}
+		return path;
+	}
+	function isStaticBattlePassPreview(document_) {
+		return Boolean(document_.querySelector(".bp-landing--static, .bp-landing__login-prompt") && !document_.querySelector(".bp-popup__claim-btn, .bp-popup__claimed, form[data-claim-form]"));
+	}
+	function hasBattlePassClaimUi(document_) {
+		return Boolean(document_.querySelector(".bp-popup__claim-btn, .bp-popup__claimed") ?? /Ready to claim/i.test(documentBody(document_)?.textContent ?? ""));
+	}
+	function hasBattlePassStartUi(document_) {
+		return Boolean(document_.querySelector(".bp-header__start-btn, .bp-widget__start-form, .bp-widget__recap--start"));
+	}
+	function isFormElement(node) {
+		if (!node) return false;
+		return ("tag" in node && typeof node.tag === "string" ? node.tag : node.tagName).toLowerCase() === "form";
+	}
+	function battlePassStartForm(document_) {
+		const fromWidget = document_.querySelector(".bp-widget__start-form") ?? void 0;
+		if (isFormElement(fromWidget)) return fromWidget;
+		const fromButton = document_.querySelector(".bp-header__start-btn")?.closest("form") ?? void 0;
+		return isFormElement(fromButton) ? fromButton : void 0;
+	}
+	function scrapeBattlePassStartTarget(document_) {
+		const form = battlePassStartForm(document_);
+		if (!form) return;
+		const trimmedPath = form.getAttribute("action")?.trim();
+		if (!trimmedPath) return;
+		const csrfToken = form.querySelector("input[name=\"_csrf_token\"]")?.value;
+		const target = { startPath: trimmedPath };
+		if (csrfToken) target.csrfToken = csrfToken;
+		const body = {};
+		for (const input of form.querySelectorAll("input[name]")) {
+			const name = input.getAttribute("name")?.trim() ?? ("name" in input && typeof input.name === "string" ? input.name.trim() : "");
+			if (!name || name === "_csrf_token") continue;
+			body[name] = "value" in input && (typeof input.value === "string" || typeof input.value === "number") ? String(input.value) : "";
+		}
+		if (Object.keys(body).length > 0) target.body = body;
+		return target;
+	}
+	function resolveBattlePassUrl(document_, pageUrl) {
+		return battlePassControlCenterPath(pageUrl) ?? battlePassPathFromDocument(document_) ?? battlePassControlCenterPath(location.pathname);
+	}
+	function scrapeBattlePassTokens(state, document_, body) {
+		const tokensMatch = /BATTLE TOKENS\s*([\d,]+)\s*\/\s*([\d,]+)/i.exec(body);
+		if (tokensMatch?.[1] && tokensMatch[2]) {
+			state.tokens = Number(tokensMatch[1].replaceAll(",", ""));
+			state.tokensMax = Number(tokensMatch[2].replaceAll(",", ""));
+		}
+		const tokenCount = numberFromElement(document_, ".bp-header__token-count");
+		const tokenTotal = numberFromElement(document_, ".bp-header__token-total");
+		if (tokenCount !== void 0) state.tokens = tokenCount;
+		if (tokenTotal !== void 0) state.tokensMax = tokenTotal;
+	}
+	function scrapeBattlePassFromDocument(document_, pageUrl) {
+		if (isStaticBattlePassPreview(document_)) return;
+		const url = resolveBattlePassUrl(document_, pageUrl);
+		if (!url) return;
+		if (hasBattlePassStartUi(document_)) {
+			const state = {
+				readyToClaim: 0,
+				readyToClaimArp: 0,
+				needsStart: true,
+				url,
+				scrapedAt: new Date().toISOString()
+			};
+			const startTarget = scrapeBattlePassStartTarget(document_);
+			if (startTarget) state.startTarget = startTarget;
+			scrapeBattlePassTokens(state, document_, pageText(document_));
+			applyBattlePassEnd(state, document_);
+			return state;
+		}
+		const body = pageText(document_);
+		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
+		if ((body.match(/Ready to claim/gi) ?? []).length === 0 && popups.length === 0) return;
+		if (!hasBattlePassClaimUi(document_)) return;
+		const readyClaims = listReadyClaimsFromDocument(document_);
+		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
+		const arpTrack = countBattlePassArpTrack(document_);
+		const state = {
+			readyToClaim,
+			readyToClaimArp,
+			lockedArpBoosts: arpTrack.lockedArp,
+			claimedArpBoosts: arpTrack.claimedArp,
+			url,
+			scrapedAt: new Date().toISOString()
+		};
+		if (readyClaims.length > 0) state.readyClaims = readyClaims;
+		scrapeBattlePassTokens(state, document_, body);
+		applyBattlePassEnd(state, document_);
+		return state;
+	}
+	function numberFromElement(document_, selector) {
+		const raw = document_.querySelector(selector)?.textContent.replaceAll(",", "").trim();
+		if (!raw || !/^\d+$/.test(raw)) return;
+		return Number(raw);
+	}
+	function battlePassEndsAtFromDocument(document_) {
+		const raw = document_.querySelector(".bp-header__countdown[data-countdown], .bp-widget__countdown[data-countdown]")?.dataset.countdown?.trim();
+		if (!raw) return;
+		const endsAt = Date.parse(raw);
+		return Number.isNaN(endsAt) ? void 0 : new Date(endsAt).toISOString();
+	}
+	function applyBattlePassEnd(state, document_) {
+		const absolute = battlePassEndsAtFromDocument(document_);
+		if (absolute) state.endsAt = absolute;
+		applyBattlePassCountdown(state, pageText(document_));
+	}
+	function applyBattlePassCountdown(state, body) {
+		const endsMatch = BATTLE_PASS_ENDS_RE.exec(body);
+		if (!endsMatch?.[1]) return;
+		const raw = endsMatch[1].replaceAll(/\s+/g, " ").trim();
+		state.endsInText = raw;
+		const remaining = parseBattlePassCountdownMs(raw);
+		if (remaining !== void 0 && !state.endsAt) state.endsAt = new Date(Date.now() + remaining).toISOString();
+	}
+	function parseBattlePassCountdownMs(text) {
+		const parts = text.trim().split(":").map((part) => Number(part.trim())).filter((part) => Number.isFinite(part));
+		if (parts.length < 3 || parts.length > 4) return;
+		const seconds = parts.at(-1) ?? 0;
+		const minutes = parts.at(-2) ?? 0;
+		const hours = parts.at(-3) ?? 0;
+		return ((((parts.length === 4 ? parts[0] ?? 0 : 0) * 24 + hours) * 60 + minutes) * 60 + seconds) * 1e3;
+	}
+	function battlePassRemainingMs(battlePass, now = Date.now()) {
+		if (!battlePass) return;
+		if (battlePass.endsAt) {
+			const endsAt = Date.parse(battlePass.endsAt);
+			if (!Number.isNaN(endsAt)) return Math.max(0, endsAt - now);
+		}
+		if (!battlePass.endsInText || !battlePass.scrapedAt) return;
+		const parsed = parseBattlePassCountdownMs(battlePass.endsInText);
+		const scrapedAt = Date.parse(battlePass.scrapedAt);
+		return parsed === void 0 || Number.isNaN(scrapedAt) ? void 0 : Math.max(0, parsed - (now - scrapedAt));
+	}
+	function mergeBattlePassScrape(scraped, previous) {
+		const scrapedId = battlePassSeasonId(scraped.url);
+		const previousId = battlePassSeasonId(previous?.url);
+		if (previous && scrapedId !== void 0 && previousId !== void 0 && scrapedId < previousId) return previous;
+		if (scraped.endsAt || !previous?.endsAt) return scraped;
+		const merged = {
+			...scraped,
+			endsAt: previous.endsAt
+		};
+		if (!merged.endsInText && previous.endsInText) merged.endsInText = previous.endsInText;
+		return merged;
+	}
+	function mergeBattlePassLiveScrape(live, previous) {
+		if (!previous) return live;
+		const liveAt = Date.parse(live.scrapedAt);
+		const previousAt = Date.parse(previous.scrapedAt);
+		if (!Number.isNaN(liveAt) && !Number.isNaN(previousAt) && liveAt < previousAt) return previous;
+		const liveId = battlePassSeasonId(live.url);
+		const previousId = battlePassSeasonId(previous.url);
+		if (liveId !== void 0 && previousId !== void 0 && liveId === previousId && live.readyToClaim > previous.readyToClaim && !Number.isNaN(liveAt) && !Number.isNaN(previousAt) && liveAt - previousAt < LIVE_SCRAPE_CLAIM_RESURRECT_MS) return previous;
+		return mergeBattlePassScrape(live, previous);
+	}
+	function applyBattlePassEndFromDocument(next, document_) {
+		if (!next.battlePass) return;
+		const battlePass = { ...next.battlePass };
+		applyBattlePassEnd(battlePass, document_);
+		next.battlePass = battlePass;
+	}
+	function applyBattlePassStartHintFromDocument(next, document_) {
+		if (!hasBattlePassStartUi(document_)) return;
+		const scraped = scrapeBattlePassFromDocument(document_, next.battlePass?.url ?? location.pathname);
+		if (!scraped?.needsStart) return;
+		next.battlePass = mergeBattlePassScrape(scraped, next.battlePass);
+	}
+	function popupMilestoneId(popup) {
+		return popup.dataset.milestoneId ?? "";
+	}
+	function listReadyClaimsFromDocument(document_) {
+		const claims = [];
+		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
+		for (const popup of popups) {
+			if (!popupMilestoneId(popup)) continue;
+			claims.push(...readyClaimsFromPopup(popup));
+		}
+		return uniqueReadyClaims(claims);
+	}
+	function readyClaimFromButton(button, popup) {
+		const form = button.closest("form");
+		const trimmedPath = form?.getAttribute("action")?.trim();
+		const claimPath = trimmedPath === "" ? void 0 : trimmedPath;
+		const csrfToken = form?.querySelector("input[name=\"_csrf_token\"]")?.value;
+		const claim = {
+			milestoneId: (form instanceof HTMLElement ? form.dataset.milestoneId : void 0) ?? popupMilestoneId(popup),
+			isArp: isArpClaimPopup(popup)
+		};
+		if (claimPath) claim.claimPath = claimPath;
+		if (csrfToken) claim.csrfToken = csrfToken;
+		if (!claimPath) claim.body = {
+			...datasetRecord(popup),
+			...datasetRecord(button)
+		};
+		return claim;
+	}
+	function readyClaimsFromPopup(popup) {
+		return [...popup.querySelectorAll(".bp-popup__claim-btn")].map((button) => readyClaimFromButton(button, popup));
+	}
+	function countBattlePassClaims(document_) {
+		const readyClaims = listReadyClaimsFromDocument(document_);
+		if (readyClaims.length > 0) return {
+			readyToClaim: readyClaims.length,
+			readyToClaimArp: readyClaims.filter((claim) => claim.isArp).length
+		};
+		if (document_.querySelectorAll(".bp-popup[data-milestone-id]").length > 0) return {
+			readyToClaim: 0,
+			readyToClaimArp: 0
+		};
+		const legacy = (pageText(document_).match(/Ready to claim/gi) ?? []).length;
+		return {
+			readyToClaim: legacy,
+			readyToClaimArp: legacy
+		};
+	}
+	function countBattlePassArpTrack(document_) {
+		let readyArp = 0;
+		let claimedArp = 0;
+		let lockedArp = 0;
+		for (const node of document_.querySelectorAll(".bp-popup[data-milestone-id]")) {
+			const popup = node;
+			if (!isArpClaimPopup(popup)) continue;
+			if (popup.querySelector(".bp-popup__claim-btn")) readyArp += 1;
+			else if (popup.querySelector(".bp-popup__claimed")) claimedArp += 1;
+			else lockedArp += 1;
+		}
+		return {
+			readyArp,
+			claimedArp,
+			lockedArp
+		};
+	}
+	function isBattlePassArpRewardTitle(title) {
+		const trimmed = title.trim();
+		if (/ARP\s*(?:Mega\s*)?Boost/i.test(trimmed)) return true;
+		return /^\d[\d,]*\s*ARP(?:\s|$)/i.test(trimmed) && !/\bRequired\b/i.test(trimmed);
+	}
+	function battlePassPopupTitle(popup) {
+		return popup.querySelector(".bp-popup__title")?.textContent.trim() ?? "";
+	}
+	function isArpClaimPopup(popup) {
+		return isBattlePassArpRewardTitle(battlePassPopupTitle(popup));
+	}
+	function claimIdentity(claim) {
+		return claim.claimPath ?? claim.milestoneId;
+	}
+	function uniqueReadyClaims(claims) {
+		const seen = new Set();
+		const unique = [];
+		for (const claim of claims) {
+			const key = claimIdentity(claim);
+			if (!key || seen.has(key)) continue;
+			seen.add(key);
+			unique.push(claim);
+		}
+		return unique;
+	}
+	function claimButtonIdentity(button, popup) {
+		return firstNonEmpty(button.closest("form")?.getAttribute("action")?.trim() ?? void 0, popup.dataset.milestoneId);
+	}
+	function pushUniqueClaimButton(items, seen, button, popup) {
+		const key = claimButtonIdentity(button, popup);
+		if (!key || seen.has(key)) return;
+		seen.add(key);
+		items.push({
+			button,
+			popup
+		});
+	}
+	function listBattlePassClaimButtons(options = {}) {
+		const document_ = options.document ?? document;
+		const shouldSkipArpBoosts = options.shouldSkipArpBoosts === true;
+		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
+		const items = [];
+		const seen = new Set();
+		for (const popup of popups) {
+			const popupElement = popup;
+			if (shouldSkipArpBoosts && isArpClaimPopup(popupElement)) continue;
+			for (const button of popupElement.querySelectorAll(".bp-popup__claim-btn")) pushUniqueClaimButton(items, seen, button, popupElement);
+		}
+		return items;
+	}
+	function delay$3(ms) {
+		return new Promise((resolve) => {
+			setTimeout(resolve, ms);
+		});
+	}
+	function waitWhile(isWaiting, timeoutMs) {
+		const startedAt = Date.now();
+		return new Promise((resolve) => {
+			const poll = () => {
+				if (!isWaiting() || Date.now() - startedAt >= timeoutMs) {
+					resolve();
+					return;
+				}
+				setTimeout(poll, 100);
+			};
+			poll();
+		});
+	}
+	function jsonishId(value) {
+		return /^\d+$/.test(value) ? Number(value) : value;
+	}
+	function datasetRecord(element) {
+		const record = {};
+		for (const [key, value] of Object.entries(element.dataset)) {
+			if (value === void 0 || value === "") continue;
+			record[key] = jsonishId(value);
+		}
+		return record;
+	}
+	function isBattlePassClaimPath(path) {
+		const normalized = path.toLowerCase();
+		if (/giveaway|marketplace|ucf\/show|community-giveaway|vote\//.test(normalized)) return false;
+		const hasClaim = normalized.includes("claim");
+		const hasBattlePass = /battle-?pass/.test(normalized);
+		const hasMilestone = normalized.includes("milestone");
+		return hasClaim && (hasBattlePass || hasMilestone);
+	}
+	function endpointFromHref(raw) {
+		let path = raw.trim();
+		try {
+			const url = new URL(path, location.origin);
+			if (url.origin !== location.origin) return;
+			path = `${url.pathname}${url.search}`;
+		} catch {
+			return;
+		}
+		if (!isBattlePassClaimPath(path)) return;
+		const hasIdInPath = /\/\d+\/?$/.test(urlPathname(path));
+		return {
+			path: hasIdInPath ? path.replace(/\/\d+\/?$/, "") : path,
+			hasIdInPath,
+			idParameter: "milestoneId"
+		};
+	}
+	function urlPathname(path) {
+		const q = path.indexOf("?");
+		return q === -1 ? path : path.slice(0, q);
+	}
+	function firstClaimEndpoint(candidates) {
+		for (const candidate of candidates) {
+			if (!candidate) continue;
+			const endpoint = endpointFromHref(candidate);
+			if (endpoint) return endpoint;
+		}
+	}
+	function endpointFromClaimMarkup(document_) {
+		const claimButtons = listBattlePassClaimButtons({ document: document_ });
+		for (const item of claimButtons) {
+			const endpoint = firstClaimEndpoint([
+				item.button.closest("form")?.getAttribute("action") ?? void 0,
+				item.button.getAttribute("href") ?? void 0,
+				item.button.getAttribute("formaction") ?? void 0,
+				item.button.dataset.url,
+				item.button.dataset.href,
+				item.button.dataset.action,
+				item.popup.dataset.url,
+				item.popup.dataset.href,
+				item.popup.dataset.claimUrl
+			]);
+			if (endpoint) return endpoint;
+		}
+	}
+	function idParameterFromSource(source) {
+		const match = /(?:milestoneId|milestone_id|rewardId)\s*:/i.exec(source);
+		return /rewardId/i.test(match?.[0] ?? "") ? "rewardId" : "milestoneId";
+	}
+	function endpointFromQuotedPath(path, source, hasIdInPathHint = false) {
+		if (!isBattlePassClaimPath(path)) return;
+		const hasIdInPath = hasIdInPathHint || /\/\d+\/?$/.test(urlPathname(path)) || /\$\{|\{id\}|\{milestone/i.test(path);
+		return {
+			path: hasIdInPath ? path.replace(/\/\d+\/?$/, "").replace(/\/$/, "") : path,
+			hasIdInPath,
+			idParameter: idParameterFromSource(source)
+		};
+	}
+	function endpointFromScripts(source) {
+		const concat = /['"](\/[^'"]*(?:claim[^'"]*(?:battle|milestone)|(?:battle-pass|milestone)[^'"]*claim)[^'"]*)['"]\s*\+/i.exec(source);
+		if (concat?.[1]) {
+			const fromConcat = endpointFromQuotedPath(concat[1], source, true);
+			if (fromConcat) return fromConcat;
+		}
+		for (const match of source.matchAll(/['"](\/[^'"]*(?:claim[^'"]*(?:battle|milestone)|(?:battle-pass|milestone)[^'"]*claim)[^'"]*)['"]/gi)) {
+			const endpoint = endpointFromQuotedPath(match[1] ?? "", source);
+			if (endpoint) return endpoint;
+		}
+		for (const match of source.matchAll(/(?:\.post|\.ajax|fetch)\(\s*['"](\/[^'"]+)['"]/gi)) {
+			const endpoint = endpointFromQuotedPath(match[1] ?? "", source);
+			if (endpoint) return endpoint;
+		}
+	}
+	function collectInlineScriptText(document_) {
+		return [...document_.querySelectorAll("script:not([src])")].map((script) => script.textContent).join("\n");
+	}
+	function pageScriptUrls(document_) {
+		const urls = [];
+		const add = (raw) => {
+			if (!raw) return;
+			try {
+				const url = new URL(raw, location.origin);
+				if (url.origin !== location.origin) return;
+				urls.push(url.href);
+			} catch {}
+		};
+		for (const script of document_.querySelectorAll("script[src]")) add(script.getAttribute("src") ?? void 0);
+		for (const link of document_.querySelectorAll("link[rel=\"preload\"][as=\"script\"], link[as=\"script\"]")) add(link.getAttribute("href") ?? void 0);
+		return [...new Set(urls)].filter((href) => !/jquery|bootstrap|gtag|gtm|recaptcha|cloudflare|analytics|hotjar|sentry/i.test(href)).slice(0, 24);
+	}
+	function endpointFromJquery(document_) {
+		const readEvents = (document_.defaultView ?? void 0)?.jQuery?._data;
+		if (typeof readEvents !== "function") return;
+		const roots = [...document_.querySelectorAll(".bp-popup__claim-btn"), document_];
+		if (documentBody(document_)) roots.push(document_.body);
+		for (const root of roots) {
+			const found = endpointFromScripts((readEvents(root, "events")?.click ?? []).map((entry) => String(entry.handler ?? "")).join("\n"));
+			if (found) return found;
+		}
+	}
+	async function endpointFromPageScripts(document_) {
+		const hrefs = pageScriptUrls(document_);
+		const search = async (index) => {
+			const href = hrefs[index];
+			if (href === void 0) return;
+			try {
+				const text = await (await fetch(href)).text();
+				const handlerAt = text.search(/bp-popup__claim-btn|claim-btn/i);
+				const fromFile = handlerAt >= 0 ? endpointFromScripts(text.slice(Math.max(0, handlerAt - 2e3), handlerAt + 4e3)) ?? endpointFromScripts(text) : endpointFromScripts(text);
+				if (fromFile) return fromFile;
+			} catch {}
+			return search(index + 1);
+		};
+		return search(0);
+	}
+	async function fetchBattlePassDocument(path) {
+		const resolved = path ?? await discoverBattlePassPath({ knownUrl: battlePassControlCenterPath(location.pathname) });
+		if (!resolved) return;
+		try {
+			const response = await fetch(resolved, { headers: { Accept: "text/html" } });
+			return response.ok ? new DOMParser().parseFromString(await response.text(), "text/html") : void 0;
+		} catch {
+			return;
+		}
+	}
+	function cacheClaimEndpoint(endpoint) {
+		claimEndpointCache.value = endpoint;
+		console.info("[AWA Toolkit] Battle Pass claim POST", endpoint.path, endpoint.hasIdInPath ? "(id in path)" : "");
+		return endpoint;
+	}
+	async function searchDocumentForClaimEndpoint(document_) {
+		return endpointFromClaimMarkup(document_) ?? endpointFromScripts(collectInlineScriptText(document_)) ?? endpointFromJquery(document_) ?? await endpointFromPageScripts(document_);
+	}
+	async function discoverBattlePassClaimEndpoint(document_) {
+		if (claimEndpointCache.value) return claimEndpointCache.value;
+		if (document_) {
+			const found = await searchDocumentForClaimEndpoint(document_);
+			if (found) return cacheClaimEndpoint(found);
+		}
+		if (!location.pathname.includes("/battle-pass") && !Boolean(document_ && document_ !== document)) {
+			const fetched = await fetchBattlePassDocument();
+			if (fetched) {
+				const found = await searchDocumentForClaimEndpoint(fetched);
+				if (found) return cacheClaimEndpoint(found);
+			}
+		}
+	}
+	function resolveClaimPath(endpoint, milestoneId) {
+		if (!endpoint.hasIdInPath) return endpoint.path;
+		const trimmed = endpoint.path.replace(/\/$/, "");
+		return trimmed.endsWith(`/${milestoneId}`) ? trimmed : `${trimmed}/${milestoneId}`;
+	}
+	function resolveClaimBody(endpoint, claim) {
+		if (claim.csrfToken) return { _csrf_token: claim.csrfToken };
+		const body = { ...claim.body };
+		if (endpoint && body[endpoint.idParameter] === void 0) body[endpoint.idParameter] = jsonishId(claim.milestoneId);
+		return body;
+	}
+	function claimKey(claim) {
+		return claimIdentity(claim);
+	}
+	function claimPostPath(claim, endpoint) {
+		if (claim.claimPath) return claim.claimPath;
+		return endpoint && claim.milestoneId ? resolveClaimPath(endpoint, claim.milestoneId) : void 0;
+	}
+	async function claimReadyViaApi(claims, endpoint) {
+		const seen = new Set();
+		const postedPaths = new Set();
+		const queue = [];
+		for (const claim of uniqueReadyClaims(claims)) {
+			const path = claimPostPath(claim, endpoint);
+			const key = claimKey(claim);
+			if (!path || seen.has(key)) continue;
+			seen.add(key);
+			queue.push({
+				path,
+				claim
+			});
+		}
+		const postAt = async (index, claimed) => {
+			const item = queue[index];
+			if (!item) return claimed;
+			if (index > 0) await delay$3(CLAIM_QUEUE_GAP_MS);
+			const result = await claimBattlePassReward(item.path, resolveClaimBody(endpoint, item.claim));
+			postedPaths.add(item.path);
+			return postAt(index + 1, result.ok ? claimed + 1 : claimed);
 		};
 		return {
-			standing: NEW_GAME_STANDING,
-			fillOrder: NEW_GAME_UPGRADE_ORDER
+			claimed: await postAt(0, 0),
+			postedPaths
 		};
 	}
-	function getArtifactById(id) {
-		return ARTIFACTS.find((a) => a.id === id);
+	function claimsFromLiveButtons(items) {
+		return uniqueReadyClaims(items.map((item) => readyClaimFromButton(item.button, item.popup)));
 	}
-	function listArtifactNameEntries() {
-		const seen = new Set();
-		const entries = [];
-		const push = (name, definition, tier) => {
-			if (seen.has(name)) return;
-			seen.add(name);
-			entries.push({
-				name,
-				definition,
-				tier
+	async function clickRemainingClaimButtons(document_, options = {}) {
+		const attempted = new WeakSet();
+		const skipPaths = options.skipPaths ?? new Set();
+		const clickNext = async (claimed, hasClicked) => {
+			if (claimed >= 40) return claimed;
+			const next = listBattlePassClaimButtons({
+				document: document_,
+				...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
+			}).find((item) => {
+				if (!item.button.isConnected || attempted.has(item.button)) return false;
+				const path = claimButtonIdentity(item.button, item.popup);
+				return !path || !skipPaths.has(path);
 			});
+			if (!next) return claimed;
+			attempted.add(next.button);
+			const { button, popup } = next;
+			const path = claimButtonIdentity(button, popup);
+			if (path) skipPaths.add(path);
+			if (hasClicked) await delay$3(CLAIM_QUEUE_GAP_MS);
+			if (button.offsetParent === null) {
+				popup.click();
+				await delay$3(250);
+			}
+			button.click();
+			await waitWhile(() => button.isConnected && popup.contains(button), 4e3);
+			const didClaim = !button.isConnected || !popup.contains(button);
+			return clickNext(didClaim ? claimed + 1 : claimed, true);
 		};
-		for (const definition of ARTIFACTS) for (const [index, name] of definition.tierNames.entries()) {
-			const tier = artifactTierAt(index);
-			if (name && tier !== void 0) push(name, definition, tier);
-		}
-		for (const [name, alias] of Object.entries(TIER_NAME_ALIASES)) {
-			const definition = getArtifactById(alias.id);
-			if (definition) push(name, definition, alias.tier);
-		}
-		return entries.toSorted((left, right) => right.name.length - left.name.length);
+		return clickNext(0, false);
 	}
-	function resolveArtifactByDisplayName(displayName) {
-		const alias = TIER_NAME_ALIASES[displayName];
-		if (alias) {
-			const definition = getArtifactById(alias.id);
-			if (definition) return {
-				definition,
-				tier: alias.tier
+	function waitForBattlePassClaimButtons(document_, options = {}, timeoutMs = 8e3) {
+		const startedAt = Date.now();
+		const countButtons = () => listBattlePassClaimButtons({
+			document: document_,
+			...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
+		}).length;
+		return new Promise((resolve) => {
+			const poll = () => {
+				const count = countButtons();
+				if (count > 0) {
+					resolve(count);
+					return;
+				}
+				if (Date.now() - startedAt >= timeoutMs) {
+					resolve(countButtons());
+					return;
+				}
+				setTimeout(poll, 250);
+			};
+			poll();
+		});
+	}
+	function startPostBody(target) {
+		const body = { ...target.body };
+		if (target.csrfToken) body._csrf_token = target.csrfToken;
+		return body;
+	}
+	async function startBattlePassEnrollment(options = {}) {
+		const isOnBattlePassPage = location.pathname.includes("/battle-pass");
+		let document_;
+		if (isOnBattlePassPage) {
+			await waitForBattlePassDocument();
+			document_ = document;
+		} else document_ = await fetchBattlePassDocument(options.battlePassPath);
+		if (!document_) return {
+			started: false,
+			error: "Could not load Battle Pass."
+		};
+		const target = options.startTarget ?? scrapeBattlePassStartTarget(document_);
+		if (!target) {
+			const alreadyStarted = scrapeBattlePassFromDocument(document_, options.battlePassPath ?? location.pathname);
+			if (alreadyStarted && alreadyStarted.needsStart !== true) return {
+				started: true,
+				battlePass: alreadyStarted
+			};
+			return {
+				started: false,
+				error: "Start Battle Pass form not found."
 			};
 		}
-		for (const definition of ARTIFACTS) {
-			const tier = artifactTierAt(definition.tierNames.findIndex((name) => name?.toLowerCase() === displayName.toLowerCase()));
-			if (tier !== void 0) return {
-				definition,
-				tier
+		const result = await startBattlePassReward(target.startPath, startPostBody(target));
+		if (!result.ok) return {
+			started: false,
+			error: result.error ?? "Start Battle Pass request failed."
+		};
+		let after;
+		if (isOnBattlePassPage) {
+			await waitForBattlePassDocument();
+			after = scrapeBattlePassFromDocument(document, location.pathname);
+		} else after = scrapeBattlePassFromDocument(await fetchBattlePassDocument(options.battlePassPath) ?? document_, options.battlePassPath);
+		if (after && after.needsStart !== true) return {
+			started: true,
+			battlePass: after
+		};
+		const fallback = {
+			readyToClaim: 0,
+			readyToClaimArp: 0,
+			url: options.battlePassPath ?? after?.url ?? battlePassControlCenterPath(location.pathname) ?? target.startPath,
+			scrapedAt: new Date().toISOString()
+		};
+		if (after?.endsAt) fallback.endsAt = after.endsAt;
+		if (after?.endsInText) fallback.endsInText = after.endsInText;
+		return {
+			started: true,
+			battlePass: after ?? fallback
+		};
+	}
+	async function claimAllBattlePassRewards(options = {}) {
+		const shouldSkipArpBoosts = options.shouldSkipArpBoosts === true;
+		const isOnBattlePassPage = location.pathname.includes("/battle-pass");
+		if (isOnBattlePassPage) await waitForBattlePassClaimButtons(document, { shouldSkipArpBoosts });
+		const liveDocument = isOnBattlePassPage ? document : void 0;
+		let fetchedDocument;
+		let targets;
+		if (isOnBattlePassPage) targets = claimsFromLiveButtons(listBattlePassClaimButtons({
+			document,
+			shouldSkipArpBoosts
+		}));
+		else {
+			fetchedDocument = await fetchBattlePassDocument(await discoverBattlePassPath({ knownUrl: options.battlePassPath }));
+			targets = fetchedDocument ? listReadyClaimsFromDocument(fetchedDocument).filter((claim) => !shouldSkipArpBoosts || !claim.isArp) : [];
+			if (targets.every((claim) => !claim.claimPath)) targets = (options.readyClaims ?? []).filter((claim) => Boolean(claim.claimPath) && (!shouldSkipArpBoosts || !claim.isArp));
+		}
+		const endpoint = await discoverBattlePassClaimEndpoint(liveDocument ?? fetchedDocument);
+		const posted = targets.length > 0 ? await claimReadyViaApi(targets, endpoint) : {
+			claimed: 0,
+			postedPaths: new Set()
+		};
+		let claimed = posted.claimed;
+		if (isOnBattlePassPage) {
+			await waitWhile(() => listBattlePassClaimButtons({
+				document,
+				shouldSkipArpBoosts
+			}).length > 0, 1500);
+			let remaining = listBattlePassClaimButtons({
+				document,
+				shouldSkipArpBoosts
+			}).length;
+			if (remaining > 0) {
+				claimed += await clickRemainingClaimButtons(document, {
+					shouldSkipArpBoosts,
+					skipPaths: posted.postedPaths
+				});
+				await waitWhile(() => listBattlePassClaimButtons({
+					document,
+					shouldSkipArpBoosts
+				}).length > 0, 1500);
+				remaining = listBattlePassClaimButtons({
+					document,
+					shouldSkipArpBoosts
+				}).length;
+			}
+			return {
+				claimed,
+				remaining
 			};
 		}
-		const normalized = normalizeName$1(displayName);
-		for (const definition of ARTIFACTS) {
-			const tier = artifactTierAt(definition.tierNames.findIndex((name) => name !== void 0 && normalizeName$1(name) === normalized));
-			if (tier !== void 0) return {
-				definition,
-				tier
-			};
+		const uniqueTargets = new Set(targets.map((claim) => claimIdentity(claim))).size;
+		return {
+			claimed,
+			remaining: Math.max(0, uniqueTargets - claimed)
+		};
+	}
+	function battlePassClaimableArp(battlePass) {
+		return battlePass?.readyToClaimArp ?? 0;
+	}
+	function battlePassLockedArpBoosts(battlePass) {
+		return battlePass?.lockedArpBoosts ?? 0;
+	}
+	function battlePassReadyNonArp(battlePass) {
+		const ready = battlePass?.readyToClaim ?? 0;
+		return Math.max(0, ready - battlePassClaimableArp(battlePass));
+	}
+	function shouldSkipArpInBattlePassClaimAll(battlePass, shouldWaitForAllArpSwap) {
+		return shouldWaitForAllArpSwap && battlePassClaimableArp(battlePass) > 0;
+	}
+	function shouldShowBattlePassClaimAll(battlePass, shouldWaitForAllArpSwap) {
+		if (battlePassReadyNonArp(battlePass) > 0) return true;
+		return (battlePass?.readyToClaim ?? 0) > 0 && !shouldWaitForAllArpSwap;
+	}
+	function battlePassClaimButtonLabel(shouldSkipArpBoosts, options) {
+		if (shouldSkipArpBoosts) return options?.compact === true ? "Claim non-ARP" : "Claim non-ARP (hold Boosts)";
+		return options?.compact === true ? "Claim all BP" : "Claim all";
+	}
+	function scrapeBattlePass() {
+		return location.pathname.includes("/battle-pass") ? scrapeBattlePassFromDocument(document, location.pathname) : void 0;
+	}
+	function isBattlePassDocumentReady(document_) {
+		return hasBattlePassClaimUi(document_) || hasBattlePassStartUi(document_);
+	}
+	function isBattlePassLiveScrapeSettled(document_) {
+		if (hasBattlePassStartUi(document_)) return true;
+		if (!isBattlePassDocumentReady(document_)) return false;
+		if (document_.querySelector(".bp-popup__claim-btn")) return true;
+		return battlePassLiveWait.claimButtonsSettled;
+	}
+	async function waitForBattlePassDocument(timeoutMs = 12e3) {
+		battlePassLiveWait.claimButtonsSettled = false;
+		if (!isBattlePassDocumentReady(document)) await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (isBattlePassDocumentReady(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
+		});
+		if (!hasBattlePassStartUi(document)) await waitForBattlePassClaimButtons(document, {}, 4e3);
+		battlePassLiveWait.claimButtonsSettled = true;
+	}
+	function battlePassClaimSignature(document_) {
+		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
+		const { claimedArp, lockedArp } = countBattlePassArpTrack(document_);
+		return `${readyToClaim}:${readyToClaimArp}:${lockedArp}:${claimedArp}:${hasBattlePassStartUi(document_) ? "1" : "0"}`;
+	}
+	function markBattlePassPageVisit(at = new Date().toISOString()) {
+		try {
+			sessionStorage.setItem(BP_VISIT_AT_KEY, at);
+		} catch {}
+	}
+	function peekBattlePassPageVisitAt() {
+		try {
+			return sessionStorage.getItem(BP_VISIT_AT_KEY) ?? void 0;
+		} catch {
+			return;
 		}
 	}
-	function normalizeName$1(name) {
-		return name.toLowerCase().replaceAll(/[`'’]/g, "").replaceAll(/\s+/g, " ").trim();
+	function isBattlePassVisitNewerThanScrape(battlePass) {
+		const visitAt = peekBattlePassPageVisitAt();
+		if (!visitAt) return false;
+		const visitMs = Date.parse(visitAt);
+		if (Number.isNaN(visitMs)) return false;
+		const scrapedMs = Date.parse(battlePass?.scrapedAt ?? "");
+		return Number.isNaN(scrapedMs) || visitMs > scrapedMs;
 	}
-	function getNumericEffect(definition, tier) {
-		if (definition.effectUnit === "cosmetic") return 0;
-		const value = definition.effects[tier];
-		return typeof value === "number" ? value : 0;
+	function isBattlePassState(value) {
+		return typeof value === "object" && value !== null && typeof value.url === "string" && typeof value.scrapedAt === "string" && typeof value.readyToClaim === "number" && typeof value.readyToClaimArp === "number";
 	}
-	function fragmentCostToUpgradeFrom(tier) {
-		const next = artifactTierAt(tier + 1);
-		return next === void 0 ? void 0 : FRAGMENT_COST_TO_TIER[next];
+	function stashBattlePassLiveScrape(document_ = document, pageUrl = location.pathname) {
+		if (!pageUrl.includes("/battle-pass")) return;
+		if (!isBattlePassLiveScrapeSettled(document_)) return;
+		const scraped = scrapeBattlePassFromDocument(document_, pageUrl);
+		if (!scraped) return;
+		try {
+			sessionStorage.setItem(BP_LIVE_SCRAPE_KEY, JSON.stringify(scraped));
+		} catch {}
 	}
-	function displayNameFor(definition, tier) {
-		return definition.tierNames[tier] ?? definition.id;
-	}
-	function utcAtHour(date, hour) {
-		return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, 0, 0, 0));
-	}
-	function isUtcWeekday(date) {
-		const day = date.getUTCDay();
-		return day >= 1 && day <= 5;
-	}
-	function nextDiscordPollPostAt(now = new Date()) {
-		for (let offset = 0; offset <= 7; offset += 1) {
-			const post = utcAtHour(new Date(now.getTime() + offset * MS_PER_DAY), BASE_ACTIVITY.discordPollPostHourUtc);
-			if (isUtcWeekday(post) && post.getTime() > now.getTime()) return post;
+	function takeBattlePassLiveScrape() {
+		try {
+			const raw = sessionStorage.getItem(BP_LIVE_SCRAPE_KEY);
+			if (!raw) return;
+			sessionStorage.removeItem(BP_LIVE_SCRAPE_KEY);
+			const parsed = JSON.parse(raw);
+			return isBattlePassState(parsed) ? parsed : void 0;
+		} catch {
+			return;
 		}
-		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
 	}
-	function lastDiscordPollPostAt(now = new Date()) {
-		for (let offset = 0; offset <= 7; offset += 1) {
-			const post = utcAtHour(new Date(now.getTime() - offset * MS_PER_DAY), BASE_ACTIVITY.discordPollPostHourUtc);
-			if (isUtcWeekday(post) && post.getTime() <= now.getTime()) return post;
-		}
-		return utcAtHour(now, BASE_ACTIVITY.discordPollPostHourUtc);
-	}
-	function msUntilNextDiscordPollPost(now = new Date()) {
-		return Math.max(0, nextDiscordPollPostAt(now).getTime() - now.getTime());
+	function clearBattlePassLiveScrape() {
+		try {
+			sessionStorage.removeItem(BP_LIVE_SCRAPE_KEY);
+		} catch {}
 	}
 	function hasSteamLibrarySyncControl(document_) {
 		return Boolean(document_.querySelector(".btn-check-owned-games")) || [...document_.querySelectorAll("a, button")].some((element) => STEAM_LIBRARY_SYNC_LABEL.test(controlLabel(element)));
@@ -990,6 +2382,7 @@
 			if (prior.steamAppId !== void 0) merged.steamAppId = prior.steamAppId;
 			if (prior.isFree !== void 0) merged.isFree = prior.isFree;
 			if (prior.libraryPending === true) merged.libraryPending = true;
+			if (prior.eligibilityCheckedAt !== void 0) merged.eligibilityCheckedAt = prior.eligibilityCheckedAt;
 			return merged;
 		});
 	}
@@ -1006,10 +2399,19 @@
 		const quests = siteState.steamQuests?.quests;
 		return !quests || quests.length === 0 ? void 0 : remainingSteamQuestRowsFromList(quests).map((quest) => quest.rewardArp);
 	}
-	function requiresSteamQuestEligibilityFetch(state) {
-		return (state.steamQuests?.quests ?? []).some((quest) => {
-			return quest.status === "incomplete" && quest.href !== void 0 && quest.href.length > 0 && !isChooseYourOwnGameQuest(quest) && (quest.eligibility === "unknown" || quest.eligibility === "ineligible" && quest.isFree === void 0);
-		});
+	function isSteamQuestEligibilityCheckStale(quest, nowMs = Date.now()) {
+		if (!quest.eligibilityCheckedAt) return true;
+		const at = Date.parse(quest.eligibilityCheckedAt);
+		return Number.isNaN(at) || nowMs - at >= STEAM_QUEST_ELIGIBILITY_RECHECK_MS;
+	}
+	function shouldFetchSteamQuestEligibility(quest, options = {}) {
+		if (quest.status === "complete" || !quest.href || quest.href.length === 0 || isChooseYourOwnGameQuest(quest) || quest.eligibility === "eligible") return false;
+		if (quest.eligibility === "unknown") return true;
+		if (quest.isFree !== false) return true;
+		return options.force === true || isSteamQuestEligibilityCheckStale(quest, options.nowMs);
+	}
+	function requiresSteamQuestEligibilityFetch(state, options = {}) {
+		return (state.steamQuests?.quests ?? []).some((quest) => shouldFetchSteamQuestEligibility(quest, options));
 	}
 	function scrapeSteamPlayEligibilityFromDocument(document_, options = {}) {
 		if ((options.personalHours ?? 0) > 0) return "eligible";
@@ -1024,6 +2426,31 @@
 		const played = Number(progress?.getAttribute("aria-valuenow") ?? "");
 		if (Number.isFinite(played) && played > 0) return "eligible";
 		return hasSteamLibrarySyncControl(document_) || hasSteamOwnershipDenialText(document_) ? "ineligible" : "unknown";
+	}
+	function hasSteamPlayEligibilitySignal(document_) {
+		if (document_.querySelector(".btn-check-owned-games, .btn-start-quest, .alert-steam, a[href^='steam://']")) return true;
+		return [...document_.querySelectorAll("a, button")].map((element) => controlLabel(element)).some((label) => /^(Check Game|Visit Steam|Sync Games|Launch Game)$/i.test(label)) || /completed this quest/i.test(pageText(document_));
+	}
+	async function waitForSteamQuestDetailDocument(timeoutMs = 12e3) {
+		if (hasSteamPlayEligibilitySignal(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (hasSteamPlayEligibilitySignal(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
+		});
 	}
 	function applySteamQuestsFromDocument(next, document_) {
 		const scraped = scrapeSteamQuestRowsFromDocument(document_);
@@ -1054,6 +2481,8 @@
 			eligibility,
 			status: isQuestComplete ? "complete" : current.status
 		};
+		if (isQuestComplete || scrapedEligibility !== "unknown") updated.eligibilityCheckedAt = new Date().toISOString();
+		else if (current.eligibilityCheckedAt !== void 0) updated.eligibilityCheckedAt = current.eligibilityCheckedAt;
 		if (steamAppId !== void 0) updated.steamAppId = steamAppId;
 		quests[index] = updated;
 		next.steamQuests = {
@@ -1069,12 +2498,50 @@
 	function scrapeLiveCommunityEventBanner(document_) {
 		const bannerLink = document_.querySelector(":scope a.community-event-banner") ?? document_.querySelector(":scope .community-event-banner a[href*='/steam/community-event/']") ?? [...document_.querySelectorAll(":scope a[href*='/steam/community-event/']")].find((link) => /LIVE/i.test(link.textContent));
 		if (!bannerLink?.href) return;
-		const path = firstNonEmpty(bannerLink.pathname, bannerLink.getAttribute("href"));
+		const path = firstNonEmpty(bannerLink.pathname, bannerLink.getAttribute("href") ?? void 0);
 		if (!path.includes("/steam/community-event/")) return;
 		const title = bannerLink.textContent.replaceAll(/\s+/g, " ").trim();
 		const result = { url: path };
 		if (title) result.title = title;
 		return result;
+	}
+	function communityEventSlug(url) {
+		try {
+			const parts = new URL(url, "https://na.alienwarearena.com").pathname.split("/").filter(Boolean);
+			const index = parts.indexOf("community-event");
+			return index === -1 ? void 0 : parts[index + 1];
+		} catch {
+			return;
+		}
+	}
+	function isSameCommunityEvent(left, right) {
+		if (!left) return false;
+		const leftSlug = communityEventSlug(left.url);
+		const rightSlug = communityEventSlug(right.url);
+		if (leftSlug !== void 0 && rightSlug !== void 0) return leftSlug === rightSlug;
+		return left.url === right.url;
+	}
+	function isCommunityEventProgressReset(scraped, previous) {
+		if (scraped.communityHoursCap !== void 0 && previous.communityHoursCap !== void 0 && scraped.communityHoursCap !== previous.communityHoursCap) return true;
+		return scraped.communityHours !== void 0 && previous.communityHours !== void 0 && scraped.communityHours + 1 < previous.communityHours && scraped.communityHours < previous.communityHours * .5;
+	}
+	function adoptLiveCommunityEventBanner(previous, banner) {
+		if (previous && isSameCommunityEvent(previous, banner)) return {
+			...previous,
+			isLive: true,
+			url: banner.url,
+			...banner.title && previous.title === void 0 && { title: banner.title }
+		};
+		return {
+			scrapedAt: new Date().toISOString(),
+			url: banner.url,
+			isLive: true,
+			personalHours: 0,
+			milestones: [],
+			pendingArp: 0,
+			awardedArp: 0,
+			...banner.title && { title: banner.title }
+		};
 	}
 	function isCommunityGateMet(milestone, communityHours) {
 		if (milestone.isCommunityUnlocked) return true;
@@ -1218,7 +2685,7 @@
 			if (milestone.isAwarded || !isRelevant(milestone) || isPersonalHoursMet(milestone, event.personalHours)) continue;
 			if (milestone.personalHoursRequired > needHours) needHours = milestone.personalHoursRequired;
 		}
-		return Math.max(0, needHours - event.personalHours) * MS_PER_HOUR$1;
+		return Math.max(0, needHours - event.personalHours) * MS_PER_HOUR;
 	}
 	function communityEventPlayStartByMs(event, nowMs = Date.now()) {
 		let earliest;
@@ -1228,7 +2695,7 @@
 			if (target === void 0) continue;
 			const eta = estimateCommunityUnlockAt(event, target, nowMs);
 			if (eta === void 0) continue;
-			const needMs = Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR$1;
+			const needMs = Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR;
 			const startBy = eta.etaMs - needMs;
 			earliest = earliest === void 0 ? startBy : Math.min(earliest, startBy);
 		}
@@ -1239,7 +2706,7 @@
 		const isPersonalMet = isPersonalHoursMet(milestone, event.personalHours);
 		const isCommunityMet = isCommunityGateMet(milestone, event.communityHours);
 		if (isPersonalMet && isCommunityMet) return;
-		const needPlayMs = isPersonalMet ? 0 : Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR$1;
+		const needPlayMs = isPersonalMet ? 0 : Math.max(0, milestone.personalHoursRequired - event.personalHours) * MS_PER_HOUR;
 		if (isCommunityMet) return waitMs + needPlayMs;
 		const target = milestone.communityHoursRequired;
 		if (target === void 0) return;
@@ -1247,7 +2714,7 @@
 		if (eta === void 0) return;
 		return Math.max(waitMs + needPlayMs, eta.etaMs);
 	}
-	function communityEventClaimableArpInWearWindow(event, waitMs = 0, horizonMs = MS_PER_DAY$1, nowMs = Date.now()) {
+	function communityEventClaimableArpInWearWindow(event, waitMs = 0, horizonMs = MS_PER_DAY, nowMs = Date.now()) {
 		if (!event.isLive || !canEarnCommunityEventArp(event)) return 0;
 		let arp = 0;
 		for (const milestone of event.milestones) {
@@ -1345,20 +2812,20 @@
 		return next.length > COMMUNITY_SAMPLE_MAX ? next.slice(-96) : next;
 	}
 	function isSparseCommunityEventScrape(scraped, previous) {
-		return scraped.isLive && previous?.isLive === true && previous.milestones.length > 0 && scraped.milestones.length === 0;
+		return scraped.isLive && previous?.isLive === true && previous.milestones.length > 0 && scraped.milestones.length === 0 && isSameCommunityEvent(previous, scraped);
 	}
 	function mergeCommunityEventScrape(scraped, previous, options = {}) {
 		return previous && isSparseCommunityEventScrape(scraped, previous) ? previous : mergeLiveCommunityEventScrape(scraped, previous, options);
 	}
 	function mergeLiveCommunityEventScrape(scraped, previous, options = {}) {
-		if (!scraped.isLive) return markCommunityEventEnded(previous?.url === scraped.url ? {
+		if (!scraped.isLive) return markCommunityEventEnded(previous && isSameCommunityEvent(previous, scraped) ? {
 			...previous,
 			...scraped,
 			isLive: false,
 			pendingArp: 0
 		} : scraped);
 		const source = options.source ?? "visit";
-		const sameEvent = previous && (previous.url === scraped.url || previous.title !== void 0 && scraped.title !== void 0 && previous.title === scraped.title);
+		const sameEvent = previous && isSameCommunityEvent(previous, scraped) && !isCommunityEventProgressReset(scraped, previous);
 		const hasAsceHistory = Boolean(sameEvent) && previous?.communityHoursSource === "asce";
 		let samples = sameEvent ? [...previous.communityHoursSamples ?? []] : [];
 		if (!hasAsceHistory && scraped.communityHours !== void 0) samples = appendCommunityHoursSample(samples, scraped.communityHours, scraped.scrapedAt, source);
@@ -1941,1884 +3408,6 @@
 			});
 		});
 	}
-	function hasPendingAsceRefresh() {
-		return inflightLookup.promise !== void 0;
-	}
-	function isRecord$6(value) {
-		return typeof value === "object" && value !== null;
-	}
-	function isAsceCache(value) {
-		return isRecord$6(value) && typeof value.at === "string";
-	}
-	function gmGetJson(url) {
-		return new Promise((resolve) => {
-			_GM_xmlhttpRequest({
-				method: "GET",
-				url,
-				anonymous: true,
-				timeout: FETCH_TIMEOUT_MS,
-				onload: (response) => {
-					if (response.status < 200 || response.status >= 300) {
-						resolve(void 0);
-						return;
-					}
-					try {
-						resolve(JSON.parse(response.responseText));
-					} catch {
-						resolve(void 0);
-					}
-				},
-				onerror: () => {
-					resolve(void 0);
-				},
-				ontimeout: () => {
-					resolve(void 0);
-				}
-			});
-		});
-	}
-	async function loadAsceCache() {
-		const raw = await _GM.getValue(ASCE_CACHE_KEY, "");
-		if (typeof raw !== "string" || raw.length === 0) return { at: "" };
-		try {
-			const parsed = JSON.parse(raw);
-			return isAsceCache(parsed) ? parsed : { at: "" };
-		} catch {
-			return { at: "" };
-		}
-	}
-	async function peekAsceLastUpdatedAt() {
-		const cache = await loadAsceCache();
-		if (cache.error || !cache.feed?.samples.length) return;
-		return cache.feed.updatedAt ?? cache.feed.samples.at(-1)?.at;
-	}
-	async function saveAsceCache(cache) {
-		await _GM.setValue(ASCE_CACHE_KEY, JSON.stringify(cache));
-	}
-	function cacheAgeMs(cache) {
-		const at = Date.parse(cache.at);
-		return Number.isNaN(at) ? Number.POSITIVE_INFINITY : Date.now() - at;
-	}
-	function isCacheFresh(cache) {
-		if (!cache.at) return false;
-		const ttl = cache.error ? ASCE_ERROR_TTL_MS : ASCE_CACHE_TTL_MS;
-		return cacheAgeMs(cache) < ttl;
-	}
-	function communityEventSlug(url) {
-		try {
-			const parts = new URL(url, "https://na.alienwarearena.com").pathname.split("/").filter(Boolean);
-			const index = parts.indexOf("community-event");
-			return index === -1 ? void 0 : parts[index + 1];
-		} catch {
-			return;
-		}
-	}
-	function isAsceFeedForEvent(feed, eventUrl) {
-		const slug = communityEventSlug(eventUrl);
-		return slug !== void 0 && slug === feed.game;
-	}
-	function asceTimestampMs(timestamp) {
-		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
-		if (!match) return;
-		return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]));
-	}
-	function asceSlotMs(timestamp, hour) {
-		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
-		if (!match || hour < 0 || hour > 23) return;
-		const year = Number(match[1]);
-		const month = Number(match[2]);
-		const day = Number(match[3]);
-		return Date.UTC(year, month - 1, day, hour, 0, 0);
-	}
-	function parseAsceHourPoint(value) {
-		if (!isRecord$6(value)) return;
-		const hours = value.value;
-		const hour = value.hour;
-		const timestamp = value.timestamp;
-		if (typeof hours !== "number" || typeof hour !== "number" || typeof timestamp !== "string" || !Number.isFinite(hours) || hours < 0) return;
-		const scrapedMs = asceTimestampMs(timestamp);
-		const slotMs = asceSlotMs(timestamp, hour);
-		return scrapedMs === void 0 || slotMs === void 0 ? void 0 : {
-			slotMs,
-			hours,
-			scrapedMs
-		};
-	}
-	function parseAsceHours(raw) {
-		if (!Array.isArray(raw)) return { samples: [] };
-		const bySlot = new Map();
-		let latestScrapedMs = Number.NEGATIVE_INFINITY;
-		for (const row of raw) {
-			const parsed = parseAsceHourPoint(row);
-			if (!parsed) continue;
-			bySlot.set(parsed.slotMs, parsed.hours);
-			if (parsed.scrapedMs >= latestScrapedMs) latestScrapedMs = parsed.scrapedMs;
-		}
-		const samples = bySlot.keys().toArray().toSorted((left, right) => left - right).map((slotMs) => ({
-			at: new Date(slotMs).toISOString(),
-			hours: bySlot.get(slotMs) ?? 0
-		}));
-		return {
-			samples: samples.length > ASCE_SAMPLE_MAX ? samples.slice(-96) : samples,
-			...Number.isFinite(latestScrapedMs) && latestScrapedMs > Number.NEGATIVE_INFINITY && { updatedAt: new Date(latestScrapedMs).toISOString() }
-		};
-	}
-	function parseAsceArpReward(message) {
-		const arpAt = message.toUpperCase().indexOf(" ARP");
-		if (arpAt === -1) return 0;
-		const token = message.slice(0, arpAt).trim().split(" ").at(-1);
-		const reward = Number(token);
-		return Number.isFinite(reward) && reward > 0 ? reward : 0;
-	}
-	function byHoursAscending(left, right) {
-		return left.hours - right.hours;
-	}
-	function parseAsceGates(rows) {
-		if (!Array.isArray(rows)) return [];
-		const byHours = new Map();
-		for (const row of rows) {
-			if (!isRecord$6(row)) continue;
-			const hours = row.current_hours;
-			if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) continue;
-			const label = typeof row.milestone_message === "string" && row.milestone_message.trim().length > 0 ? row.milestone_message.trim() : `${hours.toLocaleString()}h`;
-			byHours.set(hours, {
-				hours,
-				arpReward: parseAsceArpReward(label),
-				label,
-				unlocked: row.unlocked === true
-			});
-		}
-		return byHours.values().toArray().toSorted(byHoursAscending);
-	}
-	function parseAsceConfig(raw) {
-		if (!isRecord$6(raw)) return {
-			gates: [],
-			unlockedHours: []
-		};
-		const game = typeof raw.game === "string" ? raw.game : void 0;
-		const goalHours = typeof raw.goal_hours === "number" && Number.isFinite(raw.goal_hours) ? raw.goal_hours : void 0;
-		const gates = [...parseAsceGates(raw.milestones), ...parseAsceGates(raw.stretch_goals)];
-		const uniqueGates = new Map(gates.map((gate) => [gate.hours, gate])).values().toArray().toSorted(byHoursAscending);
-		return {
-			...game && { game },
-			...goalHours !== void 0 && { goalHours },
-			gates: uniqueGates,
-			unlockedHours: uniqueGates.filter((gate) => gate.unlocked).map((gate) => gate.hours)
-		};
-	}
-	function requiresAsceGateRefresh(feed) {
-		return feed !== void 0 && (feed.gates === void 0 || feed.updatedAt === void 0);
-	}
-	async function fetchAsceFeed() {
-		const [hoursRaw, configRaw] = await Promise.all([gmGetJson(ASCE_HOURS_URL), gmGetJson(ASCE_CONFIG_URL)]);
-		const config = parseAsceConfig(configRaw);
-		const parsedHours = parseAsceHours(hoursRaw);
-		if (!config.game || parsedHours.samples.length === 0) return;
-		return {
-			game: config.game,
-			samples: parsedHours.samples,
-			unlockedHours: config.unlockedHours,
-			gates: config.gates,
-			...config.goalHours !== void 0 && { goalHours: config.goalHours },
-			...parsedHours.updatedAt !== void 0 && { updatedAt: parsedHours.updatedAt }
-		};
-	}
-	async function loadAsceCommunityFeed(options = {}) {
-		const cache = await loadAsceCache();
-		if (!options.force && isCacheFresh(cache) && (cache.error || !requiresAsceGateRefresh(cache.feed))) {
-			if (cache.error) return;
-			return cache.feed;
-		}
-		if (inflightLookup.promise !== void 0) return inflightLookup.promise;
-		const promise = (async () => {
-			const feed = await fetchAsceFeed();
-			const at = new Date().toISOString();
-			if (!feed) {
-				await saveAsceCache({
-					at,
-					error: true
-				});
-				return;
-			}
-			await saveAsceCache({
-				at,
-				feed
-			});
-			return feed;
-		})();
-		inflightLookup.promise = promise;
-		try {
-			return await promise;
-		} finally {
-			delete inflightLookup.promise;
-		}
-	}
-	function applyAsceUnlocks(milestones, unlockedHours) {
-		if (unlockedHours.length === 0) return milestones;
-		const unlocked = new Set(unlockedHours);
-		return milestones.map((milestone) => {
-			if (milestone.isCommunityUnlocked) return milestone;
-			const requiredHours = milestone.communityHoursRequired;
-			return requiredHours === void 0 || !unlocked.has(requiredHours) ? milestone : {
-				...milestone,
-				isCommunityUnlocked: true
-			};
-		});
-	}
-	function resolveCommunityHours(scraped, asceHours) {
-		if (scraped === void 0) return asceHours;
-		return asceHours === void 0 ? scraped : Math.max(scraped, asceHours);
-	}
-	function withLiveHoursSample(samples, event) {
-		if (event.communityHours === void 0) return samples;
-		const last = samples.at(-1);
-		if (!last || event.communityHours <= last.hours) return samples;
-		return [...samples, {
-			at: event.scrapedAt,
-			hours: event.communityHours
-		}];
-	}
-	function applyAsceFeedToEvent(event, feed) {
-		if (!event.isLive || !isAsceFeedForEvent(feed, event.url)) return;
-		const samples = withLiveHoursSample(feed.samples, event);
-		if (samples.length === 0) return;
-		const lastAsceHours = feed.samples.at(-1)?.hours;
-		const communityHours = resolveCommunityHours(event.communityHours, lastAsceHours);
-		const milestones = applySequentialCommunityAwards(applyCommunityHoursUnlocks(upsertCommunityEventMilestoneGates(applyAsceUnlocks(event.milestones, feed.unlockedHours), feed.gates ?? []), communityHours));
-		const next = {
-			...event,
-			milestones,
-			pendingArp: computePendingCommunityEventArp(event.personalHours, milestones, communityHours),
-			communityHoursSamples: samples,
-			communityHoursSource: "asce"
-		};
-		if (communityHours !== void 0) next.communityHours = communityHours;
-		if (next.communityHoursCap === void 0 && feed.goalHours !== void 0) next.communityHoursCap = feed.goalHours;
-		return next;
-	}
-	function asceEventSignature(event) {
-		const last = event.communityHoursSamples?.at(-1);
-		const waitingHours = event.milestones.filter((milestone) => !milestone.isAwarded && milestone.arpReward > 0).map((milestone) => milestone.communityHoursRequired ?? 0).join(",");
-		return [
-			event.communityHours ?? "",
-			event.pendingArp,
-			event.milestones.length,
-			waitingHours,
-			event.communityHoursSamples?.length ?? 0,
-			last?.hours ?? "",
-			last?.at ?? ""
-		].join("|");
-	}
-	function applyFeedIfLive(state, feed) {
-		const event = state.communityEvent;
-		if (!event?.isLive) return;
-		const next = applyAsceFeedToEvent(event, feed);
-		if (!next) return;
-		state.communityEvent = state.arpLog ? reconcileCommunityEventWithArpLog(next, state.arpLog) : next;
-	}
-	async function applyAsceCommunityHours(state) {
-		if (!state.communityEvent?.isLive) return;
-		const cache = await loadAsceCache();
-		if (cache.feed && !cache.error) applyFeedIfLive(state, cache.feed);
-		if (!isCacheFresh(cache)) {
-			loadAsceCommunityFeed();
-			return;
-		}
-		if (cache.error || !requiresAsceGateRefresh(cache.feed)) return;
-		const feed = await loadAsceCommunityFeed({ force: true });
-		if (feed) applyFeedIfLive(state, feed);
-	}
-	async function didRefreshAsceCommunityHours(state, options = {}) {
-		const event = state.communityEvent;
-		if (!event?.isLive) return false;
-		const before = asceEventSignature(event);
-		const feed = await loadAsceCommunityFeed({ force: options.force === true });
-		if (!feed) return false;
-		applyFeedIfLive(state, feed);
-		const next = state.communityEvent;
-		return next !== void 0 && asceEventSignature(next) !== before;
-	}
-	function isPartialSettings$1(value) {
-		return typeof value === "object" && !!value;
-	}
-	function mergeActivities(base, incoming) {
-		if (!incoming) return base;
-		const legacy = incoming;
-		const next = { ...base };
-		if (legacy.communityEvent && !legacy.dailyQuests) next.dailyQuests = {
-			enabled: legacy.communityEvent.enabled,
-			frequency: typeof legacy.communityEvent.frequency === "number" ? legacy.communityEvent.frequency : 1
-		};
-		for (const key of Object.keys(DEFAULT_ACTIVITIES)) {
-			const value = incoming[key];
-			if (!value) continue;
-			next[key] = {
-				enabled: value.enabled,
-				frequency: typeof value.frequency === "number" ? value.frequency : 1
-			};
-		}
-		return next;
-	}
-	function parseStoredTwitchLogins(value) {
-		if (!Array.isArray(value)) return;
-		return parsePreferredTwitchStreamers(value.filter((item) => typeof item === "string").join("\n"));
-	}
-	function applyTwitchStreamerLists(settings, parsed) {
-		const preferredLogins = parseStoredTwitchLogins(parsed.preferredTwitchStreamers);
-		if (preferredLogins) settings.preferredTwitchStreamers = preferredLogins;
-		const blockedLogins = parseStoredTwitchLogins(parsed.blockedTwitchStreamers);
-		if (blockedLogins) settings.blockedTwitchStreamers = blockedLogins;
-		if (typeof parsed.twitchTitlePreferPattern === "string") settings.twitchTitlePreferPattern = normalizeTwitchTitlePreferPattern(parsed.twitchTitlePreferPattern);
-		if (parsed.twitchPickRuleOrder !== void 0) settings.twitchPickRuleOrder = normalizeTwitchPickRuleOrder(parsed.twitchPickRuleOrder);
-	}
-	function applyVaultDiscountDismissedCycle(settings, value) {
-		if (typeof value !== "string") return;
-		if (value) settings.vaultDiscountDismissedCycle = value;
-		else delete settings.vaultDiscountDismissedCycle;
-	}
-	function applyParsedSettings(settings, parsed) {
-		settings.activities = mergeActivities(settings.activities, parsed.activities);
-		if (typeof parsed.pendingVaultPurchaseArp === "number") settings.pendingVaultPurchaseArp = parsed.pendingVaultPurchaseArp;
-		if (typeof parsed.manualFragments === "number") settings.manualFragments = parsed.manualFragments;
-		if (Array.isArray(parsed.manualArtifacts)) settings.manualArtifacts = parsed.manualArtifacts;
-		if (typeof parsed.preferScraped === "boolean") settings.preferScraped = parsed.preferScraped;
-		if (Array.isArray(parsed.slotCooldowns)) settings.slotCooldowns = parsed.slotCooldowns;
-		applyVaultDiscountDismissedCycle(settings, parsed.vaultDiscountDismissedCycle);
-		if (typeof parsed.marketplaceDiscountPriorityPending === "boolean") settings.marketplaceDiscountPriorityPending = parsed.marketplaceDiscountPriorityPending;
-		applyTwitchStreamerLists(settings, parsed);
-		if (typeof parsed.utcDailyEndBufferHours === "number") settings.utcDailyEndBufferHours = clampUtcDailyEndBufferHours(parsed.utcDailyEndBufferHours);
-		if (typeof parsed.browserNotifications === "boolean") settings.browserNotifications = parsed.browserNotifications;
-		if (typeof parsed.allowAccountActions === "boolean") settings.allowAccountActions = parsed.allowAccountActions;
-		if (typeof parsed.autoEquipArtifacts === "boolean") settings.autoEquipArtifacts = parsed.autoEquipArtifacts;
-		if (typeof parsed.achievementsEnabled === "boolean") settings.achievementsEnabled = parsed.achievementsEnabled;
-		settings.notificationTypes = mergeNotificationTypes(settings.notificationTypes, parsed.notificationTypes);
-	}
-	function mergeNotificationTypes(base, incoming) {
-		if (!incoming) return base;
-		const next = { ...base };
-		for (const key of NOTIFICATION_TYPE_KEYS) if (typeof incoming[key] === "boolean") next[key] = incoming[key];
-		return next;
-	}
-	function twitchLoginFromInput(value) {
-		let text = value.trim();
-		if (!text) return "";
-		text = text.replace(/^https?:\/\//i, "");
-		text = text.replace(/^(www\.)?twitch\.tv\//i, "");
-		text = text.replace(/^@/, "");
-		return (text.split(/[/?#]/, 1)[0] ?? "").trim().toLowerCase();
-	}
-	function parsePreferredTwitchStreamers(raw) {
-		const logins = [];
-		const seen = new Set();
-		for (const token of raw.split(/[\n,]+/)) {
-			const login = twitchLoginFromInput(token);
-			if (!login || seen.has(login)) continue;
-			seen.add(login);
-			logins.push(login);
-		}
-		return logins;
-	}
-	function normalizeTwitchTitlePreferPattern(raw) {
-		return raw.trim();
-	}
-	function compileTwitchTitlePreferRegex(pattern) {
-		const source = normalizeTwitchTitlePreferPattern(pattern);
-		if (!source) return;
-		try {
-			return new RegExp(source, "i");
-		} catch {
-			return;
-		}
-	}
-	function isTwitchPickRule(value) {
-		return typeof value === "string" && TWITCH_PICK_RULES.includes(value);
-	}
-	function normalizeTwitchPickRuleOrder(value) {
-		const ordered = [];
-		const seen = new Set();
-		if (Array.isArray(value)) for (const item of value) {
-			if (!isTwitchPickRule(item) || seen.has(item)) continue;
-			seen.add(item);
-			ordered.push(item);
-		}
-		for (const rule of DEFAULT_TWITCH_PICK_RULE_ORDER) {
-			if (seen.has(rule)) continue;
-			seen.add(rule);
-			if (rule === "preferred") {
-				ordered.unshift(rule);
-				continue;
-			}
-			ordered.push(rule);
-		}
-		return ordered;
-	}
-	function clampUtcDailyEndBufferHours(hours) {
-		return Number.isFinite(hours) ? Math.min(12, Math.max(0, hours)) : 1;
-	}
-	function utcDailyEndBufferMs(settings) {
-		return clampUtcDailyEndBufferHours(settings.utcDailyEndBufferHours) * MS_PER_HOUR;
-	}
-	async function getArtifactSettings() {
-		const raw = await _GM.getValue(SETTINGS_KEY$1);
-		const settings = {
-			...defaultArtifactSettings,
-			activities: { ...DEFAULT_ACTIVITIES },
-			manualArtifacts: [],
-			slotCooldowns: [],
-			preferredTwitchStreamers: [],
-			blockedTwitchStreamers: [],
-			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
-			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
-			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES }
-		};
-		if (!raw) return settings;
-		try {
-			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-			if (!isPartialSettings$1(parsedUnknown)) return settings;
-			applyParsedSettings(settings, parsedUnknown);
-		} catch (error) {
-			console.error("[Artifact Optimizer] Error parsing settings:", error);
-		}
-		return settings;
-	}
-	async function saveArtifactSettings(patch) {
-		const previous = await getArtifactSettings();
-		const next = {
-			...previous,
-			...patch,
-			activities: patch.activities ? {
-				...previous.activities,
-				...patch.activities
-			} : previous.activities,
-			notificationTypes: patch.notificationTypes ? {
-				...previous.notificationTypes,
-				...patch.notificationTypes
-			} : previous.notificationTypes,
-			utcDailyEndBufferHours: clampUtcDailyEndBufferHours(patch.utcDailyEndBufferHours ?? previous.utcDailyEndBufferHours)
-		};
-		await _GM.setValue(SETTINGS_KEY$1, JSON.stringify(next));
-		return next;
-	}
-	function findCooldownEntry(settings, position) {
-		return settings.slotCooldowns.find((entry) => entry.position === position);
-	}
-	function isShowroomSlotLocked(position, options = {}) {
-		return options.equippedSlotLocked ?? options.slotLocks?.[position] === true;
-	}
-	function showroomCooldownRemainingMs(settings, position, options = {}) {
-		return isShowroomSlotLocked(position, options) ? cooldownRemainingMs(settings, position, options.now) : 0;
-	}
-	function cooldownRemainingMs(settings, position, now = Date.now()) {
-		const entry = findCooldownEntry(settings, position);
-		if (!entry) return 0;
-		const changedAt = Date.parse(entry.changedAt);
-		return Number.isNaN(changedAt) ? 0 : Math.max(0, COOLDOWN_MS - (now - changedAt));
-	}
-	function hasElapsedShowroomLock(settings, slotLocks, now = Date.now()) {
-		if (!slotLocks) return false;
-		return [
-			1,
-			2,
-			3
-		].some((position) => {
-			return slotLocks[position] === true && findCooldownEntry(settings, position) !== void 0 && cooldownRemainingMs(settings, position, now) <= 0;
-		});
-	}
-	function areAllLockedSlotsElapsed(settings, slotLocks, now = Date.now()) {
-		if (!slotLocks) return false;
-		const locked = [
-			1,
-			2,
-			3
-		].filter((position) => slotLocks[position] === true);
-		if (locked.length === 0) return false;
-		return locked.every((position) => {
-			return findCooldownEntry(settings, position) !== void 0 && cooldownRemainingMs(settings, position, now) <= 0;
-		});
-	}
-	async function recordSlotChange(position, artifactInstanceId) {
-		const rest = (await getArtifactSettings()).slotCooldowns.filter((entry) => entry.position !== position);
-		const entry = {
-			position,
-			changedAt: new Date().toISOString()
-		};
-		if (artifactInstanceId !== void 0) entry.artifactInstanceId = artifactInstanceId;
-		rest.push(entry);
-		await saveArtifactSettings({ slotCooldowns: rest });
-	}
-	function isCompleteSlotLockMap(slotLocks) {
-		return SLOT_POSITIONS$1.every((position) => typeof slotLocks[position] === "boolean");
-	}
-	async function syncSlotLocksFromScrape(slotLocks, now = Date.now()) {
-		const previous = (await getArtifactSettings()).slotCooldowns;
-		const next = [];
-		for (const position of SLOT_POSITIONS$1) {
-			if (slotLocks[position] !== true) continue;
-			const existing = previous.find((entry) => entry.position === position);
-			if (existing) {
-				next.push(existing);
-				continue;
-			}
-			next.push({
-				position,
-				changedAt: new Date(now).toISOString(),
-				estimated: true
-			});
-		}
-		if (!isCompleteSlotLockMap(slotLocks)) {
-			for (const entry of previous) if (slotLocks[entry.position] !== false && next.every((row) => row.position === entry.position)) next.push(entry);
-		}
-		if (JSON.stringify(previous) !== JSON.stringify(next)) await saveArtifactSettings({ slotCooldowns: next });
-	}
-	function isNotificationTypeEnabled(settings, key) {
-		return settings.notificationTypes[key];
-	}
-	function areAccountActionsEnabled(settings) {
-		return settings.allowAccountActions;
-	}
-	function isAutoEquipEnabled(settings) {
-		return settings.allowAccountActions && settings.autoEquipArtifacts;
-	}
-	function areAchievementsEnabled(settings) {
-		return settings.achievementsEnabled;
-	}
-	function isArtifactSnapshot(value) {
-		if (typeof value !== "object" || !value) return false;
-		const v = value;
-		return Array.isArray(v.artifacts) && typeof v.fragments === "number";
-	}
-	async function loadSnapshot() {
-		const raw = await _GM.getValue(SNAPSHOT_KEY$1);
-		if (!raw) return;
-		try {
-			const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-			return isArtifactSnapshot(parsed) ? parsed : void 0;
-		} catch {
-			return;
-		}
-	}
-	async function saveSnapshot(snapshot) {
-		await _GM.setValue(SNAPSHOT_KEY$1, JSON.stringify(snapshot));
-	}
-	async function applySnapshotUpgrade(instanceId) {
-		const snapshot = await loadSnapshot();
-		if (!snapshot) return;
-		const current = snapshot.artifacts.find((artifact) => artifact.instanceId === instanceId);
-		if (!current || current.tier >= ArtifactTier.Interstellar) return snapshot;
-		const toTier = artifactTierAt(current.tier + 1);
-		if (toTier === void 0) return snapshot;
-		const family = getArtifactById(current.familyId);
-		const cost = current.upgradeCost ?? fragmentCostToUpgradeFrom(current.tier) ?? 0;
-		const upgraded = {
-			...current,
-			tier: toTier,
-			displayName: family ? displayNameFor(family, toTier) : current.displayName,
-			maxLevel: toTier === ArtifactTier.Interstellar
-		};
-		const nextCost = fragmentCostToUpgradeFrom(toTier);
-		if (nextCost === void 0) delete upgraded.upgradeCost;
-		else upgraded.upgradeCost = nextCost;
-		const next = {
-			...snapshot,
-			scrapedAt: new Date().toISOString(),
-			fragments: Math.max(0, snapshot.fragments - cost),
-			artifacts: snapshot.artifacts.map((artifact) => artifact.instanceId === instanceId ? upgraded : artifact)
-		};
-		await saveSnapshot(next);
-		return next;
-	}
-	function readFragmentBalance(document_) {
-		const fromPage = readPageFragmentBalance(document_);
-		if (fromPage !== void 0) return fromPage;
-		const text = documentBody(document_)?.textContent ?? "";
-		const match = /Fragments:\s*([\d,]+)/i.exec(text);
-		return match?.[1] ? Number(match[1].replaceAll(",", "")) : 0;
-	}
-	function readUsernameFrom(document_, pathHint) {
-		const pathMatch = /\/member\/([^/]+)\/artifacts/.exec(pathHint ?? location.pathname);
-		if (pathMatch?.[1]) return pathMatch[1];
-		const link = document_.querySelector("a[href*=\"/member/\"][href$=\"/artifacts\"]");
-		return (link ? /\/member\/([^/]+)\/artifacts/.exec(link.getAttribute("href") ?? "") : void 0)?.[1];
-	}
-	function readUsername() {
-		return readPageUsername() ?? readUsernameFrom(document);
-	}
-	function resolveShowroomUrl(username) {
-		const name = readUsername() ?? username;
-		if (name) return `/member/${encodeURIComponent(name)}/artifacts`;
-		return firstNonEmpty(document.querySelector("a[href*=\"/member/\"][href$=\"/artifacts\"]")?.pathname, USER_ARTIFACTS_ROOM_PATH);
-	}
-	function parseEquippedPosition(card) {
-		const unequip = card.parentElement?.querySelector("button[onclick*=\"unequipArtifact\"]");
-		if (!unequip) return;
-		const match = /unequipArtifact\s*\(\s*\d+\s*,\s*([123])\s*\)/.exec(unequip.getAttribute("onclick") ?? "");
-		return match?.[1] ? Number(match[1]) : void 0;
-	}
-	function normalizeName(value) {
-		return value.replaceAll(/\s+/g, " ").trim().toLowerCase();
-	}
-	function isShowcaseSlotLocked(slot) {
-		return !slot.querySelector(":scope i.fa-lock-open, :scope i.fa-unlock") && Boolean(slot.querySelector(":scope i.fa-lock"));
-	}
-	function scrapeShowcaseSlots(document_) {
-		const root = document_.querySelector(".slots");
-		const slots = root ? [...root.querySelectorAll(":scope > .slot")] : [...document_.querySelectorAll(".slot")];
-		const result = [];
-		let position = 1;
-		for (const slot of slots) {
-			if (position > 3) break;
-			const displayName = ((slot.querySelector(":scope .slot-front img") ?? slot.querySelector(":scope img"))?.alt ?? "").trim();
-			if (!displayName || /^artifact$/i.test(displayName)) {
-				position = position + 1;
-				continue;
-			}
-			result.push({
-				position,
-				displayName,
-				isLocked: isShowcaseSlotLocked(slot)
-			});
-			position = position + 1;
-		}
-		return result;
-	}
-	function applyShowcaseEquips(artifacts, showcase) {
-		const slotLocks = {
-			1: false,
-			2: false,
-			3: false
-		};
-		for (const slot of showcase) {
-			slotLocks[slot.position] = slot.isLocked;
-			const match = artifacts.find((artifact) => normalizeName(artifact.displayName) === normalizeName(slot.displayName));
-			if (!match) continue;
-			match.equippedPosition = slot.position;
-			match.slotLocked = slot.isLocked;
-		}
-		return slotLocks;
-	}
-	function parseFooterTier(card) {
-		const tip = card.querySelector("img[data-original-title]")?.dataset.originalTitle ?? "";
-		const tierLabel = /(Weapon|Clothing|Power|Language|Precious Gems|Tech|Knowledge|Social|Architecture)\s*-\s*(Rust|Bronze|Silver|Gold|Platinum|Interstellar)/i.exec(tip)?.[2]?.toLowerCase();
-		if (!tierLabel) return;
-		return {
-			rust: ArtifactTier.Rust,
-			bronze: ArtifactTier.Bronze,
-			silver: ArtifactTier.Silver,
-			gold: ArtifactTier.Gold,
-			platinum: ArtifactTier.Platinum,
-			interstellar: ArtifactTier.Interstellar
-		}[tierLabel];
-	}
-	function scrapeShowroomFromDocument(document_, pathHint) {
-		const cards = document_.querySelectorAll("a.artifact-list-item.change-artifact-modal");
-		const artifacts = [];
-		for (const card of cards) {
-			const instanceId = Number(card.dataset.id);
-			if (Number.isNaN(instanceId)) continue;
-			const displayName = (card.dataset.title ?? "").trim();
-			if (!displayName) continue;
-			const resolved = resolveArtifactByDisplayName(displayName);
-			const footerTier = parseFooterTier(card);
-			const tier = resolved?.tier ?? footerTier;
-			if (tier === void 0 || !resolved) {
-				console.warn("[Artifact Optimizer] Unrecognized artifact:", displayName);
-				continue;
-			}
-			const upgradeCostRaw = card.dataset.upgradeCost;
-			const parsedUpgradeCost = upgradeCostRaw === void 0 || upgradeCostRaw === "" ? void 0 : Number(upgradeCostRaw);
-			const upgradeCost = parsedUpgradeCost === void 0 || Number.isNaN(parsedUpgradeCost) ? void 0 : parsedUpgradeCost;
-			const isMaxLevel = card.dataset.maxLevel === "true" || card.dataset.maxLevel === "1" || upgradeCost === 0;
-			const owned = {
-				instanceId,
-				familyId: resolved.definition.id,
-				displayName,
-				tier,
-				category: resolved.definition.category,
-				maxLevel: isMaxLevel,
-				perkDescription: card.dataset.descriptionPerk ?? ""
-			};
-			if (upgradeCost !== void 0) owned.upgradeCost = upgradeCost;
-			const equippedPosition = parseEquippedPosition(card);
-			if (equippedPosition !== void 0) owned.equippedPosition = equippedPosition;
-			artifacts.push(owned);
-		}
-		const slotLocks = applyShowcaseEquips(artifacts, scrapeShowcaseSlots(document_));
-		return {
-			scrapedAt: new Date().toISOString(),
-			username: readUsernameFrom(document_, pathHint),
-			fragments: readFragmentBalance(document_),
-			artifacts,
-			slotLocks
-		};
-	}
-	function scrapeShowroom() {
-		return scrapeShowroomFromDocument(document, location.pathname);
-	}
-	function isShowroomDocumentReady(document_) {
-		return Boolean(document_.querySelector("a.artifact-list-item.change-artifact-modal, #weapon-section"));
-	}
-	async function waitForShowroomDocument(timeoutMs = 12e3) {
-		if (isShowroomDocumentReady(document)) return;
-		await new Promise((resolve) => {
-			let isSettled = false;
-			const observer = new MutationObserver(() => {
-				if (isShowroomDocumentReady(document)) finish();
-			});
-			const timer = setTimeout(finish, timeoutMs);
-			function finish() {
-				if (isSettled) return;
-				isSettled = true;
-				observer.disconnect();
-				clearTimeout(timer);
-				resolve();
-			}
-			observer.observe(document.documentElement, {
-				childList: true,
-				subtree: true
-			});
-		});
-	}
-	async function scrapeAndPersist() {
-		if (!isShowroomDocumentReady(document)) await waitForShowroomDocument();
-		if (!isShowroomDocumentReady(document)) {
-			const existing = await loadSnapshot();
-			if (existing) return existing;
-		}
-		const snapshot = scrapeShowroom();
-		if (snapshot.artifacts.length === 0) {
-			const existing = await loadSnapshot();
-			if (existing && existing.artifacts.length > 0) return existing;
-		}
-		await saveSnapshot(snapshot);
-		await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
-		return snapshot;
-	}
-	function isArtifactsShowroomPage() {
-		const pathname = location.pathname;
-		return /\/member\/[^/]+\/artifacts\/?$/.test(pathname) || /\/user-artifacts-room\/?$/.test(pathname);
-	}
-	function parseRedeemableArpText(text) {
-		const match = /Redeemable ARP:\s*([\d,]+)/i.exec(text);
-		if (!match?.[1]) return;
-		const value = Number(match[1].replaceAll(",", ""));
-		return Number.isFinite(value) ? value : void 0;
-	}
-	function scrapeRedeemableArpFromDocument(document_) {
-		return readPageRedeemableArp(document_) ?? parseRedeemableArpText(pageText(document_));
-	}
-	function applyRedeemableArpFromDocument(next, document_) {
-		const arp = scrapeRedeemableArpFromDocument(document_);
-		if (arp === void 0) return;
-		next.arpLog = {
-			scrapedAt: next.arpLog?.scrapedAt ?? new Date().toISOString(),
-			recent: next.arpLog?.recent ?? [],
-			...next.arpLog,
-			redeemableArp: arp
-		};
-	}
-	function parseArpAmount(text) {
-		const value = Number(text.replaceAll(",", "").replace(/^\+/, ""));
-		return Number.isFinite(value) ? value : void 0;
-	}
-	function scrapeArpLogRowsFromTable(document_) {
-		const entries = [];
-		for (const row of document_.querySelectorAll(ARP_LOG_ROW_SELECTOR)) {
-			const cols = [...row.children].map((element) => element.textContent.replaceAll(/\s+/g, " ").trim());
-			const date = cols.find((col) => ARP_LOG_DATE_RE.test(col));
-			const arpText = cols.findLast((col) => col !== date && ARP_LOG_AMOUNT_RE.test(col));
-			const action = cols.find((col) => col.length > 0 && col !== date && col !== arpText && !ARP_LOG_TOGGLE_RE.test(col));
-			if (!action || arpText === void 0) continue;
-			const arp = parseArpAmount(arpText);
-			if (arp === void 0) continue;
-			const entry = {
-				action,
-				arp
-			};
-			if (date) entry.date = date;
-			entries.push(entry);
-		}
-		return entries;
-	}
-	function scrapeArpLogRowsFromText(body) {
-		const actionNames = [
-			"Time On Site",
-			"Game Prize",
-			"Daily Login Calendar",
-			"Daily Login Streak",
-			"Discord Poll",
-			"Steam Community Event Reward",
-			"Steam Quest",
-			"Steam Quests",
-			"Twitch Passive",
-			"Watch Twitch",
-			"Community Event",
-			"Forum Post",
-			"Giveaway",
-			"Battle Pass Reward",
-			"Battle Pass",
-			"Quest"
-		].join("|");
-		const rowPattern = new RegExp(String.raw`(${actionNames})\s+(\d+)\s+(\d{4}-\d{2}-\d{2})`, "gi");
-		const entries = [];
-		for (const match of body.matchAll(rowPattern)) {
-			const entry = {
-				action: match[1] ?? "Unknown",
-				arp: Number(match[2])
-			};
-			if (match[3]) entry.date = match[3];
-			entries.push(entry);
-		}
-		return entries;
-	}
-	function isArpLogDocumentReady(document_) {
-		return Boolean(documentBody(document_)) && Boolean(document_.querySelector(`${ARP_LOG_ROW_SELECTOR}, ${ARP_LOG_AFTER_ROWS_SELECTOR}`));
-	}
-	function arpLogSignature(document_) {
-		return isArpLogDocumentReady(document_) ? scrapeArpLogFromDocument(document_).recent.map((entry) => `${entry.date ?? ""}|${entry.action}|${entry.arp}`).join(";") : "";
-	}
-	async function waitForArpLogDocument(timeoutMs = 12e3) {
-		if (isArpLogDocumentReady(document)) return;
-		await new Promise((resolve) => {
-			let isSettled = false;
-			const observer = new MutationObserver(() => {
-				if (isArpLogDocumentReady(document)) finish();
-			});
-			const timer = setTimeout(finish, timeoutMs);
-			function finish() {
-				if (isSettled) return;
-				isSettled = true;
-				observer.disconnect();
-				clearTimeout(timer);
-				resolve();
-			}
-			observer.observe(document.documentElement, {
-				childList: true,
-				subtree: true
-			});
-		});
-	}
-	function scrapeArpLogFromDocument(document_) {
-		const body = pageText(document_);
-		const state = {
-			scrapedAt: new Date().toISOString(),
-			recent: []
-		};
-		const redeemableArp = parseRedeemableArpText(body);
-		if (redeemableArp !== void 0) state.redeemableArp = redeemableArp;
-		const lifetime = /Lifetime ARP:\s*([\d,]+)/i.exec(body);
-		if (lifetime?.[1]) state.lifetimeArp = Number(lifetime[1].replaceAll(",", ""));
-		const todayTotal = /Total ARP earned today:\s*([\d,]+)/i.exec(body);
-		if (todayTotal?.[1]) state.todayDelta = Number(todayTotal[1].replaceAll(",", ""));
-		else {
-			const plusMatch = /Redeemable ARP:[\s\S]{0,80}?\+\s*([\d,]+)/i.exec(body);
-			if (plusMatch?.[1]) state.todayDelta = Number(plusMatch[1].replaceAll(",", ""));
-		}
-		const fromTable = scrapeArpLogRowsFromTable(document_);
-		state.recent = fromTable.length > 0 ? fromTable : scrapeArpLogRowsFromText(body);
-		return state;
-	}
-	function mergeArpLogScrapedAt(scraped, previous) {
-		if (scraped.recent.length > 0) return scraped.scrapedAt;
-		return previous.recent.length > 0 ? previous.scrapedAt : ARP_LOG_UNSEEN_SCRAPED_AT;
-	}
-	function mergeArpLogScrape(scraped, previous) {
-		if (!previous) return scraped.recent.length === 0 ? {
-			...scraped,
-			scrapedAt: ARP_LOG_UNSEEN_SCRAPED_AT
-		} : scraped;
-		const seen = new Set();
-		const recent = [];
-		for (const entry of [...scraped.recent, ...previous.recent]) {
-			const key = `${entry.date ?? ""}|${entry.action}|${entry.arp}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			recent.push(entry);
-		}
-		recent.sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""));
-		const redeemableArp = scraped.redeemableArp ?? previous.redeemableArp;
-		const lifetimeArp = scraped.lifetimeArp ?? previous.lifetimeArp;
-		const todayDelta = scraped.todayDelta ?? previous.todayDelta;
-		return {
-			scrapedAt: mergeArpLogScrapedAt(scraped, previous),
-			...redeemableArp !== void 0 && { redeemableArp },
-			...lifetimeArp !== void 0 && { lifetimeArp },
-			...todayDelta !== void 0 && { todayDelta },
-			recent
-		};
-	}
-	function serializePostBody(body, encoding) {
-		if (encoding === "json") return JSON.stringify(body);
-		const parameters = new URLSearchParams();
-		for (const [key, value] of Object.entries(body)) {
-			if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") continue;
-			parameters.set(key, String(value));
-		}
-		return parameters.toString();
-	}
-	function resultFromResponse(status, parsed) {
-		if (status < 200 || status >= 300) {
-			const result = {
-				ok: false,
-				status,
-				error: parsed?.message ?? `Request failed (${status})`
-			};
-			if (parsed?.message) result.message = parsed.message;
-			return result;
-		}
-		if (parsed?.success === false) {
-			const result = {
-				ok: false,
-				status,
-				error: parsed.message ?? "Request rejected (slot may be on 24h cooldown or already set)."
-			};
-			if (parsed.message) result.message = parsed.message;
-			return result;
-		}
-		const result = {
-			ok: true,
-			status
-		};
-		if (parsed?.message) result.message = parsed.message;
-		return result;
-	}
-	async function postRequest(path, body, encoding) {
-		try {
-			const response = await fetch(path, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-					Accept: "application/json, text/javascript, */*; q=0.01",
-					"X-Requested-With": "XMLHttpRequest"
-				},
-				body: serializePostBody(body, encoding)
-			});
-			const text = await response.text();
-			let parsed;
-			try {
-				parsed = JSON.parse(text);
-			} catch {
-				parsed = void 0;
-			}
-			return resultFromResponse(response.status, parsed);
-		} catch (error) {
-			return {
-				ok: false,
-				status: 0,
-				error: error instanceof Error ? error.message : "Network error"
-			};
-		}
-	}
-	async function postJson(path, body) {
-		return postRequest(path, body, "json");
-	}
-	async function postForm(path, body) {
-		return postRequest(path, body, "form");
-	}
-	async function equipArtifact(artifactId, position) {
-		const result = await postJson("/change-user-artifacts", {
-			artifactId,
-			position
-		});
-		if (result.ok) await recordSlotChange(position, artifactId);
-		return result;
-	}
-	async function upgradeArtifact(artifactId) {
-		return postJson("/upgrade-user-artifact", { artifactId });
-	}
-	async function claimBattlePassReward(path, body = {}) {
-		return postForm(path, body);
-	}
-	async function startBattlePassReward(path, body = {}) {
-		return postForm(path, body);
-	}
-	function pickStuckLockNudgeTarget(artifacts) {
-		const maxed = artifacts.filter((artifact) => artifact.maxLevel || artifact.upgradeCost === 0);
-		if (maxed.length === 0) return;
-		const target = maxed.find((artifact) => /warrior script/i.test(artifact.displayName)) ?? maxed[0];
-		if (!target) return;
-		return {
-			instanceId: target.instanceId,
-			displayName: target.displayName
-		};
-	}
-	async function nudgeStuckSlotLocks(artifacts) {
-		const target = pickStuckLockNudgeTarget(artifacts);
-		if (!target) {
-			console.info("[Artifact Optimizer] Stuck-lock nudge skipped — no maxed 0-frag artifact");
-			return;
-		}
-		const result = await upgradeArtifact(target.instanceId);
-		console.info("[Artifact Optimizer] Stuck-lock nudge", {
-			name: target.displayName,
-			id: target.instanceId,
-			ok: result.ok,
-			message: result.message ?? result.error
-		});
-		return result;
-	}
-	async function applyLoadout(targets, currentlyEquipped) {
-		const results = [];
-		const applied = [];
-		for (const target of targets) {
-			if (currentlyEquipped.some((c) => c.artifactId === target.artifactId && c.position === target.position)) continue;
-			const equipResult = await equipArtifact(target.artifactId, target.position);
-			results.push(equipResult);
-			if (!equipResult.ok) return {
-				results,
-				allOk: false,
-				applied
-			};
-			applied.push(target);
-		}
-		return {
-			results,
-			allOk: results.every((result) => result.ok),
-			applied
-		};
-	}
-	function battlePassSeasonId(href) {
-		if (!href) return;
-		const match = BATTLE_PASS_SEASON_RE.exec(href);
-		if (!match?.[1]) return;
-		const seasonId = Number(match[1]);
-		return Number.isSafeInteger(seasonId) && seasonId > 0 ? seasonId : void 0;
-	}
-	function battlePassControlCenterPath(href) {
-		const seasonId = battlePassSeasonId(href);
-		return seasonId === void 0 ? void 0 : `/control-center/battle-pass/${seasonId}`;
-	}
-	function highestBattlePassSeasonId(document_, selector) {
-		let newest;
-		for (const node of document_.querySelectorAll(selector)) {
-			const seasonId = battlePassSeasonId(node.getAttribute("href") ?? void 0);
-			if (seasonId === void 0) continue;
-			if (newest === void 0 || seasonId > newest) newest = seasonId;
-		}
-		return newest;
-	}
-	function battlePassPathFromDocument(document_) {
-		if (!document_) return;
-		const seasonId = highestBattlePassSeasonId(document_, "a.um-nav-link[href*=\"/battle-pass/\"]") ?? highestBattlePassSeasonId(document_, ".bp-widget a[href*=\"/battle-pass/\"]") ?? highestBattlePassSeasonId(document_, "a[href*=\"/battle-pass/\"]");
-		return seasonId === void 0 ? void 0 : `/control-center/battle-pass/${seasonId}`;
-	}
-	function newerBattlePassPath(current, document_) {
-		const linked = battlePassPathFromDocument(document_);
-		const linkedId = battlePassSeasonId(linked);
-		const currentId = battlePassSeasonId(current);
-		if (linked && linkedId !== void 0 && (currentId === void 0 || linkedId > currentId)) return linked;
-		return current;
-	}
-	function isPublicBattlePassSeasonPage(options) {
-		if (!options.ok || isLoginUrl(options.finalUrl)) return false;
-		return /class=["'][^"']*\bbp-(?:landing|popup)\b/.test(options.html);
-	}
-	function isLoginUrl(finalUrl) {
-		try {
-			const pathname = new URL(finalUrl, "https://www.alienwarearena.com").pathname;
-			return pathname === "/login" || pathname.startsWith("/login/");
-		} catch {
-			return false;
-		}
-	}
-	async function isLivePublicBattlePassSeason(seasonId) {
-		const response = await fetch(`/battle-pass/${seasonId}`, { headers: { Accept: "text/html" } });
-		const html = response.ok ? await response.text() : "";
-		return isPublicBattlePassSeasonPage({
-			ok: response.ok,
-			finalUrl: response.url || `/battle-pass/${seasonId}`,
-			html
-		});
-	}
-	async function newestLiveSeasonId(startId, isLiveSeason) {
-		const lastId = startId + BATTLE_PASS_SEASON_LOOKAHEAD;
-		let newest;
-		const scan = async (seasonId) => {
-			if (seasonId > lastId) return newest;
-			try {
-				if (await isLiveSeason(seasonId)) newest = seasonId;
-				else if (newest !== void 0) return newest;
-			} catch {
-				return newest;
-			}
-			return scan(seasonId + 1);
-		};
-		return scan(startId);
-	}
-	async function discoverBattlePassPath(options = {}) {
-		const shouldRememberPath = options.isLiveSeason === void 0;
-		if (shouldRememberPath && options.force !== true && battlePassPathCache.path && Date.now() - battlePassPathCache.at < BATTLE_PASS_PATH_CACHE_MS) return battlePassPathCache.path;
-		const hintedIds = [
-			battlePassSeasonId(options.knownUrl),
-			battlePassSeasonId(battlePassPathFromDocument(options.hintDocument)),
-			battlePassSeasonId(battlePassPathFromDocument(document)),
-			battlePassSeasonId(location.pathname)
-		].filter((seasonId) => seasonId !== void 0);
-		const newest = await newestLiveSeasonId(hintedIds.length > 0 ? Math.max(...hintedIds) : 1, options.isLiveSeason ?? isLivePublicBattlePassSeason);
-		const path = newest === void 0 ? battlePassControlCenterPath(options.knownUrl) : `/control-center/battle-pass/${newest}`;
-		if (shouldRememberPath && path) {
-			battlePassPathCache.at = Date.now();
-			battlePassPathCache.path = path;
-		}
-		return path;
-	}
-	function isStaticBattlePassPreview(document_) {
-		return Boolean(document_.querySelector(".bp-landing--static, .bp-landing__login-prompt") && !document_.querySelector(".bp-popup__claim-btn, .bp-popup__claimed, form[data-claim-form]"));
-	}
-	function hasBattlePassClaimUi(document_) {
-		return Boolean(document_.querySelector(".bp-popup__claim-btn, .bp-popup__claimed") ?? /Ready to claim/i.test(documentBody(document_)?.textContent ?? ""));
-	}
-	function hasBattlePassStartUi(document_) {
-		return Boolean(document_.querySelector(".bp-header__start-btn, .bp-widget__start-form, .bp-widget__recap--start"));
-	}
-	function isFormElement(node) {
-		if (!node) return false;
-		return ("tag" in node && typeof node.tag === "string" ? node.tag : node.tagName).toLowerCase() === "form";
-	}
-	function battlePassStartForm(document_) {
-		const fromWidget = document_.querySelector(".bp-widget__start-form");
-		if (isFormElement(fromWidget)) return fromWidget;
-		const fromButton = document_.querySelector(".bp-header__start-btn")?.closest("form");
-		return isFormElement(fromButton) ? fromButton : void 0;
-	}
-	function scrapeBattlePassStartTarget(document_) {
-		const form = battlePassStartForm(document_);
-		if (!form) return;
-		const trimmedPath = form.getAttribute("action")?.trim();
-		if (!trimmedPath) return;
-		const csrfToken = form.querySelector("input[name=\"_csrf_token\"]")?.value;
-		const target = { startPath: trimmedPath };
-		if (csrfToken) target.csrfToken = csrfToken;
-		const body = {};
-		for (const input of form.querySelectorAll("input[name]")) {
-			const name = input.getAttribute("name")?.trim() ?? ("name" in input && typeof input.name === "string" ? input.name.trim() : "");
-			if (!name || name === "_csrf_token") continue;
-			body[name] = "value" in input && (typeof input.value === "string" || typeof input.value === "number") ? String(input.value) : "";
-		}
-		if (Object.keys(body).length > 0) target.body = body;
-		return target;
-	}
-	function resolveBattlePassUrl(document_, pageUrl) {
-		return battlePassControlCenterPath(pageUrl) ?? battlePassPathFromDocument(document_) ?? battlePassControlCenterPath(location.pathname);
-	}
-	function scrapeBattlePassTokens(state, document_, body) {
-		const tokensMatch = /BATTLE TOKENS\s*([\d,]+)\s*\/\s*([\d,]+)/i.exec(body);
-		if (tokensMatch?.[1] && tokensMatch[2]) {
-			state.tokens = Number(tokensMatch[1].replaceAll(",", ""));
-			state.tokensMax = Number(tokensMatch[2].replaceAll(",", ""));
-		}
-		const tokenCount = numberFromElement(document_, ".bp-header__token-count");
-		const tokenTotal = numberFromElement(document_, ".bp-header__token-total");
-		if (tokenCount !== void 0) state.tokens = tokenCount;
-		if (tokenTotal !== void 0) state.tokensMax = tokenTotal;
-	}
-	function scrapeBattlePassFromDocument(document_, pageUrl) {
-		if (isStaticBattlePassPreview(document_)) return;
-		const url = resolveBattlePassUrl(document_, pageUrl);
-		if (!url) return;
-		if (hasBattlePassStartUi(document_)) {
-			const state = {
-				readyToClaim: 0,
-				readyToClaimArp: 0,
-				needsStart: true,
-				url,
-				scrapedAt: new Date().toISOString()
-			};
-			const startTarget = scrapeBattlePassStartTarget(document_);
-			if (startTarget) state.startTarget = startTarget;
-			scrapeBattlePassTokens(state, document_, pageText(document_));
-			applyBattlePassEnd(state, document_);
-			return state;
-		}
-		const body = pageText(document_);
-		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
-		if ((body.match(/Ready to claim/gi) ?? []).length === 0 && popups.length === 0) return;
-		if (!hasBattlePassClaimUi(document_)) return;
-		const readyClaims = listReadyClaimsFromDocument(document_);
-		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
-		const arpTrack = countBattlePassArpTrack(document_);
-		const state = {
-			readyToClaim,
-			readyToClaimArp,
-			lockedArpBoosts: arpTrack.lockedArp,
-			claimedArpBoosts: arpTrack.claimedArp,
-			url,
-			scrapedAt: new Date().toISOString()
-		};
-		if (readyClaims.length > 0) state.readyClaims = readyClaims;
-		scrapeBattlePassTokens(state, document_, body);
-		applyBattlePassEnd(state, document_);
-		return state;
-	}
-	function numberFromElement(document_, selector) {
-		const raw = document_.querySelector(selector)?.textContent.replaceAll(",", "").trim();
-		if (!raw || !/^\d+$/.test(raw)) return;
-		return Number(raw);
-	}
-	function battlePassEndsAtFromDocument(document_) {
-		const raw = document_.querySelector(".bp-header__countdown[data-countdown], .bp-widget__countdown[data-countdown]")?.dataset.countdown?.trim();
-		if (!raw) return;
-		const endsAt = Date.parse(raw);
-		return Number.isNaN(endsAt) ? void 0 : new Date(endsAt).toISOString();
-	}
-	function applyBattlePassEnd(state, document_) {
-		const absolute = battlePassEndsAtFromDocument(document_);
-		if (absolute) state.endsAt = absolute;
-		applyBattlePassCountdown(state, pageText(document_));
-	}
-	function applyBattlePassCountdown(state, body) {
-		const endsMatch = BATTLE_PASS_ENDS_RE.exec(body);
-		if (!endsMatch?.[1]) return;
-		const raw = endsMatch[1].replaceAll(/\s+/g, " ").trim();
-		state.endsInText = raw;
-		const remaining = parseBattlePassCountdownMs(raw);
-		if (remaining !== void 0 && !state.endsAt) state.endsAt = new Date(Date.now() + remaining).toISOString();
-	}
-	function parseBattlePassCountdownMs(text) {
-		const parts = text.trim().split(":").map((part) => Number(part.trim())).filter((part) => Number.isFinite(part));
-		if (parts.length < 3 || parts.length > 4) return;
-		const seconds = parts.at(-1) ?? 0;
-		const minutes = parts.at(-2) ?? 0;
-		const hours = parts.at(-3) ?? 0;
-		return ((((parts.length === 4 ? parts[0] ?? 0 : 0) * 24 + hours) * 60 + minutes) * 60 + seconds) * 1e3;
-	}
-	function battlePassRemainingMs(battlePass, now = Date.now()) {
-		if (!battlePass) return;
-		if (battlePass.endsAt) {
-			const endsAt = Date.parse(battlePass.endsAt);
-			if (!Number.isNaN(endsAt)) return Math.max(0, endsAt - now);
-		}
-		if (!battlePass.endsInText || !battlePass.scrapedAt) return;
-		const parsed = parseBattlePassCountdownMs(battlePass.endsInText);
-		const scrapedAt = Date.parse(battlePass.scrapedAt);
-		return parsed === void 0 || Number.isNaN(scrapedAt) ? void 0 : Math.max(0, parsed - (now - scrapedAt));
-	}
-	function mergeBattlePassScrape(scraped, previous) {
-		const scrapedId = battlePassSeasonId(scraped.url);
-		const previousId = battlePassSeasonId(previous?.url);
-		if (previous && scrapedId !== void 0 && previousId !== void 0 && scrapedId < previousId) return previous;
-		if (scraped.endsAt || !previous?.endsAt) return scraped;
-		const merged = {
-			...scraped,
-			endsAt: previous.endsAt
-		};
-		if (!merged.endsInText && previous.endsInText) merged.endsInText = previous.endsInText;
-		return merged;
-	}
-	function mergeBattlePassLiveScrape(live, previous) {
-		if (!previous) return live;
-		const liveAt = Date.parse(live.scrapedAt);
-		const previousAt = Date.parse(previous.scrapedAt);
-		if (!Number.isNaN(liveAt) && !Number.isNaN(previousAt) && liveAt < previousAt) return previous;
-		const liveId = battlePassSeasonId(live.url);
-		const previousId = battlePassSeasonId(previous.url);
-		if (liveId !== void 0 && previousId !== void 0 && liveId === previousId && live.readyToClaim > previous.readyToClaim && !Number.isNaN(liveAt) && !Number.isNaN(previousAt) && liveAt - previousAt < LIVE_SCRAPE_CLAIM_RESURRECT_MS) return previous;
-		return mergeBattlePassScrape(live, previous);
-	}
-	function applyBattlePassEndFromDocument(next, document_) {
-		if (!next.battlePass) return;
-		const battlePass = { ...next.battlePass };
-		applyBattlePassEnd(battlePass, document_);
-		next.battlePass = battlePass;
-	}
-	function applyBattlePassStartHintFromDocument(next, document_) {
-		if (!hasBattlePassStartUi(document_)) return;
-		const scraped = scrapeBattlePassFromDocument(document_, next.battlePass?.url ?? location.pathname);
-		if (!scraped?.needsStart) return;
-		next.battlePass = mergeBattlePassScrape(scraped, next.battlePass);
-	}
-	function listReadyClaimsFromDocument(document_) {
-		const claims = [];
-		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
-		for (const popup of popups) {
-			if (!(popup instanceof HTMLElement)) continue;
-			if (!(popup.dataset.milestoneId ?? "")) continue;
-			claims.push(...readyClaimsFromPopup(popup));
-		}
-		return uniqueReadyClaims(claims);
-	}
-	function readyClaimFromButton(button, popup) {
-		const form = button.closest("form");
-		const trimmedPath = form?.getAttribute("action")?.trim();
-		const claimPath = trimmedPath === "" ? void 0 : trimmedPath;
-		const csrfToken = form?.querySelector("input[name=\"_csrf_token\"]")?.value;
-		const claim = {
-			milestoneId: (form instanceof HTMLElement ? form.dataset.milestoneId : void 0) ?? popup.dataset.milestoneId ?? "",
-			isArp: isArpClaimPopup(popup)
-		};
-		if (claimPath) claim.claimPath = claimPath;
-		if (csrfToken) claim.csrfToken = csrfToken;
-		if (!claimPath) claim.body = {
-			...datasetRecord(popup),
-			...datasetRecord(button)
-		};
-		return claim;
-	}
-	function readyClaimsFromPopup(popup) {
-		return [...popup.querySelectorAll(".bp-popup__claim-btn")].flatMap((button) => {
-			return button instanceof HTMLElement ? [readyClaimFromButton(button, popup)] : [];
-		});
-	}
-	function countBattlePassClaims(document_) {
-		const readyClaims = listReadyClaimsFromDocument(document_);
-		if (readyClaims.length > 0) return {
-			readyToClaim: readyClaims.length,
-			readyToClaimArp: readyClaims.filter((claim) => claim.isArp).length
-		};
-		if (document_.querySelectorAll(".bp-popup[data-milestone-id]").length > 0) return {
-			readyToClaim: 0,
-			readyToClaimArp: 0
-		};
-		const legacy = (pageText(document_).match(/Ready to claim/gi) ?? []).length;
-		return {
-			readyToClaim: legacy,
-			readyToClaimArp: legacy
-		};
-	}
-	function countBattlePassArpTrack(document_) {
-		let readyArp = 0;
-		let claimedArp = 0;
-		let lockedArp = 0;
-		for (const node of document_.querySelectorAll(".bp-popup[data-milestone-id]")) {
-			if (!(node instanceof HTMLElement) || !isArpClaimPopup(node)) continue;
-			if (node.querySelector(".bp-popup__claim-btn")) readyArp += 1;
-			else if (node.querySelector(".bp-popup__claimed")) claimedArp += 1;
-			else lockedArp += 1;
-		}
-		return {
-			readyArp,
-			claimedArp,
-			lockedArp
-		};
-	}
-	function isBattlePassArpRewardTitle(title) {
-		const trimmed = title.trim();
-		if (/ARP\s*(?:Mega\s*)?Boost/i.test(trimmed)) return true;
-		return /^\d[\d,]*\s*ARP(?:\s|$)/i.test(trimmed) && !/\bRequired\b/i.test(trimmed);
-	}
-	function battlePassPopupTitle(popup) {
-		return popup.querySelector(".bp-popup__title")?.textContent.trim() ?? "";
-	}
-	function isArpClaimPopup(popup) {
-		return isBattlePassArpRewardTitle(battlePassPopupTitle(popup));
-	}
-	function claimIdentity(claim) {
-		return claim.claimPath ?? claim.milestoneId;
-	}
-	function uniqueReadyClaims(claims) {
-		const seen = new Set();
-		const unique = [];
-		for (const claim of claims) {
-			const key = claimIdentity(claim);
-			if (!key || seen.has(key)) continue;
-			seen.add(key);
-			unique.push(claim);
-		}
-		return unique;
-	}
-	function claimButtonIdentity(button, popup) {
-		return firstNonEmpty(button.closest("form")?.getAttribute("action")?.trim(), popup.dataset.milestoneId);
-	}
-	function pushUniqueClaimButton(items, seen, button, popup) {
-		if (!(button instanceof HTMLElement)) return;
-		const key = claimButtonIdentity(button, popup);
-		if (!key || seen.has(key)) return;
-		seen.add(key);
-		items.push({
-			button,
-			popup
-		});
-	}
-	function listBattlePassClaimButtons(options = {}) {
-		const document_ = options.document ?? document;
-		const shouldSkipArpBoosts = options.shouldSkipArpBoosts === true;
-		const popups = document_.querySelectorAll(".bp-popup[data-milestone-id]");
-		const items = [];
-		const seen = new Set();
-		for (const popup of popups) {
-			if (!(popup instanceof HTMLElement)) continue;
-			if (shouldSkipArpBoosts && isArpClaimPopup(popup)) continue;
-			for (const button of popup.querySelectorAll(".bp-popup__claim-btn")) pushUniqueClaimButton(items, seen, button, popup);
-		}
-		return items;
-	}
-	function delay$3(ms) {
-		return new Promise((resolve) => {
-			setTimeout(resolve, ms);
-		});
-	}
-	function waitWhile(isWaiting, timeoutMs) {
-		const startedAt = Date.now();
-		return new Promise((resolve) => {
-			const poll = () => {
-				if (!isWaiting() || Date.now() - startedAt >= timeoutMs) {
-					resolve();
-					return;
-				}
-				setTimeout(poll, 100);
-			};
-			poll();
-		});
-	}
-	function jsonishId(value) {
-		return /^\d+$/.test(value) ? Number(value) : value;
-	}
-	function datasetRecord(element) {
-		const record = {};
-		for (const [key, value] of Object.entries(element.dataset)) {
-			if (value === void 0 || value === "") continue;
-			record[key] = jsonishId(value);
-		}
-		return record;
-	}
-	function isBattlePassClaimPath(path) {
-		const normalized = path.toLowerCase();
-		if (/giveaway|marketplace|ucf\/show|community-giveaway|vote\//.test(normalized)) return false;
-		const hasClaim = normalized.includes("claim");
-		const hasBattlePass = /battle-?pass/.test(normalized);
-		const hasMilestone = normalized.includes("milestone");
-		return hasClaim && (hasBattlePass || hasMilestone);
-	}
-	function endpointFromHref(raw) {
-		let path = raw.trim();
-		try {
-			const url = new URL(path, location.origin);
-			if (url.origin !== location.origin) return;
-			path = `${url.pathname}${url.search}`;
-		} catch {
-			return;
-		}
-		if (!isBattlePassClaimPath(path)) return;
-		const hasIdInPath = /\/\d+\/?$/.test(urlPathname(path));
-		return {
-			path: hasIdInPath ? path.replace(/\/\d+\/?$/, "") : path,
-			hasIdInPath,
-			idParameter: "milestoneId"
-		};
-	}
-	function urlPathname(path) {
-		const q = path.indexOf("?");
-		return q === -1 ? path : path.slice(0, q);
-	}
-	function firstClaimEndpoint(candidates) {
-		for (const candidate of candidates) {
-			if (!candidate) continue;
-			const endpoint = endpointFromHref(candidate);
-			if (endpoint) return endpoint;
-		}
-	}
-	function endpointFromClaimMarkup(document_) {
-		const claimButtons = listBattlePassClaimButtons({ document: document_ });
-		for (const item of claimButtons) {
-			const endpoint = firstClaimEndpoint([
-				item.button.closest("form")?.getAttribute("action") ?? void 0,
-				item.button.getAttribute("href") ?? void 0,
-				item.button.getAttribute("formaction") ?? void 0,
-				item.button.dataset.url,
-				item.button.dataset.href,
-				item.button.dataset.action,
-				item.popup.dataset.url,
-				item.popup.dataset.href,
-				item.popup.dataset.claimUrl
-			]);
-			if (endpoint) return endpoint;
-		}
-	}
-	function idParameterFromSource(source) {
-		const match = /(?:milestoneId|milestone_id|rewardId)\s*:/i.exec(source);
-		return /rewardId/i.test(match?.[0] ?? "") ? "rewardId" : "milestoneId";
-	}
-	function endpointFromQuotedPath(path, source, hasIdInPathHint = false) {
-		if (!isBattlePassClaimPath(path)) return;
-		const hasIdInPath = hasIdInPathHint || /\/\d+\/?$/.test(urlPathname(path)) || /\$\{|\{id\}|\{milestone/i.test(path);
-		return {
-			path: hasIdInPath ? path.replace(/\/\d+\/?$/, "").replace(/\/$/, "") : path,
-			hasIdInPath,
-			idParameter: idParameterFromSource(source)
-		};
-	}
-	function endpointFromScripts(source) {
-		const concat = /['"](\/[^'"]*(?:claim[^'"]*(?:battle|milestone)|(?:battle-pass|milestone)[^'"]*claim)[^'"]*)['"]\s*\+/i.exec(source);
-		if (concat?.[1]) {
-			const fromConcat = endpointFromQuotedPath(concat[1], source, true);
-			if (fromConcat) return fromConcat;
-		}
-		const quotedPath = /['"](\/[^'"]*(?:claim[^'"]*(?:battle|milestone)|(?:battle-pass|milestone)[^'"]*claim)[^'"]*)['"]/gi;
-		let match;
-		while (match = quotedPath.exec(source)) {
-			const endpoint = endpointFromQuotedPath(match[1] ?? "", source);
-			if (endpoint) return endpoint;
-		}
-		const ajaxPath = /(?:\.post|\.ajax|fetch)\(\s*['"](\/[^'"]+)['"]/gi;
-		while (match = ajaxPath.exec(source)) {
-			const endpoint = endpointFromQuotedPath(match[1] ?? "", source);
-			if (endpoint) return endpoint;
-		}
-	}
-	function collectInlineScriptText(document_) {
-		return [...document_.querySelectorAll("script:not([src])")].map((script) => script.textContent).join("\n");
-	}
-	function pageScriptUrls(document_) {
-		const urls = [];
-		const add = (raw) => {
-			if (!raw) return;
-			try {
-				const url = new URL(raw, location.origin);
-				if (url.origin !== location.origin) return;
-				urls.push(url.href);
-			} catch {}
-		};
-		for (const script of document_.querySelectorAll("script[src]")) add(script.getAttribute("src"));
-		for (const link of document_.querySelectorAll("link[rel=\"preload\"][as=\"script\"], link[as=\"script\"]")) add(link.getAttribute("href"));
-		return [...new Set(urls)].filter((href) => !/jquery|bootstrap|gtag|gtm|recaptcha|cloudflare|analytics|hotjar|sentry/i.test(href)).slice(0, 24);
-	}
-	function endpointFromJquery(document_) {
-		const readEvents = document_.defaultView?.jQuery?._data;
-		if (typeof readEvents !== "function") return;
-		const roots = [...document_.querySelectorAll(".bp-popup__claim-btn"), document_];
-		if (documentBody(document_)) roots.push(document_.body);
-		for (const root of roots) {
-			const found = endpointFromScripts((readEvents(root, "events")?.click ?? []).map((entry) => String(entry.handler ?? "")).join("\n"));
-			if (found) return found;
-		}
-	}
-	async function endpointFromPageScripts(document_) {
-		const hrefs = pageScriptUrls(document_);
-		const search = async (index) => {
-			const href = hrefs[index];
-			if (href === void 0) return;
-			try {
-				const text = await (await fetch(href)).text();
-				const handlerAt = text.search(/bp-popup__claim-btn|claim-btn/i);
-				const fromFile = handlerAt >= 0 ? endpointFromScripts(text.slice(Math.max(0, handlerAt - 2e3), handlerAt + 4e3)) ?? endpointFromScripts(text) : endpointFromScripts(text);
-				if (fromFile) return fromFile;
-			} catch {}
-			return search(index + 1);
-		};
-		return search(0);
-	}
-	async function fetchBattlePassDocument(path) {
-		const resolved = path ?? await discoverBattlePassPath({ knownUrl: battlePassControlCenterPath(location.pathname) });
-		if (!resolved) return;
-		try {
-			const response = await fetch(resolved, { headers: { Accept: "text/html" } });
-			return response.ok ? new DOMParser().parseFromString(await response.text(), "text/html") : void 0;
-		} catch {
-			return;
-		}
-	}
-	function cacheClaimEndpoint(endpoint) {
-		claimEndpointCache.value = endpoint;
-		console.info("[AWA Toolkit] Battle Pass claim POST", endpoint.path, endpoint.hasIdInPath ? "(id in path)" : "");
-		return endpoint;
-	}
-	async function searchDocumentForClaimEndpoint(document_) {
-		return endpointFromClaimMarkup(document_) ?? endpointFromScripts(collectInlineScriptText(document_)) ?? endpointFromJquery(document_) ?? await endpointFromPageScripts(document_);
-	}
-	async function discoverBattlePassClaimEndpoint(document_) {
-		if (claimEndpointCache.value) return claimEndpointCache.value;
-		if (document_) {
-			const found = await searchDocumentForClaimEndpoint(document_);
-			if (found) return cacheClaimEndpoint(found);
-		}
-		if (!location.pathname.includes("/battle-pass") && !Boolean(document_ && document_ !== document)) {
-			const fetched = await fetchBattlePassDocument();
-			if (fetched) {
-				const found = await searchDocumentForClaimEndpoint(fetched);
-				if (found) return cacheClaimEndpoint(found);
-			}
-		}
-	}
-	function resolveClaimPath(endpoint, milestoneId) {
-		if (!endpoint.hasIdInPath) return endpoint.path;
-		const trimmed = endpoint.path.replace(/\/$/, "");
-		return trimmed.endsWith(`/${milestoneId}`) ? trimmed : `${trimmed}/${milestoneId}`;
-	}
-	function resolveClaimBody(endpoint, claim) {
-		if (claim.csrfToken) return { _csrf_token: claim.csrfToken };
-		const body = { ...claim.body };
-		if (endpoint && body[endpoint.idParameter] === void 0) body[endpoint.idParameter] = jsonishId(claim.milestoneId);
-		return body;
-	}
-	function claimKey(claim) {
-		return claimIdentity(claim);
-	}
-	function claimPostPath(claim, endpoint) {
-		if (claim.claimPath) return claim.claimPath;
-		return endpoint && claim.milestoneId ? resolveClaimPath(endpoint, claim.milestoneId) : void 0;
-	}
-	async function claimReadyViaApi(claims, endpoint) {
-		const seen = new Set();
-		const postedPaths = new Set();
-		const queue = [];
-		for (const claim of uniqueReadyClaims(claims)) {
-			const path = claimPostPath(claim, endpoint);
-			const key = claimKey(claim);
-			if (!path || seen.has(key)) continue;
-			seen.add(key);
-			queue.push({
-				path,
-				claim
-			});
-		}
-		const postAt = async (index, claimed) => {
-			const item = queue[index];
-			if (!item) return claimed;
-			if (index > 0) await delay$3(CLAIM_QUEUE_GAP_MS);
-			const result = await claimBattlePassReward(item.path, resolveClaimBody(endpoint, item.claim));
-			postedPaths.add(item.path);
-			return postAt(index + 1, result.ok ? claimed + 1 : claimed);
-		};
-		return {
-			claimed: await postAt(0, 0),
-			postedPaths
-		};
-	}
-	function claimsFromLiveButtons(items) {
-		return uniqueReadyClaims(items.map((item) => readyClaimFromButton(item.button, item.popup)));
-	}
-	async function clickRemainingClaimButtons(document_, options = {}) {
-		const attempted = new WeakSet();
-		const skipPaths = options.skipPaths ?? new Set();
-		const clickNext = async (claimed, hasClicked) => {
-			if (claimed >= 40) return claimed;
-			const next = listBattlePassClaimButtons({
-				document: document_,
-				...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
-			}).find((item) => {
-				if (!item.button.isConnected || attempted.has(item.button)) return false;
-				const path = claimButtonIdentity(item.button, item.popup);
-				return !path || !skipPaths.has(path);
-			});
-			if (!next) return claimed;
-			attempted.add(next.button);
-			const { button, popup } = next;
-			const path = claimButtonIdentity(button, popup);
-			if (path) skipPaths.add(path);
-			if (hasClicked) await delay$3(CLAIM_QUEUE_GAP_MS);
-			if (button.offsetParent === null) {
-				popup.click();
-				await delay$3(250);
-			}
-			button.click();
-			await waitWhile(() => button.isConnected && popup.contains(button), 4e3);
-			const didClaim = !button.isConnected || !popup.contains(button);
-			return clickNext(didClaim ? claimed + 1 : claimed, true);
-		};
-		return clickNext(0, false);
-	}
-	function waitForBattlePassClaimButtons(document_, options = {}, timeoutMs = 8e3) {
-		const startedAt = Date.now();
-		const countButtons = () => listBattlePassClaimButtons({
-			document: document_,
-			...options.shouldSkipArpBoosts !== void 0 && { shouldSkipArpBoosts: options.shouldSkipArpBoosts }
-		}).length;
-		return new Promise((resolve) => {
-			const poll = () => {
-				const count = countButtons();
-				if (count > 0) {
-					resolve(count);
-					return;
-				}
-				if (Date.now() - startedAt >= timeoutMs) {
-					resolve(countButtons());
-					return;
-				}
-				setTimeout(poll, 250);
-			};
-			poll();
-		});
-	}
-	function startPostBody(target) {
-		const body = { ...target.body };
-		if (target.csrfToken) body._csrf_token = target.csrfToken;
-		return body;
-	}
-	async function startBattlePassEnrollment(options = {}) {
-		const isOnBattlePassPage = location.pathname.includes("/battle-pass");
-		let document_;
-		if (isOnBattlePassPage) {
-			await waitForBattlePassDocument();
-			document_ = document;
-		} else document_ = await fetchBattlePassDocument(options.battlePassPath);
-		if (!document_) return {
-			started: false,
-			error: "Could not load Battle Pass."
-		};
-		const target = options.startTarget ?? scrapeBattlePassStartTarget(document_);
-		if (!target) {
-			const alreadyStarted = scrapeBattlePassFromDocument(document_, options.battlePassPath ?? location.pathname);
-			if (alreadyStarted && alreadyStarted.needsStart !== true) return {
-				started: true,
-				battlePass: alreadyStarted
-			};
-			return {
-				started: false,
-				error: "Start Battle Pass form not found."
-			};
-		}
-		const result = await startBattlePassReward(target.startPath, startPostBody(target));
-		if (!result.ok) return {
-			started: false,
-			error: result.error ?? "Start Battle Pass request failed."
-		};
-		let after;
-		if (isOnBattlePassPage) {
-			await waitForBattlePassDocument();
-			after = scrapeBattlePassFromDocument(document, location.pathname);
-		} else after = scrapeBattlePassFromDocument(await fetchBattlePassDocument(options.battlePassPath) ?? document_, options.battlePassPath);
-		if (after && after.needsStart !== true) return {
-			started: true,
-			battlePass: after
-		};
-		const fallback = {
-			readyToClaim: 0,
-			readyToClaimArp: 0,
-			url: options.battlePassPath ?? after?.url ?? battlePassControlCenterPath(location.pathname) ?? target.startPath,
-			scrapedAt: new Date().toISOString()
-		};
-		if (after?.endsAt) fallback.endsAt = after.endsAt;
-		if (after?.endsInText) fallback.endsInText = after.endsInText;
-		return {
-			started: true,
-			battlePass: after ?? fallback
-		};
-	}
-	async function claimAllBattlePassRewards(options = {}) {
-		const shouldSkipArpBoosts = options.shouldSkipArpBoosts === true;
-		const isOnBattlePassPage = location.pathname.includes("/battle-pass");
-		if (isOnBattlePassPage) await waitForBattlePassClaimButtons(document, { shouldSkipArpBoosts });
-		const liveDocument = isOnBattlePassPage ? document : void 0;
-		let fetchedDocument;
-		let targets;
-		if (isOnBattlePassPage) targets = claimsFromLiveButtons(listBattlePassClaimButtons({
-			document,
-			shouldSkipArpBoosts
-		}));
-		else {
-			fetchedDocument = await fetchBattlePassDocument(await discoverBattlePassPath({ knownUrl: options.battlePassPath }));
-			targets = fetchedDocument ? listReadyClaimsFromDocument(fetchedDocument).filter((claim) => !shouldSkipArpBoosts || !claim.isArp) : [];
-			if (targets.every((claim) => !claim.claimPath)) targets = (options.readyClaims ?? []).filter((claim) => Boolean(claim.claimPath) && (!shouldSkipArpBoosts || !claim.isArp));
-		}
-		const endpoint = await discoverBattlePassClaimEndpoint(liveDocument ?? fetchedDocument);
-		const posted = targets.length > 0 ? await claimReadyViaApi(targets, endpoint) : {
-			claimed: 0,
-			postedPaths: new Set()
-		};
-		let claimed = posted.claimed;
-		if (isOnBattlePassPage) {
-			await waitWhile(() => listBattlePassClaimButtons({
-				document,
-				shouldSkipArpBoosts
-			}).length > 0, 1500);
-			let remaining = listBattlePassClaimButtons({
-				document,
-				shouldSkipArpBoosts
-			}).length;
-			if (remaining > 0) {
-				claimed += await clickRemainingClaimButtons(document, {
-					shouldSkipArpBoosts,
-					skipPaths: posted.postedPaths
-				});
-				await waitWhile(() => listBattlePassClaimButtons({
-					document,
-					shouldSkipArpBoosts
-				}).length > 0, 1500);
-				remaining = listBattlePassClaimButtons({
-					document,
-					shouldSkipArpBoosts
-				}).length;
-			}
-			return {
-				claimed,
-				remaining
-			};
-		}
-		const uniqueTargets = new Set(targets.map((claim) => claimIdentity(claim))).size;
-		return {
-			claimed,
-			remaining: Math.max(0, uniqueTargets - claimed)
-		};
-	}
-	function battlePassClaimableArp(battlePass) {
-		return battlePass?.readyToClaimArp ?? 0;
-	}
-	function battlePassLockedArpBoosts(battlePass) {
-		return battlePass?.lockedArpBoosts ?? 0;
-	}
-	function battlePassReadyNonArp(battlePass) {
-		const ready = battlePass?.readyToClaim ?? 0;
-		return Math.max(0, ready - battlePassClaimableArp(battlePass));
-	}
-	function shouldSkipArpInBattlePassClaimAll(battlePass, shouldWaitForAllArpSwap) {
-		return shouldWaitForAllArpSwap && battlePassClaimableArp(battlePass) > 0;
-	}
-	function shouldShowBattlePassClaimAll(battlePass, shouldWaitForAllArpSwap) {
-		if (battlePassReadyNonArp(battlePass) > 0) return true;
-		return (battlePass?.readyToClaim ?? 0) > 0 && !shouldWaitForAllArpSwap;
-	}
-	function battlePassClaimButtonLabel(shouldSkipArpBoosts, options) {
-		if (shouldSkipArpBoosts) return options?.compact === true ? "Claim non-ARP" : "Claim non-ARP (hold Boosts)";
-		return options?.compact === true ? "Claim all BP" : "Claim all";
-	}
-	function scrapeBattlePass() {
-		return location.pathname.includes("/battle-pass") ? scrapeBattlePassFromDocument(document, location.pathname) : void 0;
-	}
-	function isBattlePassDocumentReady(document_) {
-		return hasBattlePassClaimUi(document_) || hasBattlePassStartUi(document_);
-	}
-	async function waitForBattlePassDocument(timeoutMs = 12e3) {
-		if (isBattlePassDocumentReady(document)) return;
-		await new Promise((resolve) => {
-			let isSettled = false;
-			const observer = new MutationObserver(() => {
-				if (isBattlePassDocumentReady(document)) finish();
-			});
-			const timer = setTimeout(finish, timeoutMs);
-			function finish() {
-				if (isSettled) return;
-				isSettled = true;
-				observer.disconnect();
-				clearTimeout(timer);
-				resolve();
-			}
-			observer.observe(document.documentElement, {
-				childList: true,
-				subtree: true
-			});
-		});
-	}
-	function battlePassClaimSignature(document_) {
-		const { readyToClaim, readyToClaimArp } = countBattlePassClaims(document_);
-		return `${readyToClaim}:${readyToClaimArp}`;
-	}
-	function isBattlePassState(value) {
-		return typeof value === "object" && value !== null && typeof value.url === "string" && typeof value.scrapedAt === "string" && typeof value.readyToClaim === "number" && typeof value.readyToClaimArp === "number";
-	}
-	function stashBattlePassLiveScrape(document_ = document, pageUrl = location.pathname) {
-		if (!pageUrl.includes("/battle-pass")) return;
-		if (!isBattlePassDocumentReady(document_)) return;
-		const scraped = scrapeBattlePassFromDocument(document_, pageUrl);
-		if (!scraped) return;
-		try {
-			sessionStorage.setItem(BP_LIVE_SCRAPE_KEY, JSON.stringify(scraped));
-		} catch {}
-	}
-	function takeBattlePassLiveScrape() {
-		try {
-			const raw = sessionStorage.getItem(BP_LIVE_SCRAPE_KEY);
-			if (!raw) return;
-			sessionStorage.removeItem(BP_LIVE_SCRAPE_KEY);
-			const parsed = JSON.parse(raw);
-			return isBattlePassState(parsed) ? parsed : void 0;
-		} catch {
-			return;
-		}
-	}
-	function clearBattlePassLiveScrape() {
-		try {
-			sessionStorage.removeItem(BP_LIVE_SCRAPE_KEY);
-		} catch {}
-	}
 	function dailyQuestStatusFromText(text) {
 		const trimmed = text.trim();
 		if (/^complete$/i.test(trimmed)) return "complete";
@@ -4253,7 +3842,7 @@
 		return VAULT_CLAIMED_BADGE_RE.test(item.textContent.replaceAll(/\s+/g, " "));
 	}
 	function vaultCardName(item) {
-		return firstNonEmpty(item.dataset.productName?.trim(), item.querySelector(".product-name, .gv-product-name, h3, h4")?.textContent.trim(), item.getAttribute("title"), "Game Vault item");
+		return firstNonEmpty(item.dataset.productName?.trim(), item.querySelector(".product-name, .gv-product-name, h3, h4")?.textContent.trim(), item.getAttribute("title") ?? void 0, "Game Vault item");
 	}
 	function vaultCardPrice(item) {
 		const fromData = Number(item.dataset.productPrice);
@@ -4308,6 +3897,27 @@
 	}
 	function isGameVaultDocumentReady(document_) {
 		return isGameVaultMonthlyClaimUsedFromDocument(document_) || hasVaultClaimActionFromDocument(document_) || scrapeGameVaultFromDocument(document_).some((game) => game.isClaimed === true);
+	}
+	async function waitForGameVaultDocument(timeoutMs = 12e3) {
+		if (isGameVaultDocumentReady(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (isGameVaultDocumentReady(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
+		});
 	}
 	function scrapeUserArpTierFromDocument(document_) {
 		return readPageArpTier(document_);
@@ -4382,7 +3992,7 @@
 	}
 	function fragmentCardName(item) {
 		const named = item.querySelector(".product-name, h3, h4, .marketplace-product-name");
-		return firstNonEmpty(item.dataset.productName?.trim(), named?.textContent.trim(), item.getAttribute("title"), "Marketplace item");
+		return firstNonEmpty(item.dataset.productName?.trim(), named?.textContent.trim(), item.getAttribute("title") ?? void 0, "Marketplace item");
 	}
 	function fragmentCardPrice(item) {
 		const fromData = Number(item.dataset.productPrice);
@@ -4446,6 +4056,27 @@
 	function hasMarketplaceFragmentPurchaseAttributes(document_) {
 		for (const item of document_.querySelectorAll(FRAGMENT_CARD_SELECTORS)) if (item.dataset.productPurchased !== void 0) return true;
 		return false;
+	}
+	async function waitForMarketplaceFragmentsDocument(timeoutMs = 12e3) {
+		if (hasMarketplaceFragmentPurchaseAttributes(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (hasMarketplaceFragmentPurchaseAttributes(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
+		});
 	}
 	function mergeMarketplaceFragmentOffers(scraped, previous) {
 		if (scraped.some((offer) => offer.isClaimed === true) || !previous?.length) return scraped;
@@ -4532,12 +4163,7 @@
 		const banner = scrapeLiveCommunityEventBanner(document);
 		if (banner) {
 			next.caps.steamCommunityEvent = "available";
-			if (next.communityEvent && !next.communityEvent.isLive) next.communityEvent = {
-				...next.communityEvent,
-				isLive: true,
-				url: banner.url,
-				...banner.title && next.communityEvent.title === void 0 && { title: banner.title }
-			};
+			if (next.communityEvent && !next.communityEvent.isLive) next.communityEvent = adoptLiveCommunityEventBanner(next.communityEvent, banner);
 			return;
 		}
 		if (!next.communityEvent?.isLive) next.caps.steamCommunityEvent = "capped";
@@ -4547,7 +4173,15 @@
 		next.communityEvent = event;
 		next.caps.steamCommunityEvent = event.isLive ? "available" : "capped";
 	}
-	function applyLiveDocumentToSiteState(next) {
+	function applyBattlePassLivePage(next, path, shouldSkipUnsettled) {
+		if (!path.includes("/battle-pass")) return;
+		if (shouldSkipUnsettled && !isBattlePassLiveScrapeSettled(document)) return;
+		const battlePass = scrapeBattlePass();
+		if (!battlePass) return;
+		next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
+		markBattlePassPageVisit(battlePass.scrapedAt);
+	}
+	function applyLiveDocumentToSiteState(next, options = {}) {
 		const path = location.pathname;
 		const userArpTier = scrapeUserArpTierFromDocument(document);
 		if (userArpTier !== void 0) next.userArpTier = userArpTier;
@@ -4556,10 +4190,7 @@
 		if (path.includes("/steam/questsetup") || path.includes("/rewards/terms") || path.includes("/faq-contact")) applyWatchTwitchFromDocument(next);
 		if (path.includes("/marketplace") || path.includes("/game-vault")) applyGameVaultDocument(next, document);
 		if (isMarketplaceFragmentsPath(path, location.search) || path.includes("/marketplace")) applyMarketplaceFragmentsDocument(next, document);
-		if (path.includes("/battle-pass")) {
-			const battlePass = scrapeBattlePass();
-			if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
-		}
+		applyBattlePassLivePage(next, path, options.skipUnsettledBattlePass === true);
 		if (path.includes("/arp-log") && isArpLogDocumentReady(document)) next.arpLog = mergeArpLogScrape(scrapeArpLogFromDocument(document), next.arpLog);
 		if (path.includes("/steam/community-event")) applyCommunityEventPage(next);
 		if (/\/steam\/quests\/.+/.test(path)) applySteamQuestDetailFromDocument(next, document, path);
@@ -4572,6 +4203,9 @@
 		if (location.pathname.includes("/battle-pass")) await waitForBattlePassDocument();
 		if (location.pathname.includes("/steam/community-event")) await waitForCommunityEventDocument();
 		if (location.pathname.includes("/control-center") && !location.pathname.includes("/battle-pass")) await waitForControlCenterDocument();
+		if (/\/steam\/quests\/.+/.test(location.pathname)) await waitForSteamQuestDetailDocument();
+		if (location.pathname.includes("/game-vault") || location.pathname.includes("/marketplace/game-vault")) await waitForGameVaultDocument();
+		if (isMarketplaceFragmentsPath(location.pathname, location.search) && !location.pathname.includes("/game-vault")) await waitForMarketplaceFragmentsDocument();
 		const next = {
 			...previous,
 			caps: { ...previous.caps }
@@ -4673,9 +4307,12 @@
 		watchLiveSiteStatePage({
 			isPage: location.pathname.includes("/battle-pass"),
 			datasetFlag: "aoBpWatch",
-			isReady: isBattlePassDocumentReady,
+			isReady: isBattlePassLiveScrapeSettled,
 			signature: battlePassClaimSignature,
-			waitForReady: waitForBattlePassDocument,
+			waitForReady: async () => {
+				markBattlePassPageVisit();
+				await waitForBattlePassDocument();
+			},
 			...onPersist && { onPersist },
 			clickSelector: ".bp-popup__claim-btn"
 		});
@@ -4710,6 +4347,44 @@
 			...onPersist && { onPersist }
 		});
 	}
+	function watchGameVaultPage(onPersist) {
+		watchLiveSiteStatePage({
+			isPage: location.pathname.includes("/game-vault") || location.pathname.includes("/marketplace/game-vault"),
+			datasetFlag: "aoVaultWatch",
+			isReady: isGameVaultDocumentReady,
+			signature: (document_) => [
+				isGameVaultDocumentReady(document_) ? "1" : "0",
+				document_.querySelectorAll("[data-product-price]").length,
+				/already claimed a game this month/i.test(document_.body.textContent) ? "1" : "0"
+			].join(":"),
+			waitForReady: waitForGameVaultDocument,
+			...onPersist && { onPersist }
+		});
+	}
+	function watchMarketplaceFragmentsPage(onPersist) {
+		watchLiveSiteStatePage({
+			isPage: isMarketplaceFragmentsPath(location.pathname, location.search) && !location.pathname.includes("/game-vault"),
+			datasetFlag: "aoMarketWatch",
+			isReady: (document_) => hasMarketplaceFragmentPurchaseAttributes(document_) || document_.querySelectorAll("[data-product-price]").length === 0,
+			signature: (document_) => [...document_.querySelectorAll("[data-product-purchased]")].map((node) => `${node.dataset.productId ?? ""}:${node.dataset.productPurchased ?? ""}`).join("|"),
+			waitForReady: waitForMarketplaceFragmentsDocument,
+			...onPersist && { onPersist }
+		});
+	}
+	function watchSteamQuestDetailPage(onPersist) {
+		watchLiveSiteStatePage({
+			isPage: /\/steam\/quests\/.+/.test(location.pathname),
+			datasetFlag: "aoQuestWatch",
+			isReady: hasSteamPlayEligibilitySignal,
+			signature: (document_) => [
+				hasSteamPlayEligibilitySignal(document_) ? "1" : "0",
+				document_.querySelector(".btn-start-quest, a[href^=\"steam://\"]") ? "eligible" : "",
+				/completed this quest/i.test(document_.body.textContent) ? "complete" : ""
+			].join(":"),
+			waitForReady: waitForSteamQuestDetailDocument,
+			...onPersist && { onPersist }
+		});
+	}
 	async function applySteamFreeToPlayResolution(next) {
 		await resolveSiteStateSteamFreeToPlay(next);
 		const cap = steamQuestsCapFromRows(next.steamQuests?.quests ?? []);
@@ -4731,231 +4406,6 @@
 			"dailyQuests",
 			"steamCommunityEvent"
 		].includes(key);
-	}
-	function findDecidingComparator(task, previous, comparators) {
-		if (previous === void 0 || previous.kind === "caution" || previous.constraints.pinFirst === true) return;
-		for (const comparator of comparators) if (comparator.compare(task, previous) !== 0) return comparator.id;
-	}
-	function traceReasons(task, index, ordered, comparators, constraintReasons) {
-		if (task.kind === "caution") return ["kind:caution"];
-		const reasons = [];
-		if (task.constraints.pinFirst === true) reasons.push("pinFirst");
-		reasons.push(`kind:${task.kind}`, `readyAt:${String(task.timing.readyAtMs)}`);
-		if (task.constraints.chain !== void 0) reasons.push(`chain:${task.constraints.chain}`);
-		if (task.value.arp !== void 0) reasons.push(`arp:${String(task.value.arp)}`);
-		const constraintTrace = constraintReasons.get(task.id);
-		if (constraintTrace !== void 0) reasons.push(...constraintTrace);
-		if (index > 0) {
-			const decidedBy = findDecidingComparator(task, ordered[index - 1], comparators);
-			if (decidedBy !== void 0) reasons.push(`decidedBy:${decidedBy}`);
-		}
-		return reasons;
-	}
-	function buildTrace(ordered, comparators, constraintReasons) {
-		return ordered.map((task, index) => ({
-			taskId: task.id,
-			rank: index,
-			reasons: traceReasons(task, index, ordered, comparators, constraintReasons)
-		}));
-	}
-	function ensurePredecessorSet(map, id) {
-		let set = map.get(id);
-		if (!set) {
-			set = new Set();
-			map.set(id, set);
-		}
-		return set;
-	}
-	function buildPrecedenceEdges(tasks) {
-		const idSet = new Set(tasks.map((t) => t.id));
-		const predecessors = new Map();
-		for (const task of tasks) {
-			const afterIds = task.constraints.after ?? [];
-			for (const dependencyId of afterIds) {
-				if (!idSet.has(dependencyId)) continue;
-				ensurePredecessorSet(predecessors, task.id).add(dependencyId);
-			}
-			const beforeIds = task.constraints.before ?? [];
-			for (const followerId of beforeIds) {
-				if (!idSet.has(followerId)) continue;
-				ensurePredecessorSet(predecessors, followerId).add(task.id);
-			}
-		}
-		return predecessors;
-	}
-	function hasAnyConstraintEdge(tasks) {
-		return tasks.some((task) => task.constraints.after !== void 0 && task.constraints.after.length > 0 || task.constraints.before !== void 0 && task.constraints.before.length > 0);
-	}
-	function buildSuccessorMap(tasks, edges) {
-		const successors = new Map();
-		for (const task of tasks) successors.set(task.id, []);
-		for (const [dependentId, predecessorSet] of edges) for (const predecessorId of predecessorSet) successors.get(predecessorId)?.push(dependentId);
-		return successors;
-	}
-	function findCycles(tasks, edges) {
-		const successors = buildSuccessorMap(tasks, edges);
-		let nextIndex = 0;
-		const indices = new Map();
-		const lowlinks = new Map();
-		const onStack = new Set();
-		const stack = [];
-		const components = [];
-		function visit(nodeId) {
-			indices.set(nodeId, nextIndex);
-			lowlinks.set(nodeId, nextIndex);
-			nextIndex++;
-			stack.push(nodeId);
-			onStack.add(nodeId);
-			const neighbors = successors.get(nodeId) ?? [];
-			for (const neighbor of neighbors) if (!indices.has(neighbor)) {
-				visit(neighbor);
-				lowlinks.set(nodeId, Math.min(lowlinks.get(nodeId) ?? 0, lowlinks.get(neighbor) ?? 0));
-			} else if (onStack.has(neighbor)) lowlinks.set(nodeId, Math.min(lowlinks.get(nodeId) ?? 0, indices.get(neighbor) ?? 0));
-			if (lowlinks.get(nodeId) !== indices.get(nodeId)) return;
-			const component = [];
-			let popped;
-			do {
-				popped = stack.pop();
-				if (popped === void 0) break;
-				onStack.delete(popped);
-				component.push(popped);
-			} while (popped !== nodeId);
-			if (component.length > 1) components.push(component);
-		}
-		for (const task of tasks) if (!indices.has(task.id)) visit(task.id);
-		return components;
-	}
-	function computeEffectiveInDegrees(tasks, edges, cycleMembers) {
-		const inDegree = new Map();
-		for (const task of tasks) {
-			const predecessorSet = edges.get(task.id);
-			if (!predecessorSet) {
-				inDegree.set(task.id, 0);
-				continue;
-			}
-			let count = 0;
-			for (const predecessorId of predecessorSet) if (!(cycleMembers.has(task.id) && cycleMembers.has(predecessorId))) count++;
-			inDegree.set(task.id, count);
-		}
-		return inDegree;
-	}
-	function buildEffectiveSuccessors(tasks, edges, cycleMembers) {
-		const effectiveSuccessors = new Map();
-		for (const task of tasks) effectiveSuccessors.set(task.id, []);
-		for (const [dependentId, predecessorSet] of edges) for (const predecessorId of predecessorSet) if (!(cycleMembers.has(dependentId) && cycleMembers.has(predecessorId))) effectiveSuccessors.get(predecessorId)?.push(dependentId);
-		return effectiveSuccessors;
-	}
-	function insertSorted(ready, task, compare) {
-		for (let index = 0; index < ready.length; index++) {
-			const current = ready[index];
-			if (current !== void 0 && compare(task, current) < 0) {
-				ready.splice(index, 0, task);
-				return;
-			}
-		}
-		ready.push(task);
-	}
-	function topoSort(tasks, edges, compare, cycleMembers) {
-		const taskMap = new Map(tasks.map((t) => [t.id, t]));
-		const inDegree = computeEffectiveInDegrees(tasks, edges, cycleMembers);
-		const effectiveSuccessors = buildEffectiveSuccessors(tasks, edges, cycleMembers);
-		const result = [];
-		const ready = tasks.filter((t) => (inDegree.get(t.id) ?? 0) === 0).toSorted(compare);
-		while (ready.length > 0) {
-			const task = ready.shift();
-			if (task === void 0) break;
-			result.push(task);
-			const successorIds = effectiveSuccessors.get(task.id) ?? [];
-			for (const successorId of successorIds) {
-				const degree = (inDegree.get(successorId) ?? 1) - 1;
-				inDegree.set(successorId, degree);
-				if (degree !== 0) continue;
-				const successorTask = taskMap.get(successorId);
-				if (successorTask !== void 0) insertSorted(ready, successorTask, compare);
-			}
-		}
-		return result;
-	}
-	function recordConstraintTraceReasons(edges, cycleMembers, constraintReasons) {
-		for (const [taskId, predecessorSet] of edges) {
-			if (predecessorSet.size === 0 || cycleMembers.has(taskId)) continue;
-			const reasons = constraintReasons.get(taskId) ?? [];
-			for (const predecessorId of predecessorSet) reasons.push(`after:${predecessorId}`);
-			constraintReasons.set(taskId, reasons);
-		}
-	}
-	function applyConstraintOrder(tasks, compare) {
-		const constraintReasons = new Map();
-		if (!hasAnyConstraintEdge(tasks)) return {
-			ordered: tasks.toSorted(compare),
-			constraintReasons
-		};
-		const edges = buildPrecedenceEdges(tasks);
-		const cycles = findCycles(tasks, edges);
-		const cycleMembers = new Set();
-		for (const cycle of cycles) for (const id of cycle) {
-			cycleMembers.add(id);
-			const reasons = constraintReasons.get(id) ?? [];
-			reasons.push("constraintCycle");
-			constraintReasons.set(id, reasons);
-		}
-		recordConstraintTraceReasons(edges, cycleMembers, constraintReasons);
-		return {
-			ordered: topoSort(tasks, edges, compare, cycleMembers),
-			constraintReasons
-		};
-	}
-	function rank(tasks, policy) {
-		const cautions = tasks.filter((task) => task.kind === "caution");
-		const nonCautions = tasks.filter((task) => task.kind !== "caution");
-		const pinned = nonCautions.filter((t) => t.constraints.pinFirst === true);
-		const rest = nonCautions.filter((t) => t.constraints.pinFirst !== true);
-		const compare = (a, b) => {
-			for (const comparator of policy.comparators) {
-				const delta = comparator.compare(a, b);
-				if (delta !== 0) return delta;
-			}
-			return 0;
-		};
-		const sortedPinned = pinned.toSorted(compare);
-		const { ordered: sortedRest, constraintReasons } = applyConstraintOrder(rest, compare);
-		const ordered = [
-			...cautions,
-			...sortedPinned,
-			...sortedRest
-		];
-		return {
-			ordered,
-			trace: buildTrace(ordered, policy.comparators, constraintReasons)
-		};
-	}
-	function debugRankTrace(result) {
-		const global = globalThis;
-		if (global.__AWA_PLAN_TRACE__ !== true && global.__AWA_ACTION_TRACE__ !== true) return;
-		for (const decision of result.trace) console.debug(`[plan] #${String(decision.rank)} ${decision.taskId}: ${decision.reasons.join(", ")}`);
-	}
-	function taskDeadlineMs(task) {
-		return task.timing.deadlineMs ?? Number.POSITIVE_INFINITY;
-	}
-	function twitchDayArp(bonuses, siteState, isToday) {
-		const cap = (siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + bonuses.watchTwitch;
-		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
-		return (isToday ? remaining : cap) * (1 + bonuses.allArpPct);
-	}
-	function twitchDayDurationMs(bonuses, siteState, isToday) {
-		const cap = (siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + bonuses.watchTwitch;
-		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
-		return (isToday ? remaining : cap) * TWITCH_MS_PER_ARP;
-	}
-	function timeOnSiteDayArp(bonuses) {
-		return (BASE_ACTIVITY.timeOnSiteBasePerDay + bonuses.timeOnSite) * (1 + bonuses.allArpPct);
-	}
-	function dailyCalendarDayArp(bonuses) {
-		return (BASE_ACTIVITY.dailyCalendarBasePerDay + bonuses.dailyCalendar) * (1 + bonuses.allArpPct);
-	}
-	function dailyQuestDayArp(bonuses, onDay) {
-		const weekend = onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6 ? BASE_ACTIVITY.weekendQuestBase : 0;
-		return (BASE_ACTIVITY.dailyQuestBase + weekend) * (1 + bonuses.allArpPct);
 	}
 	function resolveNow(context) {
 		return context.nowMs ?? Date.now();
@@ -5001,7 +4451,7 @@
 		const starts = [];
 		if (options.todayAvailable && canCompleteInWearWindow(0, midnight, waitMs, durationMs, horizonMs)) starts.push(0);
 		for (let day = 0; day < 3; day += 1) {
-			const dayStart = midnight + day * MS_PER_DAY$1;
+			const dayStart = midnight + day * MS_PER_DAY;
 			if (dayStart >= waitMs + horizonMs) break;
 			if (canCompleteInWearWindow(dayStart, dayStart + 864e5, waitMs, durationMs, horizonMs)) starts.push(dayStart);
 		}
@@ -5172,1048 +4622,6 @@
 			categoryBonus
 		};
 		return value;
-	}
-	function hasAllArpEffect(artifacts) {
-		return collectBonuses(artifacts).allArpPct > 0;
-	}
-	function canAssembleAllArp(owned) {
-		const ids = new Set(owned.map((artifact) => artifact.familyId));
-		if (ids.has("herkow-plasma-chamber")) return true;
-		return ARTIFACT_SETS.find((set) => set.id === "zorathian-renaissance")?.memberIds.every((id) => ids.has(id)) === true;
-	}
-	function hasInventoryAllArp(owned) {
-		return canAssembleAllArp(owned) || hasAllArpEffect(owned);
-	}
-	function unconstrainedAllArpCombo(owned) {
-		if (owned.length === 0) return;
-		const size = Math.min(3, owned.length);
-		let best;
-		let bestPct = 0;
-		for (const combo of combinations(owned, size)) {
-			const pct = collectBonuses(combo).allArpPct;
-			if (pct <= bestPct) continue;
-			bestPct = pct;
-			best = combo;
-		}
-		return bestPct > 0 ? best : void 0;
-	}
-	function allArpEquipWaitMs(owned, settings, slotLocks, now = Date.now()) {
-		if (hasAllArpEffect(currentLoadout(owned))) return 0;
-		const combo = unconstrainedAllArpCombo(owned);
-		return combo ? comboEquipWaitMs(combo, owned, settings, slotLocks, now) : void 0;
-	}
-	function shouldWaitForAllArpBeforeBattlePass(owned, settings, siteState, slotLocks, now = Date.now()) {
-		if (!hasInventoryAllArp(owned) || hasAllArpEffect(currentLoadout(owned)) || battlePassClaimableArp(siteState.battlePass) <= 0) return false;
-		const waitMs = allArpEquipWaitMs(owned, settings, slotLocks, now);
-		if (waitMs === void 0) return false;
-		const bpLeft = battlePassRemainingMs(siteState.battlePass, now);
-		return bpLeft === void 0 || waitMs + BP_CLAIM_BUFFER_MS < bpLeft;
-	}
-	function shouldDeferBattlePassForContext(context) {
-		const cached = deferBattlePassCache.get(context);
-		if (cached !== void 0) return cached;
-		const shouldDefer = shouldWaitForAllArpBeforeBattlePass(resolveOwnedList(context), context.settings, context.siteState, context.snapshot.slotLocks, resolveNow(context));
-		deferBattlePassCache.set(context, shouldDefer);
-		return shouldDefer;
-	}
-	function steamBasesInWearWindow(input) {
-		const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-		const mondayResetMs = msUntilNextSteamQuestWeek(nowMs);
-		const bases = [];
-		const remaining = scrapedRemainingSteamQuestRewards(state);
-		if (remaining && remaining.length > 0 && isActivityPending(state.caps, "steamQuests")) bases.push(...remaining);
-		if (isResetInWearWindow(mondayResetMs, waitMs, horizonMs)) bases.push(...BASE_ACTIVITY.steamQuestBases);
-		return bases;
-	}
-	function communityEventArp(input) {
-		const { state, waitMs, horizonMs = COOLDOWN_MS, nowMs } = input;
-		const event = state.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
-		return communityEventClaimableArpInWearWindow(event, waitMs, horizonMs, nowMs);
-	}
-	function battlePassBoostAllArpExtra(readyBoosts, allArpPct) {
-		if (readyBoosts <= 0 || allArpPct <= 0) return 0;
-		return readyBoosts * 40 * allArpPct;
-	}
-	function isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, lockNetVsFlat, options = {}) {
-		if (options.hasPiggybackAllArp === true) return false;
-		if (allArpPct <= 0 || readyBoosts <= 0) return false;
-		return battlePassBoostAllArpExtra(readyBoosts, allArpPct) + lockNetVsFlat > 0;
-	}
-	function communityEventArpInSwapWindow(siteState, waitMs = 0, nowMs = Date.now()) {
-		const event = siteState.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
-		return communityEventClaimableArpInWearWindow(event, waitMs, COOLDOWN_MS, nowMs);
-	}
-	function scoreActivityOpportunities(breakdown, opps) {
-		const byKey = new Map();
-		for (const opp of opps) {
-			const existing = byKey.get(opp.breakdownKey);
-			if (existing) {
-				existing.base += opp.baseArp;
-				existing.categoryBonus += opp.categoryBonus ?? 0;
-			} else byKey.set(opp.breakdownKey, {
-				base: opp.baseArp,
-				categoryBonus: opp.categoryBonus ?? 0
-			});
-		}
-		let flatSum = 0;
-		for (const [key, parts] of byKey) flatSum += setBreakdownParts(breakdown, key, parts.base, parts.categoryBonus);
-		return flatSum;
-	}
-	function scoreWindowActivities(bonuses, context, waitMs) {
-		const { settings, siteState } = context;
-		const now = resolveNow(context);
-		const acts = settings.activities;
-		const breakdown = {};
-		let flatSum = 0;
-		const isEnabled = (key) => acts[key].enabled && acts[key].frequency > 0;
-		const freq = (key) => isEnabled(key) ? acts[key].frequency : 0;
-		for (const key of [
-			"timeOnSite",
-			"watchTwitch",
-			"steamQuests",
-			"dailyCalendar",
-			"discordPoll",
-			"dailyQuests",
-			"steamCommunityEvent"
-		]) {
-			if (!isEnabled(key)) continue;
-			const opps = ACTIVITIES[key].opportunities({
-				state: siteState,
-				bonuses,
-				nowMs: now,
-				waitMs,
-				steamRewardMode: "scrapedOnly",
-				frequency: freq(key)
-			});
-			if (opps.length > 0) flatSum += scoreActivityOpportunities(breakdown, opps);
-		}
-		const readyClaims = battlePassClaimableArp(siteState.battlePass);
-		if (readyClaims > 0 && !shouldDeferBattlePassForContext(context)) {
-			if (!hasAllArpEffect(currentLoadout(resolveOwnedList(context))) || bonuses.allArpPct > 0) flatSum += setBreakdownParts(breakdown, "battlePassClaims", readyClaims * 40);
-		}
-		return {
-			flatSum,
-			breakdown
-		};
-	}
-	function comboMarketDiscountPct(combo) {
-		return combo?.marketDiscountPct ?? 0;
-	}
-	function pickHighestWeeklyArpCombo(...combos) {
-		let best;
-		for (const combo of combos) {
-			if (!combo) continue;
-			if (!best || combo.weeklyArp > best.weeklyArp) best = combo;
-		}
-		return best;
-	}
-	function lockWindowArpLossLines(arpBest, discount) {
-		const keys = new Set([...Object.keys(arpBest.breakdown), ...Object.keys(discount.breakdown)]);
-		const lines = [];
-		for (const key of keys) {
-			const from = arpBest.breakdown[key]?.total ?? 0;
-			const to = discount.breakdown[key]?.total ?? 0;
-			const delta = from - to;
-			if (delta === 0) continue;
-			lines.push({
-				key,
-				from,
-				to,
-				delta
-			});
-		}
-		return lines.toSorted((left, right) => Math.abs(right.delta) - Math.abs(left.delta));
-	}
-	function projectedRedeemableArp(context, ...windows) {
-		const current = context.siteState.arpLog?.redeemableArp;
-		if (current === void 0) return;
-		return current + Math.max(0, ...windows.map((combo) => combo?.weeklyArp ?? 0));
-	}
-	function vaultListPrice(context, discountPct = 0) {
-		return context.settings.pendingVaultPurchaseArp > 0 ? context.settings.pendingVaultPurchaseArp : gameVaultCatalogPrice(context.siteState, discountPct, resolveNow(context));
-	}
-	function vaultPurchasePriceNow(context, discountPct = 0) {
-		const now = resolveNow(context);
-		if (!isGameVaultCurrentlyOpen(context.siteState, discountPct, now)) return 0;
-		const price = vaultListPrice(context, discountPct);
-		return price <= 0 || !canAffordVaultPrice(context.siteState.arpLog?.redeemableArp, vaultPayArp(price, discountPct)) ? 0 : price;
-	}
-	function scoreCombo(three, context, waitMsOverride) {
-		const bonuses = collectBonuses(three);
-		const owned = resolveOwnedList(context);
-		const now = resolveNow(context);
-		const { flatSum, breakdown: rawBreakdown } = scoreWindowActivities(bonuses, context, waitMsOverride ?? comboEquipWaitMs(three, owned, context.settings, context.snapshot.slotLocks, now));
-		const multiplier = 1 + bonuses.allArpPct;
-		const windowArp = flatSum * multiplier;
-		const breakdown = {};
-		for (const [key, raw] of Object.entries(rawBreakdown)) {
-			const preMultiplier = raw.base + raw.categoryBonus;
-			const total = Math.round(preMultiplier * multiplier);
-			const base = Math.round(raw.base);
-			const categoryBonus = Math.round(raw.categoryBonus);
-			breakdown[key] = {
-				total,
-				base,
-				categoryBonus,
-				allArpBonus: total - base - categoryBonus
-			};
-		}
-		const marketplaceSavingsArp = vaultPurchasePriceNow(context, bonuses.marketDiscountPct) * bonuses.marketDiscountPct;
-		return {
-			artifacts: three,
-			weeklyArp: Math.round(windowArp),
-			marketplaceSavingsArp: Math.round(marketplaceSavingsArp),
-			totalScore: Math.round(windowArp + marketplaceSavingsArp),
-			allArpPct: bonuses.allArpPct,
-			steamQuestsFlat: bonuses.steamQuests,
-			watchTwitchFlat: bonuses.watchTwitch,
-			dailyCalendarFlat: bonuses.dailyCalendar,
-			discordPollFlat: bonuses.discordPoll,
-			marketDiscountPct: bonuses.marketDiscountPct,
-			activeSetNames: activeSets(three.map((a) => a.familyId)).map((s) => s.name),
-			breakdown
-		};
-	}
-	function monthlyUpgradeGain(artifact, toTier) {
-		const family = getArtifactById(artifact.familyId);
-		if (!family || family.effectUnit === "cosmetic") return 0;
-		const delta = getNumericEffect(family, toTier) - getNumericEffect(family, artifact.tier);
-		if (delta <= 0) return 0;
-		if (family.effectType === ArtifactEffectType.AllArpPct) return Math.round(delta * MONTHLY_ARP_FOR_PCT);
-		const uses = MONTHLY_CATEGORY_USES[family.effectType];
-		return uses === void 0 ? 0 : Math.round(delta * uses);
-	}
-	function withUpgradedArtifact(artifact, toTier) {
-		const family = getArtifactById(artifact.familyId);
-		const upgraded = {
-			...artifact,
-			tier: toTier,
-			displayName: family ? displayNameFor(family, toTier) : artifact.displayName
-		};
-		const nextCost = fragmentCostToUpgradeFrom(toTier);
-		if (nextCost === void 0) delete upgraded.upgradeCost;
-		else upgraded.upgradeCost = nextCost;
-		return upgraded;
-	}
-	function replaceOwned(owned, instanceId, replacement) {
-		return owned.map((artifact) => artifact.instanceId === instanceId ? replacement : artifact);
-	}
-	function upgradeFocusRank(familyId, order) {
-		const index = order.indexOf(familyId);
-		return index === -1 ? order.length : index;
-	}
-	function nextUpgradeCandidate(owned, focusOrder) {
-		const candidates = [];
-		for (const artifact of owned) {
-			if (artifact.tier >= ArtifactTier.Interstellar) continue;
-			const family = getArtifactById(artifact.familyId);
-			const toTier = artifactTierAt(artifact.tier + 1);
-			if (toTier === void 0 || family?.effects[toTier] === void 0) continue;
-			const fragmentCost = artifact.upgradeCost ?? fragmentCostToUpgradeFrom(artifact.tier);
-			if (fragmentCost === void 0) continue;
-			const arpGain = monthlyUpgradeGain(artifact, toTier);
-			if (arpGain <= 0) continue;
-			candidates.push({
-				artifact,
-				fromTier: artifact.tier,
-				toTier,
-				fragmentCost,
-				arpGain,
-				efficiency: arpGain / fragmentCost,
-				isAffordable: false
-			});
-		}
-		return candidates.toSorted((left, right) => {
-			const rankDelta = upgradeFocusRank(left.artifact.familyId, focusOrder) - upgradeFocusRank(right.artifact.familyId, focusOrder);
-			if (rankDelta !== 0) return rankDelta;
-			return right.arpGain === left.arpGain ? left.fragmentCost - right.fragmentCost : right.arpGain - left.arpGain;
-		})[0];
-	}
-	function suggestUpgrades(owned, fragments) {
-		const focusOrder = upgradeFocusOrder(new Set(owned.map((artifact) => artifact.familyId)));
-		let remaining = fragments;
-		let isSaving = false;
-		let working = owned.map((artifact) => ({ ...artifact }));
-		const path = [];
-		while (path.length < UPGRADE_PATH_MAX) {
-			const next = nextUpgradeCandidate(working, focusOrder);
-			if (!next) break;
-			const isAffordable = !isSaving && next.fragmentCost <= remaining;
-			if (isAffordable) remaining -= next.fragmentCost;
-			else isSaving = true;
-			const ownedName = owned.find((artifact) => artifact.instanceId === next.artifact.instanceId)?.displayName ?? next.artifact.displayName;
-			path.push({
-				...next,
-				artifact: {
-					...next.artifact,
-					displayName: ownedName
-				},
-				isAffordable
-			});
-			working = replaceOwned(working, next.artifact.instanceId, withUpgradedArtifact(next.artifact, next.toTier));
-		}
-		return path;
-	}
-	function siteStateAtNextUtcDay(state, midnightMs) {
-		const watchTwitch = state.watchTwitch;
-		return {
-			...state,
-			caps: {
-				...state.caps,
-				timeOnSite: "available",
-				watchTwitch: "available",
-				dailyCalendar: "available",
-				dailyQuests: "available"
-			},
-			...watchTwitch && { watchTwitch: {
-				...watchTwitch,
-				scrapedAt: new Date(midnightMs + 1e3).toISOString(),
-				baseArp: 0,
-				bonusArp: 0,
-				timeWatched: 0,
-				isUnderCap: true,
-				remainingMs: watchTwitch.capArp * 6e4
-			} }
-		};
-	}
-	function contextAtNextUtcDay(context) {
-		const now = resolveNow(context);
-		const midnightMs = now + msUntilNextUtcMidnight(now);
-		return {
-			...context,
-			nowMs: midnightMs + 1e3,
-			siteState: siteStateAtNextUtcDay(context.siteState, midnightMs)
-		};
-	}
-	function shouldPreloadNextUtcDayLoadout(context) {
-		const now = resolveNow(context);
-		const untilMidnight = msUntilNextUtcMidnight(now);
-		if (untilMidnight <= 0) return false;
-		const cutoffMs = untilMidnight - utcDailyEndBufferMs(context.settings);
-		if (cutoffMs <= 0) return true;
-		const caps = context.siteState.caps;
-		if (isActivityAvailable(caps, "timeOnSite") && TIME_ON_SITE_DURATION_MS$2 <= cutoffMs) return false;
-		const twitchLeft = twitchWatchRemainingMs(context.siteState, 0, new Date(now));
-		if (twitchLeft > 0 && twitchLeft <= cutoffMs) return false;
-		if (isActivityPending(caps, "dailyCalendar") || isActivityPending(caps, "dailyQuests")) return false;
-		return true;
-	}
-	function resolvePreloadNextUtcDayBest(owned, context, currentBest) {
-		if (!shouldPreloadNextUtcDayLoadout(context)) return;
-		const nextBest = findBestCombo(owned, contextAtNextUtcDay(context));
-		if (!nextBest) return;
-		if (currentBest && isSameLoadout$1(nextBest.artifacts, currentBest.artifacts)) return;
-		const now = resolveNow(context);
-		if (!isSameLoadout$1(nextBest.artifacts, currentLoadout(owned))) {
-			if (comboEquipWaitMs(nextBest.artifacts, owned, context.settings, context.snapshot.slotLocks, now) >= msUntilNextUtcMidnight(now)) return;
-		}
-		return scoreCombo(nextBest.artifacts, context);
-	}
-	function scoreBoostThenFlatsSchedule(allArp, flat) {
-		let total = flat.weeklyArp;
-		for (const key of BOOST_THEN_FLATS_LUMP_KEYS) total += (allArp.breakdown[key]?.total ?? 0) - (flat.breakdown[key]?.total ?? 0);
-		return total;
-	}
-	function waitingPersonalCeClaimAtMs(context) {
-		const event = context.siteState.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
-		if (breakDownCommunityEventPending(event).waitingPersonalArp <= 0) return;
-		const needMs = communityEventPersonalNeedMs(event);
-		return needMs >= 0 ? needMs : void 0;
-	}
-	function hasKnownBoostThenFlatsLumps(context) {
-		if (waitingPersonalCeClaimAtMs(context) !== void 0) return true;
-		return battlePassClaimableArp(context.siteState.battlePass) > 0;
-	}
-	function resolveBoostPhaseAllArp(owned, context) {
-		const equipped = currentLoadout(owned);
-		if (hasAllArpEffect(equipped)) {
-			const scored = scoreCombo(equipped, context);
-			return scored.allArpPct > 0 ? scored : void 0;
-		}
-		return findBestAllArpCombo(owned, context);
-	}
-	function boostPhaseEndMs(allArp, owned, context) {
-		if (!hasKnownBoostThenFlatsLumps(context)) return;
-		const now = resolveNow(context);
-		const allArpWait = comboEquipWaitMs(allArp.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
-		const ceClaimAt = waitingPersonalCeClaimAtMs(context);
-		if (ceClaimAt !== void 0 && allArpWait > ceClaimAt) {
-			if (battlePassClaimableArp(context.siteState.battlePass) <= 0) return;
-			return allArpWait;
-		}
-		return Math.max(allArpWait, ceClaimAt ?? 0);
-	}
-	function canWearFlatForTomorrowTwitchAfter(flat, owned, context, afterMs) {
-		const now = resolveNow(context);
-		const flatWait = comboEquipWaitMs(flat.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
-		const equipAt = Math.max(afterMs, flatWait);
-		const midnight = msUntilNextUtcMidnight(now);
-		const twitchFlat = collectBonuses(flat.artifacts).watchTwitch;
-		const sitMs = ((context.siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat) * TWITCH_MS_PER_ARP;
-		return canCompleteInWearWindow(midnight, midnight + MS_PER_DAY$1, equipAt, sitMs, COOLDOWN_MS);
-	}
-	function preferBoostThenFlatsSchedule(best, owned, context) {
-		if (best.allArpPct > 0) return;
-		const allArp = resolveBoostPhaseAllArp(owned, context);
-		if (!allArp || allArp.allArpPct <= 0) return;
-		if (best.weeklyArp <= allArp.weeklyArp) return;
-		const phase1End = boostPhaseEndMs(allArp, owned, context);
-		if (phase1End === void 0) return;
-		if (!canWearFlatForTomorrowTwitchAfter(best, owned, context, phase1End)) return;
-		return scoreBoostThenFlatsSchedule(allArp, best) > best.weeklyArp ? allArp : void 0;
-	}
-	function findDeferredFrozenBest(owned, context) {
-		if (!resolveDeferredAllArp(owned, context)) return;
-		const equipped = currentLoadout(owned);
-		return findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct > 0 || isSameLoadout$1(combo.artifacts, equipped));
-	}
-	function rejectUnequippedAllArpLockLoser(best, owned, context) {
-		const equipped = currentLoadout(owned);
-		if (best.allArpPct <= 0 || isSameLoadout$1(best.artifacts, equipped)) return;
-		const waitMs = comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
-		if (waitMs <= 0 || isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)) return;
-		const flatBest = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0 || isSameLoadout$1(combo.artifacts, equipped));
-		if (!flatBest) return flatBest;
-		return preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest;
-	}
-	function withBoostThenFlatsPreference(best, owned, context) {
-		if (!best) return;
-		return preferBoostThenFlatsSchedule(best, owned, context) ?? best;
-	}
-	function findBestCombo(owned, context) {
-		const frozen = findDeferredFrozenBest(owned, context);
-		if (frozen) return frozen;
-		const best = findBestComboBy(owned, context, (combo) => combo.weeklyArp, () => true);
-		if (!best) return;
-		const lockFallback = rejectUnequippedAllArpLockLoser(best, owned, context);
-		if (lockFallback) return lockFallback;
-		return withBoostThenFlatsPreference(best, owned, context);
-	}
-	function allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) {
-		const allArpBonuses = collectBonuses(allArpArtifacts);
-		const alternative = bestFlatBonusesForLock(owned, context, waitMs);
-		if (!alternative) return 0;
-		return communityEventArpInSwapWindow(context.siteState, waitMs) * allArpBonuses.allArpPct + forcedDailyArpDelta(context.siteState, waitMs, allArpBonuses, alternative, utcDailyEndBufferMs(context.settings), resolveNow(context));
-	}
-	function isAllArpWorthTheLock(allArpArtifacts, owned, context, waitMs) {
-		return allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) > 0;
-	}
-	function bestFlatBonusesForLock(owned, context, waitMs) {
-		const size = Math.min(3, owned.length);
-		const pinned = pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks);
-		let best;
-		let bestArp = Number.NEGATIVE_INFINITY;
-		const consider = (combo) => {
-			const bonuses = collectBonuses(combo);
-			if (bonuses.allArpPct > 0) return;
-			const scored = scoreCombo(combo, context, waitMs).weeklyArp;
-			if (best && scored <= bestArp) return;
-			best = bonuses;
-			bestArp = scored;
-		};
-		for (const combo of combinationsWithPinned(owned, size, pinned)) consider(combo);
-		const equipped = currentLoadout(owned);
-		if (equipped.length > 0) consider(equipped);
-		return best;
-	}
-	function utcDayBounds(dayStartMs, midnight) {
-		return dayStartMs <= 0 ? {
-			fromMs: 0,
-			untilMs: midnight
-		} : {
-			fromMs: dayStartMs,
-			untilMs: dayStartMs + MS_PER_DAY$1
-		};
-	}
-	function isAutoClaimForcedIntoLock(dayStartMs, waitMs) {
-		return dayStartMs > waitMs && dayStartMs <= waitMs + 864e5;
-	}
-	function isTimedDailyForcedIntoLock(dayStartMs, waitMs, durationMs, midnight, deadlineBufferMs) {
-		const { fromMs, untilMs } = utcDayBounds(dayStartMs, midnight);
-		return canCompleteInWearWindow(fromMs, untilMs, waitMs, durationMs) && !canCompleteOutsideWearWindow(fromMs, untilMs, waitMs, durationMs, 864e5, deadlineBufferMs);
-	}
-	function forcedDailyArpDelta(siteState, waitMs, allArp, flat, deadlineBufferMs, now) {
-		const midnight = msUntilNextUtcMidnight(now);
-		let delta = 0;
-		const twitchDays = [];
-		if (twitchWatchRemainingMs(siteState, flat.watchTwitch) > 0) twitchDays.push(0);
-		twitchDays.push(midnight, midnight + MS_PER_DAY$1);
-		for (const dayStart of twitchDays) {
-			if (dayStart > waitMs + 864e5) continue;
-			const isToday = dayStart === 0;
-			if (!isTimedDailyForcedIntoLock(dayStart, waitMs, twitchDayDurationMs(flat, siteState, isToday), midnight, deadlineBufferMs)) continue;
-			delta += twitchDayArp(allArp, siteState, isToday) - twitchDayArp(flat, siteState, isToday);
-		}
-		const tosDays = [
-			0,
-			midnight,
-			midnight + MS_PER_DAY$1
-		].filter((dayStart) => (dayStart > 0 || isActivityAvailable(siteState.caps, "timeOnSite")) && isTimedDailyForcedIntoLock(dayStart, waitMs, TIME_ON_SITE_DURATION_MS$2, midnight, deadlineBufferMs));
-		if (tosDays.length > 0) delta += tosDays.length * (timeOnSiteDayArp(allArp) - timeOnSiteDayArp(flat));
-		const calendarDays = [midnight, midnight + MS_PER_DAY$1].filter((dayStart) => isAutoClaimForcedIntoLock(dayStart, waitMs));
-		if (calendarDays.length > 0) delta += calendarDays.length * (dailyCalendarDayArp(allArp) - dailyCalendarDayArp(flat));
-		const questDays = [
-			0,
-			midnight,
-			midnight + MS_PER_DAY$1
-		].filter((dayStart) => {
-			const isTodayDue = dayStart === 0 && isActivityAvailable(siteState.caps, "dailyQuests");
-			return (dayStart !== 0 || isTodayDue) && isTimedDailyForcedIntoLock(dayStart, waitMs, 0, midnight, deadlineBufferMs);
-		});
-		for (const dayStart of questDays) {
-			const onDay = new Date(now + dayStart);
-			delta += dailyQuestDayArp(allArp, onDay) - dailyQuestDayArp(flat, onDay);
-		}
-		return delta;
-	}
-	function resolveDeferredAllArp(owned, context) {
-		const event = context.siteState.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event) || hasAllArpEffect(currentLoadout(owned))) return;
-		const artifacts = unconstrainedAllArpCombo(owned);
-		if (!artifacts) return;
-		const waitMs = allArpEquipWaitMs(owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
-		if (waitMs === void 0 || waitMs <= 0) return;
-		const waiting = waitingCommunityMilestones(event);
-		const next = waiting[0];
-		if (next === void 0) return;
-		const nextTarget = next.communityHoursRequired;
-		const nextEta = nextTarget === void 0 ? void 0 : estimateCommunityUnlockAt(event, nextTarget);
-		const later = nextEta === void 0 || nextEta.etaMs < waitMs ? waiting.slice(1) : waiting;
-		const firstLater = later[0];
-		if (firstLater === void 0) return;
-		const laterTarget = firstLater.communityHoursRequired;
-		const laterEta = laterTarget === void 0 ? void 0 : estimateCommunityUnlockAt(event, laterTarget);
-		const unlock = { arpReward: later.reduce((sum, milestone) => sum + milestone.arpReward, 0) };
-		if (laterTarget !== void 0) unlock.targetHours = laterTarget;
-		if (laterEta !== void 0) unlock.etaMs = laterEta.etaMs;
-		return isAllArpWorthTheLock(artifacts, owned, context, waitMs) ? {
-			waitMs,
-			artifacts,
-			unlock
-		} : void 0;
-	}
-	function isExtraSteamWorthDisplacedDailies(best, steam, remainingQuests) {
-		const extra = (steam.steamQuestsFlat - best.steamQuestsFlat) * remainingQuests;
-		if (extra <= 0) return false;
-		return extra > Math.max(0, best.watchTwitchFlat - steam.watchTwitchFlat) + Math.max(0, best.dailyCalendarFlat - steam.dailyCalendarFlat);
-	}
-	function resolveDeferredFlats(owned, context, best) {
-		if (!best || best.allArpPct <= 0 || !hasKnownBoostThenFlatsLumps(context)) return;
-		const flatBest = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0);
-		if (!flatBest) return;
-		const equipped = currentLoadout(owned);
-		if (isSameLoadout$1(flatBest.artifacts, equipped) || isSameLoadout$1(flatBest.artifacts, best.artifacts)) return;
-		if (scoreBoostThenFlatsSchedule(best, flatBest) <= flatBest.weeklyArp) return;
-		const boostEnd = boostPhaseEndMs(best, owned, context);
-		if (boostEnd === void 0) return;
-		const now = resolveNow(context);
-		const flatWait = comboEquipWaitMs(flatBest.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
-		return {
-			waitMs: Math.max(boostEnd, flatWait),
-			artifacts: flatBest.artifacts
-		};
-	}
-	function resolveDeferredSteam(owned, context, best) {
-		if (!isActivityPending(context.siteState.caps, "steamQuests")) return;
-		const remaining = scrapedRemainingSteamQuestRewards(context.siteState);
-		if (!remaining || remaining.length === 0) return;
-		const steam = findBestSteamCombo(owned, context);
-		if (!steam || steam.steamQuestsFlat <= 0) return;
-		const equipped = currentLoadout(owned);
-		if (isSameLoadout$1(steam.artifacts, equipped)) return;
-		if (best && isSameLoadout$1(steam.artifacts, best.artifacts)) return;
-		if (collectBonuses(equipped).steamQuests >= steam.steamQuestsFlat) return;
-		if (best && !isExtraSteamWorthDisplacedDailies(best, steam, remaining.length)) return;
-		const now = resolveNow(context);
-		let waitMs = comboEquipWaitMs(steam.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
-		if (best) waitMs = Math.max(waitMs, comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, now) + COOLDOWN_MS);
-		return isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(now), waitMs) ? void 0 : {
-			waitMs,
-			artifacts: steam.artifacts
-		};
-	}
-	function comboTieBreakDelta(scored, best, equipped) {
-		if (scored.allArpPct !== best.allArpPct) return scored.allArpPct - best.allArpPct;
-		const isScoredEquipped = isSameLoadout$1(scored.artifacts, equipped);
-		if (isScoredEquipped === isSameLoadout$1(best.artifacts, equipped)) return 0;
-		return isScoredEquipped ? 1 : -1;
-	}
-	function findBestComboBy(owned, context, primary, isEligible) {
-		if (owned.length === 0) return;
-		const size = Math.min(3, owned.length);
-		const equipped = currentLoadout(owned);
-		const pinned = pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks);
-		let best;
-		let bestPrimary = Number.NEGATIVE_INFINITY;
-		for (const combo of combinationsWithPinned(owned, size, pinned)) {
-			const scored = scoreCombo(combo, context);
-			if (!isEligible(scored)) continue;
-			const score = primary(scored);
-			if (!(!best || score > bestPrimary || score === bestPrimary && scored.totalScore > best.totalScore || score === bestPrimary && scored.totalScore === best.totalScore && comboTieBreakDelta(scored, best, equipped) > 0)) continue;
-			best = scored;
-			bestPrimary = score;
-		}
-		return best;
-	}
-	function findBestAllArpCombo(owned, context) {
-		return findBestComboBy(owned, context, (combo) => combo.allArpPct, (combo) => combo.allArpPct > 0);
-	}
-	function findBestSteamCombo(owned, context) {
-		return findBestComboBy(owned, context, (combo) => combo.steamQuestsFlat, (combo) => combo.steamQuestsFlat > 0);
-	}
-	function findBestMarketDiscountCombo(owned, context) {
-		return findBestComboBy(owned, context, (combo) => combo.marketDiscountPct, (combo) => combo.marketDiscountPct > 0);
-	}
-	function hasMarketDiscount(combo) {
-		return combo !== void 0 && combo.artifacts.length > 0 && combo.marketDiscountPct >= .1;
-	}
-	function hasMarketDiscountArtifacts(artifacts) {
-		if (!artifacts || artifacts.length === 0) return false;
-		return collectBonuses(artifacts).marketDiscountPct >= VAULT_PRIORITY_DISCOUNT_PCT;
-	}
-	function isMonthlyMetaEligible(artifact) {
-		const family = getArtifactById(artifact.familyId);
-		if (!family || family.effectUnit === "cosmetic" || family.effectType === ArtifactEffectType.None) return false;
-		if (family.effectType === ArtifactEffectType.AllArpPct && getNumericEffect(family, artifact.tier) < 0) return false;
-		return true;
-	}
-	function bestOwnedOfFamily(owned, familyId, usedIds) {
-		return owned.filter((artifact) => artifact.familyId === familyId && !usedIds.has(artifact.instanceId) && isMonthlyMetaEligible(artifact)).toSorted((left, right) => right.tier - left.tier)[0];
-	}
-	function findMonthlyMetaCombo(owned, context) {
-		const { standing, fillOrder } = monthlyMetaStandingFamilies(new Set(owned.map((artifact) => artifact.familyId)));
-		const picked = [];
-		const usedIds = new Set();
-		const tryAddFamily = (familyId) => {
-			if (picked.length >= 3) return;
-			const artifact = bestOwnedOfFamily(owned, familyId, usedIds);
-			if (!artifact) return;
-			picked.push(artifact);
-			usedIds.add(artifact.instanceId);
-		};
-		for (const familyId of standing) tryAddFamily(familyId);
-		for (const familyId of fillOrder) tryAddFamily(familyId);
-		return picked.length === 0 ? void 0 : scoreCombo(picked, context);
-	}
-	function suggestDailySwap(best, current) {
-		if (!current || current.artifacts.length < 3) return;
-		const currentIds = new Set(current.artifacts.map((a) => a.instanceId));
-		const bestIds = new Set(best.artifacts.map((a) => a.instanceId));
-		const toUnequip = current.artifacts.find((a) => !bestIds.has(a.instanceId));
-		const toEquip = best.artifacts.find((a) => !currentIds.has(a.instanceId));
-		if (!toUnequip || !toEquip) return;
-		return {
-			unequip: toUnequip,
-			equip: toEquip,
-			reason: `Swap ${toUnequip.displayName} → ${toEquip.displayName} for +${best.totalScore - current.totalScore} estimated ARP in the next 24h swap window`
-		};
-	}
-	function earliestSlotUnlockMs(context, now = Date.now()) {
-		const slotLocks = context.snapshot.slotLocks;
-		const remaining = [
-			1,
-			2,
-			3
-		].map((position) => {
-			const equipped = context.snapshot.artifacts.find((artifact) => artifact.equippedPosition === position);
-			return showroomCooldownRemainingMs(context.settings, position, {
-				now,
-				...slotLocks && { slotLocks },
-				...typeof equipped?.slotLocked === "boolean" && { equippedSlotLocked: equipped.slotLocked }
-			});
-		});
-		return now + Math.min(...remaining);
-	}
-	function dismissedVaultGuard(arpBest, cycleId) {
-		return {
-			best: arpBest,
-			vaultDiscount: {
-				cycleId,
-				dismissed: true
-			}
-		};
-	}
-	function suggestVaultDiscount(best, discountCombo, note, cycleId) {
-		const vaultDiscount = {
-			cycleId,
-			note,
-			dismissed: false
-		};
-		return discountCombo && !isSameLoadout$1(best.artifacts, discountCombo.artifacts) ? {
-			best,
-			marketDiscountLoadout: discountCombo,
-			vaultDiscount
-		} : {
-			best,
-			vaultDiscount
-		};
-	}
-	function resolvePreOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId, now) {
-		const opensAt = gameVaultOpensAtMs(context.siteState);
-		if (opensAt === void 0) return { best: arpBest };
-		const eta = formatCommunityEta(Math.max(0, opensAt - now));
-		const swapAt = earliestSlotUnlockMs(context, now);
-		if (current !== void 0 && isSameLoadout$1(arpBest.artifacts, current.artifacts)) {
-			if (!willMissDiscountEquipBeforeOpen(swapAt, context.siteState, now)) return { best: arpBest };
-			return {
-				best: arpBest,
-				vaultDiscount: {
-					cycleId,
-					dismissed: false,
-					note: `Slots locked past Game Vault open (${eta}) — market-discount may not be equippable in time.`
-				}
-			};
-		}
-		if (!willMissDiscountEquipBeforeOpen(swapAt + 864e5, context.siteState, now)) return { best: arpBest };
-		if (current && hasMarketDiscount(current)) return suggestVaultDiscount(current, discountCombo, `Keep market-discount equipped until Game Vault opens (${eta}) — swapping now would lock slots past open.`, cycleId);
-		return discountCombo ? suggestVaultDiscount(discountCombo, discountCombo, `Equip market-discount before Game Vault opens (${eta}) — a 24h ARP swap would still be locked at open.`, cycleId) : { best: arpBest };
-	}
-	function resolveOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId, now) {
-		if (current && hasMarketDiscount(current)) return suggestVaultDiscount(current, discountCombo, "Keep market-discount equipped — Game Vault stock can run out, and a 24h swap would miss the discount.", cycleId);
-		if (!discountCombo) return { best: arpBest };
-		return suggestVaultDiscount(discountCombo, discountCombo, earliestSlotUnlockMs(context, now) <= now ? "Equip market-discount before claiming Game Vault (eligible stock can run out). Logout/relogin after." : "Slots locked — Game Vault stock may run out before you can equip market-discount.", cycleId);
-	}
-	function resolveVaultDiscountBest(arpBest, current, discountCombo, context, now = Date.now()) {
-		const cycleId = gameVaultCycleId(context.siteState);
-		if (cycleId && context.settings.vaultDiscountDismissedCycle === cycleId) return dismissedVaultGuard(arpBest, cycleId);
-		if (!arpBest || hasMarketDiscount(arpBest)) return { best: arpBest };
-		const discountPct = comboMarketDiscountPct(discountCombo);
-		if (discountPct < .1) return { best: arpBest };
-		const projectedArp = projectedRedeemableArp(context, arpBest, current, discountCombo);
-		if (hasPostedListPriceVaultGames(context.siteState) && !canAffordAnyVaultOffer(context.siteState, discountPct, projectedArp)) return { best: arpBest };
-		if (isGameVaultDiscountWindow(context.siteState, now)) return resolveOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId ?? "open", now);
-		const opensAt = gameVaultOpensAtMs(context.siteState);
-		return opensAt !== void 0 && opensAt > now ? resolvePreOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId ?? context.siteState.gameVaultOpensAt ?? "upcoming", now) : { best: arpBest };
-	}
-	function applyMarketplaceDiscountPriority(guarded, arpBest, current, discountCombo, context, now = Date.now()) {
-		const qualifyingDiscount = hasMarketDiscount(discountCombo) ? discountCombo : void 0;
-		const marketDiscountLoadout = qualifyingDiscount ?? guarded.marketDiscountLoadout;
-		const withLoadout = marketDiscountLoadout ? {
-			...guarded,
-			marketDiscountLoadout
-		} : { ...guarded };
-		if (!context.settings.marketplaceDiscountPriorityPending) return withLoadout;
-		if (!qualifyingDiscount) return {
-			...withLoadout,
-			marketplaceDiscountPriority: {
-				pending: true,
-				note: "Marketplace discount prioritization needs a ≥10% discount set (e.g. Stanley Excavation or Light Warping Platinum).",
-				arpDelta: 0
-			}
-		};
-		const arpDelta = Math.max(0, (arpBest?.weeklyArp ?? 0) - qualifyingDiscount.weeklyArp);
-		const arpLossLines = arpBest && arpDelta > 0 ? lockWindowArpLossLines(arpBest, qualifyingDiscount) : [];
-		const discountPct = Math.round(comboMarketDiscountPct(qualifyingDiscount) * 100);
-		const deltaNote = arpDelta > 0 ? ` About ${String(arpDelta)} ARP less than your ARP-optimal set over the next 24h lock — see activity breakdown. Finish non-delayable dailies first when marked, and delay Steam Quests until after the swap when possible.` : " Lock-window ARP is similar to your best set.";
-		if (current && hasMarketDiscount(current)) {
-			const wornPct = Math.round(comboMarketDiscountPct(current) * 100);
-			return {
-				...withLoadout,
-				best: current,
-				marketDiscountLoadout: qualifyingDiscount,
-				marketplaceDiscountPriority: {
-					pending: true,
-					note: `${String(wornPct)}% market-discount already equipped — you have ~24h to buy. Prioritization will clear.`,
-					arpDelta,
-					...arpLossLines.length > 0 && { arpLossLines },
-					alreadyEquipped: true
-				}
-			};
-		}
-		const unlockAt = earliestSlotUnlockMs(context, now);
-		if (!(unlockAt <= now)) {
-			const unlockEta = formatCommunityEta(unlockAt - now);
-			return {
-				...withLoadout,
-				best: qualifyingDiscount,
-				marketDiscountLoadout: qualifyingDiscount,
-				marketplaceDiscountPriority: {
-					pending: true,
-					note: `Marketplace discount prioritization armed — equip ${String(discountPct)}% discount when slots unlock (${unlockEta}).${deltaNote}`,
-					arpDelta,
-					...arpLossLines.length > 0 && { arpLossLines },
-					slotsLocked: true
-				}
-			};
-		}
-		return {
-			...withLoadout,
-			best: qualifyingDiscount,
-			marketDiscountLoadout: qualifyingDiscount,
-			marketplaceDiscountPriority: {
-				pending: true,
-				note: `Equip ${String(discountPct)}% market-discount now to shop — switch clears after equip; then you have 24h to buy.${deltaNote}`,
-				arpDelta,
-				...arpLossLines.length > 0 && { arpLossLines }
-			}
-		};
-	}
-	function appendBattlePassNotes(notes, owned, equipped, context) {
-		const bp = context.siteState.battlePass;
-		const readyArp = battlePassClaimableArp(bp);
-		if (!bp || readyArp <= 0) return;
-		const hasOwnedAllArp = hasInventoryAllArp(owned);
-		const hasAllArpOn = hasAllArpEffect(equipped);
-		if (hasOwnedAllArp && !hasAllArpOn) {
-			if (shouldDeferBattlePassForContext(context)) return;
-			notes.push(`Claim ${readyArp} Battle Pass ARP Boost(s) now — Battle Pass ends before All-ARP% can be equipped.`);
-			return;
-		}
-		if (hasAllArpOn) {
-			notes.push(`Claim ${readyArp} Battle Pass ARP Boost(s) now — All-ARP% is equipped.`);
-			return;
-		}
-		notes.push(`You have ${readyArp} Battle Pass ARP Boost(s) ready to claim.`);
-	}
-	function appendCommunityEventNotes(notes, owned, equipped, context) {
-		const event = context.siteState.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
-		const breakdown = breakDownCommunityEventPending(event);
-		if (breakdown.pendingCount <= 0 && nextLockedCommunityArpMilestone(event) === void 0) return;
-		const summary = describeCommunityEventPendingNote(event, breakdown);
-		const hasAllArpOwned = hasInventoryAllArp(owned);
-		const hasAllArpOn = hasAllArpEffect(equipped);
-		if (hasAllArpOwned && !hasAllArpOn && breakdown.waitingPersonalArp > 0) {
-			notes.push(`${summary} — equip All-ARP% first.`);
-			return;
-		}
-		if (hasAllArpOwned && !hasAllArpOn && communityEventArpInSwapWindow(context.siteState) > 0 && resolveDeferredAllArp(owned, context) === void 0) {
-			notes.push(summary);
-			return;
-		}
-		if (hasAllArpOwned && !hasAllArpOn && breakdown.waitingCommunityArp > 0) {
-			const deferred = resolveDeferredAllArp(owned, context);
-			if (deferred) {
-				const hours = deferred.unlock.targetHours === void 0 ? "" : ` before ${deferred.unlock.targetHours.toLocaleString()}h`;
-				notes.push(`${summary} — hold this loadout; All-ARP% in ${formatCommunityEta(deferred.waitMs)}${hours} (${formatCommunityEventArp(deferred.unlock.arpReward)}).`);
-				return;
-			}
-			notes.push(`${summary} — consider All-ARP%.`);
-			return;
-		}
-		notes.push(summary);
-	}
-	function describeCommunityEventPendingNote(event, breakdown) {
-		if (breakdown.waitingPersonalArp > 0) return `${formatCommunityEventArp(breakdown.waitingPersonalArp)} unlocked by community`;
-		if (breakdown.waitingCommunityArp > 0) return describeWaitingCommunityArpLine(event, breakdown.waitingCommunityArp);
-		const nextLocked = nextLockedCommunityArpMilestone(event);
-		if (nextLocked) return describeWaitingCommunityArpLine(event, nextLocked.arpReward);
-		return breakdown.imminentArp > 0 ? `${formatCommunityEventArp(breakdown.imminentArp)} unlocked — not awarded yet` : `${formatCommunityEventArp(event.pendingArp)} still open`;
-	}
-	function isOwnedArtifactOffer(offer, ownedFamilyIds) {
-		const resolved = resolveArtifactByDisplayName(offer.name);
-		return resolved !== void 0 && ownedFamilyIds.has(resolved.definition.id);
-	}
-	function appendMarketplaceFragmentNotes(notes, owned, equipped, best, discountCombo, context) {
-		const now = resolveNow(context);
-		const discountPct = Math.max(comboMarketDiscountPct(discountCombo), comboMarketDiscountPct(best), collectBonuses(equipped).marketDiscountPct);
-		const availableArp = projectedRedeemableArp(context, best, discountCombo);
-		const ownedFamilyIds = new Set(owned.map((artifact) => artifact.familyId));
-		const offer = primaryExpiringFragmentOffer(context.siteState, {
-			discountPct,
-			...availableArp !== void 0 && { availableArp },
-			now,
-			shouldSkip: (candidate) => isOwnedArtifactOffer(candidate, ownedFamilyIds)
-		});
-		if (!offer) return;
-		const endsAt = fragmentOfferEndsAtMs(offer);
-		if (endsAt === void 0) return;
-		const eta = formatCommunityEta(Math.max(0, endsAt - now));
-		const payArp = vaultPayArp(offer.price, discountPct);
-		const hasDiscountSet = hasMarketDiscount(discountCombo) || discountPct >= .1;
-		const discountLabel = discountPct > 0 ? `${String(Math.round(discountPct * 100))}% off → ${String(payArp)} ARP` : `${String(offer.price)} ARP`;
-		if (hasDiscountSet && isGameVaultDiscountWindow(context.siteState, now)) {
-			notes.push(`Marketplace: buy ${offer.name} before ${eta} (${discountLabel}) — Game Vault is open; group the claim with your market-discount window.`);
-			return;
-		}
-		const opensAt = gameVaultOpensAtMs(context.siteState);
-		if (hasDiscountSet && opensAt !== void 0 && opensAt > now && opensAt < endsAt) {
-			const vaultEta = formatCommunityEta(opensAt - now);
-			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) — Game Vault opens in ${vaultEta}; buy with vault discount gear if you can wait.`);
-			return;
-		}
-		const unlockAt = earliestSlotUnlockMs(context, now);
-		if (hasDiscountSet && endsAt <= unlockAt) {
-			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) before slots unlock for discount gear — use marketplace discount prioritization or buy without the discount.`);
-			return;
-		}
-		if (hasDiscountSet && opensAt !== void 0 && opensAt > endsAt) {
-			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) before Game Vault opens — equip market-discount (or turn on prioritization) if you want the savings.`);
-			return;
-		}
-		notes.push(`Marketplace: buy ${offer.name} before ${eta} if you want it (${discountLabel}).`);
-	}
-	function collectNotes(owned, equipped, best, context, discountCombo) {
-		const notes = [];
-		appendBattlePassNotes(notes, owned, equipped, context);
-		appendCommunityEventNotes(notes, owned, equipped, context);
-		appendMarketplaceFragmentNotes(notes, owned, equipped, best, discountCombo, context);
-		if (isActivityPending(context.siteState.caps, "steamQuests") && equipped.length > 0) {
-			const currentSteam = collectBonuses(equipped).steamQuests;
-			const ownedSteam = Math.max(currentSteam, best?.steamQuestsFlat ?? 0, ...owned.map((artifact) => collectBonuses([artifact]).steamQuests));
-			if (best && best.steamQuestsFlat < currentSteam && isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(resolveNow(context)), 0)) notes.push(`Steam Quests still look unfinished — finish them before swapping away from your +${currentSteam} Steam Quests bonus (equip before starting quests).`);
-			else if (currentSteam === 0 && ownedSteam > 0) notes.push("Equip a Steam Quests artifact before starting any quest — Control Center still shows 15/25; real ARP is on the ARP Log.");
-		}
-		return notes;
-	}
-	function resolveActivePolicy(settings, siteState, nowMs) {
-		if (settings.marketplaceDiscountPriorityPending) return marketplaceDiscountArtifactPolicy;
-		const cycleId = gameVaultCycleId(siteState);
-		if (cycleId && settings.vaultDiscountDismissedCycle !== cycleId) {
-			const isOpen = isGameVaultDiscountWindow(siteState, nowMs);
-			const opensAt = gameVaultOpensAtMs(siteState);
-			if (isOpen || !isOpen && opensAt !== void 0 && opensAt > nowMs) return gameVaultDiscountArtifactPolicy;
-		}
-		return lifetimeArpArtifactPolicy;
-	}
-	function comboLoadoutKey(combo) {
-		return combo.artifacts.map((a) => a.instanceId).toSorted((a, b) => a - b).join(",");
-	}
-	function pickBestCandidate(policy, ...combos) {
-		const seen = new Set();
-		let best;
-		for (const combo of combos) {
-			if (!combo) continue;
-			const key = comboLoadoutKey(combo);
-			if (seen.has(key)) continue;
-			seen.add(key);
-			if (best === void 0 || policy.loadoutObjective(combo) > policy.loadoutObjective(best)) best = combo;
-		}
-		return best;
-	}
-	function selectBestUnderPolicy(policy, arpBest, current, discountCombo, context, now) {
-		if (policy.id === "lifetimeArp") {
-			const marketDiscountLoadout = hasMarketDiscount(discountCombo) ? discountCombo : void 0;
-			return marketDiscountLoadout ? {
-				best: arpBest,
-				marketDiscountLoadout
-			} : { best: arpBest };
-		}
-		const selectedBest = pickBestCandidate(policy, arpBest, discountCombo, current);
-		if (policy.id === "gameVaultDiscount") {
-			const vaultGuarded = resolveVaultDiscountBest(arpBest, current, discountCombo, context, now);
-			const resolvedBest = vaultGuarded.best !== void 0 && arpBest !== void 0 && vaultGuarded.best !== arpBest ? selectedBest : vaultGuarded.best;
-			const withSelected = {
-				...vaultGuarded,
-				best: resolvedBest
-			};
-			if (discountCombo && !withSelected.marketDiscountLoadout && hasMarketDiscount(discountCombo)) return {
-				...withSelected,
-				marketDiscountLoadout: discountCombo
-			};
-			return withSelected;
-		}
-		return {
-			...applyMarketplaceDiscountPriority(resolveVaultDiscountBest(arpBest, current, discountCombo, context, now), arpBest, current, discountCombo, context, now),
-			best: selectedBest
-		};
-	}
-	function dedicatedBattlePassAllArpWaitMs(owned, context, best, allArpArtifacts, nowMs) {
-		const directWait = allArpEquipWaitMs(owned, context.settings, context.snapshot.slotLocks, nowMs) ?? 0;
-		if (!best || best.allArpPct > 0 || isSameLoadout$1(best.artifacts, allArpArtifacts)) return directWait;
-		return comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, nowMs) + COOLDOWN_MS;
-	}
-	function isDedicatedBattlePassAllArpWorthIt(owned, context, best, allArpLoadout, hasPiggybackAllArp, nowMs) {
-		const readyBoosts = battlePassClaimableArp(context.siteState.battlePass);
-		const artifacts = allArpLoadout?.artifacts;
-		const allArpPct = allArpLoadout?.allArpPct ?? 0;
-		if (!artifacts || allArpPct <= 0 || readyBoosts <= 0) return false;
-		if (hasPiggybackAllArp) return false;
-		const waitMs = dedicatedBattlePassAllArpWaitMs(owned, context, best, artifacts, nowMs);
-		const flatArtifacts = best && best.allArpPct <= 0 ? best.artifacts : void 0;
-		const allArpWindow = scoreCombo(artifacts, context, waitMs).weeklyArp;
-		return isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, allArpWindow - (flatArtifacts ? scoreCombo(flatArtifacts, context, waitMs).weeklyArp : allArpWindow));
-	}
-	function withPreloadNextUtcDay(result, preloaded) {
-		const best = result.best;
-		if (!preloaded || !best || !isSameLoadout$1(best.artifacts, preloaded.artifacts)) return result;
-		result.preloadNextUtcDay = true;
-		if (!result.dailySwap) return result;
-		result.dailySwap = {
-			...result.dailySwap,
-			reason: `Swap ${result.dailySwap.unequip.displayName} → ${result.dailySwap.equip.displayName} now so the 24h lock is already running at 00:00 UTC`
-		};
-		return result;
-	}
-	function optimize(context) {
-		const owned = resolveOwnedList(context);
-		if (owned.length === 0) return {
-			best: void 0,
-			current: void 0,
-			alternatives: [],
-			activePolicyId: "lifetimeArp",
-			upgrades: [],
-			dailySwap: void 0,
-			notes: ["No owned artifacts known yet — inventory could not be loaded automatically. Open the optimizer again in a moment, or expand Advanced / manual overrides."],
-			hasAllArpOwned: false,
-			hasAllArpEquipped: false
-		};
-		const upgrades = suggestUpgrades(owned, context.settings.manualFragments ?? context.snapshot.fragments);
-		const arpBest = findBestCombo(owned, context);
-		const equipped = currentLoadout(owned);
-		const current = equipped.length > 0 ? scoreCombo(equipped, context) : void 0;
-		const preloaded = resolvePreloadNextUtcDayBest(owned, context, arpBest);
-		const allArpLoadout = findBestAllArpCombo(owned, context);
-		const discountCombo = findBestMarketDiscountCombo(owned, context);
-		const now = resolveNow(context);
-		const policy = resolveActivePolicy(context.settings, context.siteState, now);
-		const guarded = selectBestUnderPolicy(policy, preloaded ?? arpBest, current, discountCombo, context, now);
-		const best = guarded.best;
-		const monthlyMetaLoadout = findMonthlyMetaCombo(owned, context);
-		const alternatives = [];
-		if (owned.length >= 3) {
-			const scored = combinationsWithPinned(owned, 3, pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks)).map((combo) => scoreCombo(combo, context)).toSorted((left, right) => right.weeklyArp - left.weeklyArp);
-			alternatives.push(...scored.slice(0, 5));
-		}
-		const marketDiscountLoadout = guarded.marketDiscountLoadout;
-		if (marketDiscountLoadout && alternatives.every((combo) => !isSameLoadout$1(combo.artifacts, marketDiscountLoadout.artifacts))) alternatives.push(marketDiscountLoadout);
-		const deferredAllArp = resolveDeferredAllArp(owned, context);
-		const deferredFlats = resolveDeferredFlats(owned, context, best);
-		const deferredSteam = resolveDeferredSteam(owned, context, best);
-		const shouldDeferBattlePassClaims = shouldDeferBattlePassForContext(context);
-		const notes = collectNotes(owned, equipped, best, context, discountCombo);
-		const result = {
-			best,
-			current,
-			alternatives,
-			activePolicyId: policy.id,
-			upgrades,
-			dailySwap: best ? suggestDailySwap(best, current) : void 0,
-			notes,
-			hasAllArpOwned: hasInventoryAllArp(owned),
-			hasAllArpEquipped: hasAllArpEffect(equipped),
-			deferBattlePassClaims: shouldDeferBattlePassClaims
-		};
-		attachOptionalOptimizeFields(result, {
-			owned,
-			context,
-			best,
-			allArpLoadout,
-			deferredAllArp,
-			deferredFlats,
-			deferredSteam,
-			marketDiscountLoadout,
-			monthlyMetaLoadout,
-			vaultDiscount: guarded.vaultDiscount,
-			marketplaceDiscountPriority: guarded.marketplaceDiscountPriority,
-			nowMs: now
-		});
-		return withPreloadNextUtcDay(result, preloaded);
-	}
-	function attachOptionalOptimizeFields(result, options) {
-		if (isDedicatedBattlePassAllArpWorthIt(options.owned, options.context, options.best, options.allArpLoadout, options.deferredAllArp !== void 0, options.nowMs)) result.worthDedicatedAllArpForBattlePass = true;
-		if (options.context.snapshot.slotLocks) result.slotLocks = options.context.snapshot.slotLocks;
-		if (options.allArpLoadout) result.allArpLoadout = options.allArpLoadout;
-		if (options.deferredAllArp) result.deferredAllArp = options.deferredAllArp;
-		if (options.deferredFlats) result.deferredFlats = options.deferredFlats;
-		if (options.deferredSteam) result.deferredSteam = options.deferredSteam;
-		if (options.marketDiscountLoadout) result.marketDiscountLoadout = options.marketDiscountLoadout;
-		if (options.monthlyMetaLoadout) result.monthlyMetaLoadout = options.monthlyMetaLoadout;
-		if (options.vaultDiscount) result.vaultDiscount = options.vaultDiscount;
-		if (options.marketplaceDiscountPriority) result.marketplaceDiscountPriority = options.marketplaceDiscountPriority;
 	}
 	function plannedEquipLabel(change) {
 		return `${change.displayName} → slot ${change.position}`;
@@ -6404,10 +4812,10 @@
 		return bySlot.values().toArray();
 	}
 	function formatMs(ms) {
-		const days = Math.floor(ms / MS_PER_DAY$1);
-		const hours = Math.floor(ms % MS_PER_DAY$1 / MS_PER_HOUR$1);
+		const days = Math.floor(ms / MS_PER_DAY);
+		const hours = Math.floor(ms % MS_PER_DAY / MS_PER_HOUR);
 		if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-		const mins = Math.floor(ms % MS_PER_HOUR$1 / MS_PER_MINUTE);
+		const mins = Math.floor(ms % MS_PER_HOUR / MS_PER_MINUTE);
 		if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
 		if (hours > 0) return `${hours}h`;
 		return mins > 0 ? `${mins}m` : "<1m";
@@ -6438,1619 +4846,6 @@
 	function isSameLoadout(left, right) {
 		if (!left || !right || left.length === 0 || right.length === 0) return false;
 		return isSameLoadout$1(left, right);
-	}
-	function breakdownLabel$1(key) {
-		return BREAKDOWN_LABELS$1[key] ?? key;
-	}
-	function formatArpLossBreakdownLines$1(lines) {
-		return lines.map((line) => {
-			const sign = line.delta > 0 ? "−" : "+";
-			return `${breakdownLabel$1(line.key)}: ${String(line.from)} → ${String(line.to)} (${sign}${String(Math.abs(line.delta))})`;
-		});
-	}
-	function actionUrgency(partial) {
-		const urgency = {
-			kind: partial.kind,
-			readyAtMs: partial.readyAtMs,
-			durationMs: partial.durationMs
-		};
-		if (partial.deadlineMs !== void 0) urgency.deadlineMs = partial.deadlineMs;
-		if (partial.arp !== void 0) urgency.arp = partial.arp;
-		if (partial.chain !== void 0) urgency.chain = partial.chain;
-		return urgency;
-	}
-	function plannedWearForResets(result, swapWaitMs) {
-		const deferred = result.deferredAllArp;
-		if (deferred && deferred.waitMs > 0 && deferred.artifacts.length > 0) return {
-			stats: activityStatsForArtifacts(deferred.artifacts),
-			waitMs: deferred.waitMs
-		};
-		const flats = result.deferredFlats;
-		if (flats && flats.artifacts.length > 0) return {
-			stats: activityStatsForArtifacts(flats.artifacts),
-			waitMs: flats.waitMs
-		};
-		const steam = result.deferredSteam;
-		if (steam && steam.artifacts.length > 0) return {
-			stats: activityStatsForArtifacts(steam.artifacts),
-			waitMs: steam.waitMs
-		};
-		const best = result.best;
-		const current = result.current;
-		if (best && best.allArpPct > (current?.allArpPct ?? 0) && swapWaitMs > 0) return {
-			stats: activityStatsForArtifacts(best.artifacts),
-			waitMs: swapWaitMs
-		};
-	}
-	function loadoutStats(combo) {
-		if (!combo) return;
-		if ("artifacts" in combo && combo.artifacts.length > 0) return activityStatsForArtifacts(combo.artifacts);
-		return "timeOnSiteFlat" in combo ? combo : void 0;
-	}
-	function comboBonusForActivity(combo, key) {
-		if (!combo) return 0;
-		switch (key) {
-			case "steamQuests": return combo.steamQuestsFlat;
-			case "watchTwitch": return combo.watchTwitchFlat;
-			case "discordPoll": return combo.discordPollFlat;
-			case "timeOnSite": return loadoutStats(combo)?.timeOnSiteFlat ?? 0;
-			default: return 0;
-		}
-	}
-	function activityWindowArp(combo, key, siteState, nowMs = Date.now()) {
-		const stats = loadoutStats(combo);
-		const allArpPct = stats?.allArpPct ?? combo?.allArpPct ?? 0;
-		switch (key) {
-			case "watchTwitch": {
-				const twitchFlat = stats?.watchTwitchFlat ?? comboBonusForActivity(combo, key);
-				return (siteState === void 0 ? BASE_ACTIVITY.watchTwitchBasePerDay + twitchFlat : twitchWatchRemainingMs(siteState, twitchFlat) / MS_PER_MINUTE) * (1 + allArpPct);
-			}
-			case "dailyQuests": return dailyQuestDayArp({ allArpPct }, new Date(nowMs));
-			case "timeOnSite": return timeOnSiteDayArp({
-				allArpPct,
-				timeOnSite: stats?.timeOnSiteFlat ?? 0
-			});
-			case "steamQuests": {
-				const bases = siteState ? remainingSteamQuestRewards(siteState) : [...BASE_ACTIVITY.steamQuestBases];
-				const flat = stats?.steamQuestsFlat ?? comboBonusForActivity(combo, key);
-				return (bases.reduce((sum, value) => sum + value, 0) + flat * bases.length) * (1 + allArpPct);
-			}
-			case "discordPoll": {
-				const flat = comboBonusForActivity(combo, key);
-				return (BASE_ACTIVITY.discordPollBase + flat) * (1 + allArpPct);
-			}
-			default: return 0;
-		}
-	}
-	function bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus = 0) {
-		if (phase === "after") return bestBonus;
-		if (phase === "afterNow") return afterNowBonus;
-		return phase === "before" ? currentBonus : 0;
-	}
-	function isUtcDailyActivity(key) {
-		return UTC_DAILY_KEYS.has(key);
-	}
-	function activityDurationMs(key, watchRemainingMs) {
-		if (key === "watchTwitch") return Math.max(0, watchRemainingMs);
-		return key === "timeOnSite" ? TIME_ON_SITE_DURATION_MS : 0;
-	}
-	function twitchFullDayMs(stats, siteState) {
-		return ((siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + comboBonusForActivity(stats, "watchTwitch")) * 6e4;
-	}
-	function isActivityEnabled$1(settings, key) {
-		return settings.activities[key].enabled;
-	}
-	function phaseChain(phase) {
-		return phase === "afterNow" || phase === "after" ? "after" : "before";
-	}
-	function twitchActivityLabel(options) {
-		if (options.phase === "after" || options.phase === "afterNow") return "Watch Twitch";
-		if (options.phase === "before" && options.waitMs > 0 && !canFinishTwitchAfterUnlock(options.waitMs, options.watchRemainingMs, options.utcDailyEndBufferMs, options.nowMs)) return "Watch Twitch now";
-		const swapPart = options.beforeSwap ? " before swapping" : "";
-		return options.utcDeadline ? `Watch Twitch${swapPart} (${utcResetDeadlineLabel(new Date(options.nowMs))})` : `Watch Twitch${swapPart}`;
-	}
-	function twitchArpReason(options) {
-		const arp = Math.round(options.watchRemainingMs / 6e4 * (1 + options.allArpPct));
-		if (arp <= 0) return;
-		if (options.upcomingReset === "utc") return { text: `+${String(arp)} ARP after 00:00 UTC` };
-		if (options.phase === "after" && options.waitMs > 0) {
-			const left = msAfterUnlockBeforeReset(options.waitMs, options.nowMs);
-			if (left > 0) return { text: `+${String(arp)} ARP (fits in ${formatMs(left)} before reset)` };
-		}
-		return { text: `+${String(arp)} ARP` };
-	}
-	function discordPollActivityLabel(bonus, options) {
-		if (options.phase === "after") return "Vote Discord Poll";
-		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
-		const nextPost = formatMs(msUntilNextDiscordPollPost(new Date(options.nowMs)));
-		if (options.phase === "before") return `Vote Discord Poll now — next post in ${nextPost}${bonusPart}`;
-		return `Vote Discord Poll${options.beforeSwap ? " before swapping" : ""}${bonusPart}`;
-	}
-	function steamQuestCountLabel(count) {
-		if (count === 1) return "1 Steam Quest";
-		return count > 1 ? `${String(count)} Steam Quests` : "Steam Quest(s)";
-	}
-	function steamQuestsActivityLabel(bonus, options) {
-		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
-		const beforePart = options.beforeSwap ? " before swapping" : "";
-		return `Complete ${steamQuestCountLabel(options.pendingCount)}${beforePart}${bonusPart}`;
-	}
-	function dailyQuestCountLabel(pending) {
-		const count = pending.length;
-		if (count === 0) return "Daily Quests";
-		const daily = pending.filter((quest) => quest.kind === "daily").length;
-		const weekend = pending.filter((quest) => quest.kind === "weekend").length;
-		if (daily > 0 && weekend > 0) return count === 2 ? "Daily and Weekend Quests" : `${String(count)} Daily and Weekend Quests`;
-		if (weekend > 0) return count === 1 ? "Weekend Quest" : `${String(count)} Weekend Quests`;
-		return count === 1 ? "Daily Quest" : `${String(count)} Daily Quests`;
-	}
-	function dailyQuestsActivityLabel(pending, options) {
-		const beforePart = options.beforeSwap ? " before swapping" : "";
-		const questsName = dailyQuestCountLabel(pending);
-		return options.utcDeadline ? `Complete ${questsName} (${utcResetDeadlineLabel(new Date(options.nowMs))})` : `Complete ${questsName}${beforePart}`;
-	}
-	function activityLabel(key, bonus, options) {
-		const beforePart = options.beforeSwap ? " before swapping" : "";
-		switch (key) {
-			case "steamQuests": return steamQuestsActivityLabel(bonus, {
-				beforeSwap: options.beforeSwap,
-				pendingCount: options.steamQuestCount ?? 0
-			});
-			case "watchTwitch": return twitchActivityLabel(options);
-			case "dailyQuests": return dailyQuestsActivityLabel(options.dailyQuestPending ?? [], {
-				beforeSwap: options.beforeSwap,
-				utcDeadline: options.utcDeadline,
-				nowMs: options.nowMs
-			});
-			case "discordPoll": return discordPollActivityLabel(bonus, options);
-			case "timeOnSite": return `Earn Time on Site ARP${(options.phase === "after" || options.phase === "afterNow") && bonus > 0 ? " (equip ToS bonus before 5 ARP)" : ""}${beforePart}`;
-			default: return key;
-		}
-	}
-	function msAfterUnlockBeforeReset(waitMs, nowMs) {
-		return Math.max(0, msUntilUtcMidnight(new Date(nowMs)) - waitMs);
-	}
-	function canFinishTwitchAfterUnlock(waitMs, watchRemainingMs, bufferMs, nowMs) {
-		return Math.max(0, msUntilUtcMidnight(new Date(nowMs)) - waitMs - bufferMs) >= watchRemainingMs;
-	}
-	function activityTodoArp(options) {
-		const { key, bonusForText, allArpPct, twitchArp, siteState, nowMs } = options;
-		if (key === "watchTwitch") return twitchArp;
-		if (key === "timeOnSite") return Math.round((BASE_ACTIVITY.timeOnSiteBasePerDay + bonusForText) * (1 + allArpPct));
-		if (key === "steamQuests") {
-			const bases = remainingSteamQuestRewards(siteState);
-			return Math.round((bases.reduce((sum, value) => sum + value, 0) + bonusForText * bases.length) * (1 + allArpPct));
-		}
-		if (key === "dailyQuests") {
-			let base = BASE_ACTIVITY.dailyQuestBase;
-			const day = new Date(nowMs).getUTCDay();
-			if (day === 0 || day === 6) base += BASE_ACTIVITY.weekendQuestBase;
-			return Math.round((base + bonusForText) * (1 + allArpPct));
-		}
-		if (key === "discordPoll") return Math.round((BASE_ACTIVITY.discordPollBase + bonusForText) * (1 + allArpPct));
-		return Math.round(bonusForText * (1 + allArpPct));
-	}
-	function activityTodoUrgency(options) {
-		const { key, phase, waitMs, watchRemainingMs, isUtcDaily, bonusForText, allArpPct, nowMs, siteState } = options;
-		const readyAtMs = phase === "after" ? waitMs : 0;
-		const twitchArp = key === "watchTwitch" ? Math.round(Math.max(0, watchRemainingMs) / MS_PER_MINUTE * (1 + allArpPct)) : 0;
-		return actionUrgency({
-			kind: readyAtMs > 0 ? "schedule" : "action",
-			readyAtMs,
-			durationMs: activityDurationMs(key, watchRemainingMs),
-			...isUtcDaily && { deadlineMs: msUntilUtcMidnight(new Date(nowMs)) },
-			arp: activityTodoArp({
-				key,
-				bonusForText,
-				allArpPct,
-				twitchArp,
-				siteState,
-				nowMs
-			}),
-			chain: phaseChain(phase)
-		});
-	}
-	function steamQuestsTodoExtras(siteState, bonus) {
-		const pending = remainingSteamQuestRows(siteState);
-		const reasons = [];
-		if (bonus > 0) reasons.push({ text: "Equip bonus before starting" });
-		if (pending.some((quest) => quest.libraryPending === true)) reasons.push({ text: STEAM_LIBRARY_PENDING_HINT });
-		return reasons.length === 0 ? { count: pending.length } : {
-			count: pending.length,
-			reasons
-		};
-	}
-	function dailyQuestsTodoExtras(siteState) {
-		return { pending: remainingDailyQuestRows(siteState) };
-	}
-	function activityTodoReasons(options) {
-		const { key, phase, waitMs, watchRemainingMs, allArpPct, upcomingReset, steamQuests, dailyQuests, nowMs } = options;
-		const reasons = [];
-		if (key === "watchTwitch") {
-			const twitchReason = twitchArpReason({
-				phase,
-				waitMs,
-				watchRemainingMs,
-				allArpPct,
-				...upcomingReset && { upcomingReset },
-				nowMs
-			});
-			if (twitchReason) reasons.push(twitchReason);
-		} else if (steamQuests?.reasons) reasons.push(...steamQuests.reasons);
-		else if (dailyQuests?.reasons) reasons.push(...dailyQuests.reasons);
-		if (upcomingReset === "steam") reasons.push({ text: "after Monday 00:00 UTC reset" });
-		else if (upcomingReset === "utc" && key !== "watchTwitch") reasons.push({ text: "after 00:00 UTC reset" });
-		return reasons.length > 0 ? reasons : void 0;
-	}
-	function buildActivityTodo(options) {
-		const { key, phase, needsSwap, currentBonus, bestBonus, afterNowBonus, isUtcDaily, waitMs, watchRemainingMs, allArpPct, siteState, utcDailyEndBufferMs: cutoffMs, nowMs, upcomingReset } = options;
-		const bonusForText = bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus);
-		const steamQuests = key === "steamQuests" ? steamQuestsTodoExtras(siteState, bonusForText) : void 0;
-		const dailyQuests = key === "dailyQuests" ? dailyQuestsTodoExtras(siteState) : void 0;
-		const todo = {
-			text: activityLabel(key, bonusForText, {
-				beforeSwap: phase === "before" && needsSwap && currentBonus > 0,
-				utcDeadline: isUtcDaily && upcomingReset === void 0,
-				phase,
-				waitMs,
-				watchRemainingMs,
-				utcDailyEndBufferMs: cutoffMs,
-				nowMs,
-				...steamQuests && { steamQuestCount: steamQuests.count },
-				...dailyQuests && { dailyQuestPending: dailyQuests.pending }
-			}),
-			urgency: activityTodoUrgency({
-				key,
-				phase,
-				waitMs,
-				watchRemainingMs,
-				isUtcDaily: isUtcDaily && upcomingReset === void 0,
-				bonusForText,
-				allArpPct,
-				nowMs,
-				siteState
-			})
-		};
-		const reasons = activityTodoReasons({
-			key,
-			phase,
-			waitMs,
-			watchRemainingMs,
-			allArpPct,
-			nowMs,
-			...upcomingReset && { upcomingReset },
-			...steamQuests && { steamQuests },
-			...dailyQuests && { dailyQuests }
-		});
-		if (reasons) todo.reasons = reasons;
-		if (key === "watchTwitch" && upcomingReset === void 0) todo.openTwitchStream = true;
-		if (isUtcDaily && upcomingReset === void 0 && msUntilUtcMidnight(new Date(nowMs)) <= 72e5) todo.tone = "warn";
-		return todo;
-	}
-	function pushTodoByPhase(buckets, phase, todo) {
-		if (phase === "before") {
-			buckets.beforeSwap.push(todo);
-			return;
-		}
-		if (phase === "afterNow") {
-			buckets.afterNow.push(todo);
-			return;
-		}
-		if (phase === "after") {
-			buckets.afterSwap.push(todo);
-			return;
-		}
-		buckets.other.push(todo);
-	}
-	function utcResetTodoRank(todo) {
-		if (/(Daily|Weekend) quest/i.test(todo.text)) return 0;
-		return /Watch Twitch/i.test(todo.text) ? 1 : 2;
-	}
-	function sortTodosByUtcDeadline(items) {
-		return items.toSorted((left, right) => {
-			const leftUrgent = /00:00 UTC/i.test(left.text) ? 0 : 1;
-			const rightUrgent = /00:00 UTC/i.test(right.text) ? 0 : 1;
-			return leftUrgent === rightUrgent ? utcResetTodoRank(left) - utcResetTodoRank(right) : leftUrgent - rightUrgent;
-		});
-	}
-	function upcomingResetAtMs(key, siteState, plannedWear, isTodayDue, nowMs) {
-		if (!plannedWear || isTodayDue) return;
-		if (key === "steamQuests") {
-			if (isActivityPending(siteState.caps, "steamQuests")) return;
-			const monday = msUntilNextSteamQuestWeek(nowMs);
-			return canCompleteInWearWindow(monday, monday + STEAM_WEEK_MS, plannedWear.waitMs, 0) ? monday : void 0;
-		}
-		if (!isUtcDailyActivity(key)) return;
-		const midnight = msUntilUtcMidnight(new Date(nowMs));
-		const duration = key === "watchTwitch" ? twitchFullDayMs(plannedWear.stats, siteState) : activityDurationMs(key, 0);
-		return canCompleteInWearWindow(midnight, midnight + 864e5, plannedWear.waitMs, duration) ? midnight : void 0;
-	}
-	function waitMsForActivityPhase(phase, delayWaitMs, waitMs) {
-		if (phase === "afterNow") return 0;
-		return phase === "after" ? delayWaitMs : waitMs;
-	}
-	function resolveUtcDailyPhase(options) {
-		const { key, needsSwap, waitMs, current, best, afterNow, hasImmediateEquip, watchRemainingMs, siteState, plannedWear, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
-		const currentArp = activityWindowArp(current, key, siteState, nowMs);
-		const afterNowArp = activityWindowArp(afterNow ?? current, key, siteState, nowMs);
-		if (needsSwap && hasImmediateEquip && afterNowArp >= currentArp) return "afterNow";
-		const futureWaitMs = plannedWear?.waitMs ?? waitMs;
-		const futureArp = activityWindowArp(plannedWear?.stats ?? best, key, siteState, nowMs);
-		const durationMs = activityDurationMs(key, watchRemainingMs);
-		return (key === "watchTwitch" ? canFinishTwitchAfterUnlock(futureWaitMs, watchRemainingMs, cutoffMs, nowMs) : canCompleteInWearWindow(0, msUntilUtcMidnight(new Date(nowMs)), futureWaitMs, durationMs)) && futureArp > currentArp ? "after" : "before";
-	}
-	function resolveActivityPhase(options) {
-		const { key, needsSwap, expiresBeforeUnlock, currentBonus, bestBonus, afterNowBonus, waitMs, canEquipBeforeReset, isUtcDaily, current, best, afterNow, hasImmediateEquip, watchRemainingMs, siteState, plannedWear, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
-		if (isUtcDaily) return resolveUtcDailyPhase({
-			key,
-			needsSwap,
-			waitMs,
-			current,
-			best,
-			afterNow,
-			hasImmediateEquip,
-			watchRemainingMs,
-			siteState,
-			plannedWear,
-			utcDailyEndBufferMs: cutoffMs,
-			nowMs
-		});
-		if (key === "steamQuests" && plannedWear && activityWindowArp(plannedWear.stats, key, siteState, nowMs) > activityWindowArp(current, key, siteState, nowMs) && canCompleteInWearWindow(0, msUntilNextSteamQuestWeek(nowMs), plannedWear.waitMs, 0)) return "after";
-		if (!needsSwap) return "other";
-		if (hasImmediateEquip && afterNowBonus >= currentBonus) return "afterNow";
-		if (expiresBeforeUnlock || currentBonus > bestBonus) return "before";
-		if (bestBonus > currentBonus && (waitMs === 0 || canEquipBeforeReset)) return "after";
-		if (currentBonus > 0 && currentBonus >= bestBonus) return "before";
-		if (bestBonus <= 0) return "other";
-		return !canEquipBeforeReset && waitMs > 0 ? "other" : "after";
-	}
-	function allArpPctForPhase(phase, current, best, afterNow, plannedWear) {
-		if (phase === "after") return plannedWear?.stats.allArpPct ?? best?.allArpPct ?? 0;
-		return phase === "afterNow" ? afterNow?.allArpPct ?? current?.allArpPct ?? 0 : current?.allArpPct ?? 0;
-	}
-	function appendDueActivityTodo(options) {
-		const { buckets, rule, needsSwap, current, best, afterNow, hasImmediateEquip, watchAfterMs, siteState, plannedWear, currentBonus, bestBonus, afterNowBonus, isUtcDaily, delayWaitMs, waitMs, isExpiresBeforeUnlock, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
-		const phase = resolveActivityPhase({
-			key: rule.key,
-			needsSwap,
-			expiresBeforeUnlock: isExpiresBeforeUnlock,
-			currentBonus,
-			bestBonus,
-			afterNowBonus,
-			waitMs: delayWaitMs,
-			canEquipBeforeReset: delayWaitMs <= msUntilUtcMidnight(new Date(nowMs)),
-			isUtcDaily,
-			current,
-			best,
-			afterNow,
-			hasImmediateEquip,
-			watchRemainingMs: watchAfterMs,
-			siteState,
-			plannedWear,
-			utcDailyEndBufferMs: cutoffMs,
-			nowMs
-		});
-		const watchRemainingMs = rule.key === "watchTwitch" ? twitchWatchRemainingMs(siteState, bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus)) : watchAfterMs;
-		pushTodoByPhase(buckets, phase, buildActivityTodo({
-			key: rule.key,
-			phase,
-			needsSwap,
-			currentBonus,
-			bestBonus,
-			afterNowBonus,
-			isUtcDaily,
-			waitMs: waitMsForActivityPhase(phase, delayWaitMs, waitMs),
-			watchRemainingMs,
-			allArpPct: allArpPctForPhase(phase, current, best, afterNow, plannedWear),
-			siteState,
-			utcDailyEndBufferMs: cutoffMs,
-			nowMs
-		}));
-	}
-	function appendUpcomingActivityTodo(options) {
-		const { buckets, rule, needsSwap, plannedWear, upcomingAt, currentBonus, bestBonus, afterNowBonus, isUtcDaily, watchAfterMs, siteState, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
-		const upcomingWatchMs = rule.key === "watchTwitch" ? twitchFullDayMs(plannedWear.stats, siteState) : watchAfterMs;
-		pushTodoByPhase(buckets, "after", buildActivityTodo({
-			key: rule.key,
-			phase: "after",
-			needsSwap,
-			currentBonus,
-			bestBonus,
-			afterNowBonus,
-			isUtcDaily,
-			waitMs: Math.max(upcomingAt, plannedWear.waitMs),
-			watchRemainingMs: upcomingWatchMs,
-			allArpPct: plannedWear.stats.allArpPct,
-			siteState,
-			utcDailyEndBufferMs: cutoffMs,
-			nowMs,
-			upcomingReset: rule.key === "steamQuests" ? "steam" : "utc"
-		}));
-	}
-	function isSequencedActivityDue(rule, settings, siteState, watchRemainingMs) {
-		if (!isActivityEnabled$1(settings, rule.key)) return false;
-		return rule.key === "watchTwitch" ? watchRemainingMs > 0 && isActivityAvailable(siteState.caps, "watchTwitch") : rule.isDue(siteState.caps);
-	}
-	function communityEventTodoUrgency(event, pending, etaMs, playPlan, allArpWaitMs) {
-		const needPlayMs = playPlan.needPlayMs > 0 ? playPlan.needPlayMs : communityEventPersonalNeedMs(event);
-		if (needPlayMs > 0 || pending.waitingPersonalArp > 0 || pending.waitingPersonalNonArpLabels.length > 0) {
-			const arp = Math.max(pending.waitingPersonalArp, pending.waitingCommunityArp);
-			const isHoldForAllArp = playPlan.shouldHoldPlayForAllArp;
-			const readyAtMs = isHoldForAllArp ? allArpWaitMs : 0;
-			return actionUrgency({
-				kind: readyAtMs > 0 ? "schedule" : "action",
-				readyAtMs,
-				durationMs: needPlayMs,
-				...arp > 0 && { arp },
-				chain: isHoldForAllArp ? "after" : "before"
-			});
-		}
-		const waitingArp = pending.waitingCommunityArp + pending.imminentArp + pending.waitingPersonalArp;
-		if (etaMs === void 0) return actionUrgency({
-			kind: "info",
-			readyAtMs: 0,
-			durationMs: 0,
-			arp: waitingArp
-		});
-		return actionUrgency({
-			kind: "schedule",
-			readyAtMs: etaMs,
-			durationMs: 0,
-			deadlineMs: etaMs,
-			arp: waitingArp
-		});
-	}
-	function pushCommunityEventTodo(todos, siteState, settings, options = {}) {
-		const event = siteState.communityEvent;
-		if (!isActivityEnabled$1(settings, "steamCommunityEvent") || !event?.isLive || !canEarnCommunityEventArp(event)) return;
-		const pending = breakDownCommunityEventPending(event);
-		if (pending.pendingCount <= 0 && pending.pendingNonArpCount <= 0 && nextLockedCommunityArpMilestone(event) === void 0) return;
-		const nowMs = options.nowMs ?? Date.now();
-		const allArpPct = options.allArpPct ?? 0;
-		const playPlan = resolveCommunityEventPlayPlan(event, {
-			allArpWaitMs: options.allArpWaitMs ?? 0,
-			hasAllArpInventory: options.hasAllArpInventory === true,
-			hasAllArpEquipped: options.hasAllArpEquipped === true,
-			nowMs
-		});
-		const { text, later } = describeCommunityEventPendingParts(event, allArpPct);
-		const reasons = [];
-		if (later) reasons.push({ text: later });
-		if (event.libraryPending) reasons.push({ text: STEAM_LIBRARY_PENDING_HINT });
-		const todo = {
-			text: `Community Event: ${text}`,
-			urgency: communityEventTodoUrgency(event, pending, estimateNextCommunityUnlock(event, nowMs)?.etaMs, playPlan, options.allArpWaitMs ?? 0)
-		};
-		if (reasons.length > 0) todo.reasons = reasons;
-		todos.push(todo);
-	}
-	function buildSequencedActivityTodos(result, settings, siteState, options) {
-		const buckets = {
-			beforeSwap: [],
-			afterNow: [],
-			afterSwap: [],
-			other: []
-		};
-		const { needsSwap, waitMs: fallbackWaitMs, nowMs } = options;
-		const current = result.current;
-		const best = result.best;
-		const plan = best ? planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs) : void 0;
-		const waitMs = plan?.waitMs ?? fallbackWaitMs;
-		const cutoffMs = utcDailyEndBufferMs(settings);
-		const plannedWear = plannedWearForResets(result, waitMs);
-		const hasImmediateEquip = (plan?.now.length ?? 0) > 0;
-		const afterNow = best && plan ? activityStatsForArtifacts(artifactsAfterImmediateEquip(current, best, plan)) : void 0;
-		const watchAfterMs = twitchWatchRemainingMs(siteState, Math.max(comboBonusForActivity(current, "watchTwitch"), comboBonusForActivity(afterNow ?? current, "watchTwitch"), comboBonusForActivity(best, "watchTwitch"), comboBonusForActivity(plannedWear?.stats, "watchTwitch")));
-		for (const rule of ACTIVITY_TODO_RULES) {
-			if (!isActivityEnabled$1(settings, rule.key)) continue;
-			const isTodayDue = isSequencedActivityDue(rule, settings, siteState, watchAfterMs);
-			const upcomingAt = upcomingResetAtMs(rule.key, siteState, plannedWear, isTodayDue, nowMs);
-			if (!isTodayDue && upcomingAt === void 0) continue;
-			const currentBonus = comboBonusForActivity(current, rule.key);
-			const bestBonus = comboBonusForActivity(plannedWear?.stats ?? best, rule.key);
-			const afterNowBonus = comboBonusForActivity(afterNow ?? current, rule.key);
-			const isUtcDaily = isUtcDailyActivity(rule.key);
-			const delayWaitMs = plannedWear?.waitMs ?? waitMs;
-			const isExpiresBeforeUnlock = isUtcDaily && delayWaitMs > msUntilUtcMidnight(new Date(nowMs)) && delayWaitMs > 0;
-			if (isTodayDue) appendDueActivityTodo({
-				buckets,
-				rule,
-				needsSwap,
-				current,
-				best,
-				afterNow,
-				hasImmediateEquip,
-				watchAfterMs,
-				siteState,
-				plannedWear,
-				currentBonus,
-				bestBonus,
-				afterNowBonus,
-				isUtcDaily,
-				delayWaitMs,
-				waitMs,
-				isExpiresBeforeUnlock,
-				utcDailyEndBufferMs: cutoffMs,
-				nowMs
-			});
-			if (upcomingAt !== void 0 && plannedWear) appendUpcomingActivityTodo({
-				buckets,
-				rule,
-				needsSwap,
-				plannedWear,
-				upcomingAt,
-				currentBonus,
-				bestBonus,
-				afterNowBonus,
-				isUtcDaily,
-				watchAfterMs,
-				siteState,
-				utcDailyEndBufferMs: cutoffMs,
-				nowMs
-			});
-		}
-		pushCommunityEventTodo(buckets.other, siteState, settings, {
-			allArpPct: current?.allArpPct ?? 0,
-			nowMs,
-			allArpWaitMs: waitMs,
-			hasAllArpInventory: result.hasAllArpOwned === true,
-			hasAllArpEquipped: result.hasAllArpEquipped === true
-		});
-		return {
-			beforeSwap: sortTodosByUtcDeadline(buckets.beforeSwap),
-			afterNow: sortTodosByUtcDeadline(buckets.afterNow),
-			afterSwap: sortTodosByUtcDeadline(buckets.afterSwap),
-			other: sortTodosByUtcDeadline(buckets.other)
-		};
-	}
-	function flatBonusReason(amount, label, waitMs, nowMs) {
-		return waitMs > msUntilUtcMidnight(new Date(nowMs)) ? `+${String(amount)} ${label} after unlock` : `+${String(amount)} ${label}`;
-	}
-	function pushAllArpEquipReasons(reasons, allArpPct, siteState) {
-		if (allArpPct <= 0) return;
-		const event = siteState.communityEvent;
-		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
-		const pending = breakDownCommunityEventPending(event);
-		if (pending.waitingPersonalArp > 0) reasons.push({ text: `All-ARP% before personal Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp, allArpPct)})` });
-		else if (pending.waitingCommunityArp > 0) reasons.push({ text: `All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp, allArpPct)})` });
-	}
-	function pushFlatEquipReason(reasons, amount, waitMs, isDueNow, isDueAfterReset, nowLabel, laterLabel, nowMs) {
-		if (amount <= 0 || !isDueNow && !isDueAfterReset) return;
-		reasons.push({ text: flatBonusReason(amount, isDueNow ? nowLabel : laterLabel, waitMs, nowMs) });
-	}
-	function collectEquipReasons(siteState, waitMs, stepArtifacts, options = {}) {
-		const reasons = [];
-		const caps = siteState.caps;
-		const stats = activityStatsForArtifacts(stepArtifacts);
-		const isPreloadNextUtcDay = options.isPreloadNextUtcDay === true;
-		const nowMs = options.nowMs ?? Date.now();
-		pushAllArpEquipReasons(reasons, stats.allArpPct, siteState);
-		if (stats.marketDiscountPct >= .1) reasons.push({ text: `${String(Math.round(stats.marketDiscountPct * 100))}% Game Vault / marketplace discount before buying` });
-		if (isPreloadNextUtcDay) reasons.push({ text: "Start 24h lock before 00:00 UTC reset" });
-		const isNextUtcResetInLock = isResetInWearWindow(msUntilUtcMidnight(new Date(nowMs)), waitMs);
-		const isSteamDueNow = isActivityPending(caps, "steamQuests");
-		pushFlatEquipReason(reasons, stats.steamQuestsFlat, waitMs, isSteamDueNow, isPreloadNextUtcDay || isResetInWearWindow(msUntilNextSteamQuestWeek(nowMs), waitMs), "Steam Quests", "Steam Quests after Monday reset", nowMs);
-		pushFlatEquipReason(reasons, stats.watchTwitchFlat, waitMs, isActivityAvailable(caps, "watchTwitch"), isNextUtcResetInLock, "Watch Twitch cap", "Watch Twitch cap after 00:00 UTC", nowMs);
-		if (stats.discordPollFlat > 0 && isActivityPending(caps, "discordPoll")) reasons.push({ text: flatBonusReason(stats.discordPollFlat, "Discord Poll", waitMs, nowMs) });
-		if (stats.dailyCalendarFlat > 0) reasons.push({ text: flatBonusReason(stats.dailyCalendarFlat, "Tomorrow's Daily Calendar ", waitMs, nowMs) });
-		if (options.settings && hasElapsedShowroomLock(options.settings, options.slotLocks, nowMs)) reasons.push({ text: STUCK_SLOT_LOCK_HINT });
-		return reasons;
-	}
-	function comboArtifactsByIds(combo, ids) {
-		return combo.artifacts.filter((artifact) => ids.has(artifact.instanceId));
-	}
-	function buildEquipTodo(options) {
-		const { headline, loadout, reasons, tone, urgency, equipCombo } = options;
-		const resolvedUrgency = urgency ?? {
-			kind: "action",
-			readyAtMs: 0,
-			durationMs: 0,
-			chain: "equip"
-		};
-		const todo = {
-			text: headline,
-			loadout,
-			urgency: resolvedUrgency
-		};
-		if (reasons.length > 0) todo.reasons = reasons;
-		if (tone) todo.tone = tone;
-		if (equipCombo && resolvedUrgency.kind === "action" && resolvedUrgency.readyAtMs <= 0 && resolvedUrgency.chain === "equip") todo.equipCombo = equipCombo;
-		return todo;
-	}
-	function deferredSteamTodo(deferred, siteState, nowMs) {
-		const { waitMs, artifacts } = deferred;
-		return buildEquipTodo({
-			headline: deferredSteamSetHeadline(waitMs),
-			loadout: loadoutLabel(artifactsForDisplay(deferred)),
-			reasons: collectEquipReasons(siteState, waitMs, artifacts, { nowMs }),
-			urgency: actionUrgency({
-				kind: waitMs > 0 ? "schedule" : "action",
-				readyAtMs: waitMs,
-				durationMs: 0,
-				deadlineMs: msUntilNextSteamQuestWeek(nowMs)
-			})
-		});
-	}
-	function deferredSteamSetHeadline(waitMs) {
-		if (waitMs <= 0) return "Equip Steam Quests set now";
-		if (waitMs > 864e5) return "Equip Steam Quests set after this 24h wear";
-		return waitMs >= 864e5 ? "Equip Steam Quests set in 24h" : `Equip Steam Quests set in ${formatMs(waitMs)}`;
-	}
-	function deferredFlatsTodo(deferred, siteState, nowMs) {
-		const { waitMs, artifacts } = deferred;
-		const deadlineMs = msUntilUtcMidnight(new Date(nowMs));
-		return buildEquipTodo({
-			headline: deferredFlatsSetHeadline(waitMs),
-			loadout: loadoutLabel(artifactsForDisplay(deferred)),
-			reasons: collectEquipReasons(siteState, waitMs, artifacts, { nowMs }),
-			urgency: actionUrgency({
-				kind: waitMs > 0 ? "schedule" : "action",
-				readyAtMs: waitMs,
-				durationMs: 0,
-				deadlineMs,
-				chain: "equip"
-			})
-		});
-	}
-	function deferredFlatsSetHeadline(waitMs) {
-		if (waitMs <= 0) return "Then equip flats for Twitch / dailies";
-		if (waitMs > 864e5) return "Then equip flats after this 24h wear";
-		return `Then equip flats in ${formatMs(waitMs)}`;
-	}
-	function shouldFoldDeferredSteam(best, deferred, isNeedsSwap) {
-		return isNeedsSwap && deferred !== void 0 && (best?.steamQuestsFlat ?? 0) > 0;
-	}
-	function artifactsNotInOther(from, other) {
-		const familyIds = new Set(other.map((artifact) => artifact.familyId));
-		return from.filter((artifact) => !familyIds.has(artifact.familyId));
-	}
-	function deferredSteamFollowUpReason(deferred, best) {
-		const bonus = activityStatsForArtifacts(deferred.artifacts).steamQuestsFlat;
-		const incoming = artifactsNotInOther(deferred.artifacts, best.artifacts);
-		return { text: `Then ${loadoutLabel(incoming.length > 0 ? incoming : artifactsForDisplay(deferred))} for +${String(bonus)} Steam` };
-	}
-	function appendFoldedDeferredSteamReason(laterReasons, best, deferred) {
-		if (!deferred || !shouldFoldDeferredSteam(best, deferred, true)) return;
-		laterReasons.push(deferredSteamFollowUpReason(deferred, best));
-	}
-	function upgradeTodosFor(upgrades, instanceIds) {
-		const todos = [];
-		const seenAffordable = new Set();
-		for (const upgrade of upgrades) {
-			if (!upgrade.isAffordable) break;
-			const instanceId = upgrade.artifact.instanceId;
-			if (!instanceIds.has(instanceId)) continue;
-			const todo = {
-				text: `Upgrade ${upgrade.artifact.displayName} to ${TIER_LABELS[upgrade.toTier]} (${String(upgrade.fragmentCost)} frag)`,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					chain: "equip"
-				}
-			};
-			if (!seenAffordable.has(instanceId)) {
-				seenAffordable.add(instanceId);
-				todo.upgradeInstanceId = instanceId;
-			}
-			todos.push(todo);
-		}
-		return todos;
-	}
-	function nowEquipLoadout(plan) {
-		return plan.now.map((change) => plannedEquipLabel(change)).join(" + ");
-	}
-	function buildPartialEquipTodos(plan, laterReasons) {
-		if (plan.now.length === 0) return;
-		const nowTodo = buildEquipTodo({
-			headline: "Equip now",
-			loadout: nowEquipLoadout(plan),
-			reasons: [],
-			equipCombo: "best"
-		});
-		if (plan.laterNames.length > 0) return [nowTodo, buildEquipTodo({
-			headline: `Equip in ${formatMs(plan.waitMs)}`,
-			loadout: plan.laterNames.join(" + "),
-			reasons: laterReasons,
-			urgency: {
-				kind: "schedule",
-				readyAtMs: plan.waitMs,
-				durationMs: 0,
-				chain: "equip"
-			}
-		})];
-		return plan.lockedSlots.length > 0 ? [nowTodo] : void 0;
-	}
-	function lockedSlotEquipTodos(options) {
-		const { laterLabel, laterReasons, laterUpgrades, nowUpgrades, swapWaitMs, beforeSwapCount } = options;
-		if (swapWaitMs <= 0) return {
-			immediate: [...nowUpgrades, buildEquipTodo({
-				headline: beforeSwapCount > 0 ? "Then equip" : "Equip now",
-				loadout: laterLabel,
-				reasons: laterReasons,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					chain: "equip"
-				},
-				equipCombo: "best"
-			})],
-			later: laterUpgrades
-		};
-		return {
-			immediate: nowUpgrades,
-			later: [...laterUpgrades, buildEquipTodo({
-				headline: `Equip in ${formatMs(swapWaitMs)}`,
-				loadout: laterLabel,
-				reasons: laterReasons,
-				urgency: {
-					kind: "schedule",
-					readyAtMs: swapWaitMs,
-					durationMs: 0,
-					chain: "equip"
-				}
-			})]
-		};
-	}
-	function buildSwapEquipTodos(options) {
-		const { best, current, settings, siteState, slotLocks, isLocked, waitMs, beforeSwapCount, upgrades, isPreloadNextUtcDay = false, deferredSteam, nowMs } = options;
-		const plan = planLoadoutChanges(best.artifacts, current, settings, slotLocks, nowMs);
-		const swapWaitMs = plan.waitMs > 0 ? plan.waitMs : waitMs;
-		const laterArtifacts = comboArtifactsByIds(best, new Set(plan.later.map((change) => change.artifactId)));
-		const laterReasons = collectEquipReasons(siteState, swapWaitMs, laterArtifacts.length > 0 ? laterArtifacts : best.artifacts, {
-			isPreloadNextUtcDay,
-			settings,
-			slotLocks,
-			nowMs
-		});
-		appendFoldedDeferredSteamReason(laterReasons, best, deferredSteam);
-		const label = comboLabel(best);
-		const nowUpgrades = upgradeTodosFor(upgrades, new Set(plan.now.map((change) => change.artifactId)));
-		const laterUpgrades = upgradeTodosFor(upgrades, new Set(plan.later.map((change) => change.artifactId)));
-		const partial = buildPartialEquipTodos(plan, laterReasons);
-		if (partial && partial.length >= 2) {
-			const [nowTodo, ...rest] = partial;
-			return {
-				immediate: nowTodo ? [...nowUpgrades, nowTodo] : nowUpgrades,
-				later: [...laterUpgrades, ...rest]
-			};
-		}
-		if (partial) return {
-			immediate: [...nowUpgrades, ...partial],
-			later: laterUpgrades
-		};
-		if (isLocked) return lockedSlotEquipTodos({
-			laterLabel: plan.laterNames.length > 0 ? plan.laterNames.join(" + ") : label,
-			laterReasons,
-			laterUpgrades,
-			nowUpgrades,
-			swapWaitMs,
-			beforeSwapCount
-		});
-		return {
-			immediate: [...nowUpgrades, buildEquipTodo({
-				headline: beforeSwapCount > 0 ? "Then equip" : "Equip now",
-				loadout: nowEquipLoadout(plan) || label,
-				reasons: laterReasons,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					chain: "equip"
-				},
-				equipCombo: "best"
-			})],
-			later: laterUpgrades
-		};
-	}
-	function pushLockedCommunityAllArpTodos(todos, options) {
-		const { siteState, isLocked, waitMs, hasOwnedAllArp, hasAllArpEquipped, nowMs = Date.now() } = options;
-		if (!hasOwnedAllArp || hasAllArpEquipped || !isLocked) return;
-		const event = siteState.communityEvent;
-		if (!event || !canEarnCommunityEventArp(event)) return;
-		const pending = breakDownCommunityEventPending(event);
-		const playPlan = resolveCommunityEventPlayPlan(event, {
-			allArpWaitMs: waitMs,
-			hasAllArpInventory: hasOwnedAllArp,
-			hasAllArpEquipped,
-			nowMs
-		});
-		if (playPlan.shouldHoldPlayForAllArp && (pending.waitingPersonalArp > 0 || playPlan.needPlayMs > 0)) {
-			todos.push({
-				tone: "warn",
-				text: `Slots on cooldown (${formatMs(waitMs)} left)`,
-				reasons: [{ text: pending.waitingPersonalArp > 0 ? `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)` : `Equip All-ARP% before playing Community Event hours (next community unlock)` }],
-				urgency: {
-					kind: "schedule",
-					readyAtMs: waitMs,
-					durationMs: 0,
-					arp: pending.waitingPersonalArp,
-					chain: "equip"
-				}
-			});
-			return;
-		}
-		if (pending.waitingCommunityArp > 0) todos.push({
-			tone: "muted",
-			text: `Slots on cooldown (${formatMs(waitMs)} left)`,
-			reasons: [{ text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})` }],
-			urgency: {
-				kind: "info",
-				readyAtMs: waitMs,
-				durationMs: 0,
-				arp: pending.waitingCommunityArp
-			}
-		});
-	}
-	function pushEquipPlanTodos(todos, options) {
-		const { best, isMatchingLoadout, upgrades } = options;
-		if (!best || !isMatchingLoadout) return;
-		const equippedIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
-		todos.push(...upgradeTodosFor(upgrades, equippedIds));
-	}
-	function battlePassClaimCountLabel(readyAll, readyArp) {
-		if (readyArp <= 0) return readyAll === 1 ? "1 Battle Pass reward" : `${String(readyAll)} Battle Pass rewards`;
-		if (readyAll === readyArp) return readyArp === 1 ? "1 Battle Pass ARP Boost" : `${String(readyArp)} Battle Pass ARP Boosts`;
-		const boosts = readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`;
-		return `${String(readyAll)} Battle Pass rewards (${boosts})`;
-	}
-	function holdArpBoostReason(readyArp, lockedArp = 0) {
-		return `Does not claim ${readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`} — those wait for All-ARP%${lockedArp > 0 ? ` · ${String(lockedArp)} still locked on track` : ""}`;
-	}
-	function battlePassArpHoldCautionText(readyArp, lockedArp) {
-		const readyLabel = readyArp === 1 ? "1 ready" : `${String(readyArp)} ready`;
-		if (lockedArp > 0) return `Don't claim Battle Pass ARP Boost yet (${readyLabel} · ${String(lockedArp)} locked)`;
-		return `Don't claim Battle Pass ARP Boost yet (${readyLabel})`;
-	}
-	function battlePassArpHoldCautionReason(hasScheduledAllArp) {
-		return hasScheduledAllArp ? "Claim after All-ARP% is on" : "All-ARP% lock not worth it vs current set — claim when All-ARP% is already on";
-	}
-	function nonArpBattlePassClaimLabel(nonArp) {
-		return nonArp === 1 ? "1 cosmetic / fragment" : `${String(nonArp)} cosmetics / fragments`;
-	}
-	function pushHeldArpBattlePassTodos(todos, siteState, readyArp, hasScheduledAllArp, allArpReadyAtMs = 0) {
-		const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
-		const nonArp = battlePassReadyNonArp(siteState.battlePass);
-		if (nonArp > 0) {
-			const reasons = [{ text: holdArpBoostReason(readyArp, lockedArp) }];
-			if (!hasScheduledAllArp) reasons.push({ text: lockedArp > 0 ? "Claim ARP Boosts when All-ARP% is already on (lock not worth dedicating)" : "More boosts may unlock — claim those when All-ARP% is already on" });
-			todos.push({
-				text: `Claim ${nonArpBattlePassClaimLabel(nonArp)} now (not ARP Boosts)`,
-				reasons,
-				claimBattlePass: true,
-				claimBattlePassSkipArp: true,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					chain: "before"
-				}
-			});
-		}
-		if (hasScheduledAllArp) todos.push({
-			text: `Claim ${battlePassClaimCountLabel(readyArp, readyArp)}`,
-			urgency: {
-				kind: "schedule",
-				readyAtMs: allArpReadyAtMs,
-				durationMs: 0,
-				arp: readyArp,
-				chain: "after"
-			}
-		});
-	}
-	function pushStartBattlePassTodo(todos, siteState) {
-		const battlePass = siteState.battlePass;
-		if (battlePass?.needsStart !== true) return;
-		const todo = {
-			tone: "warn",
-			text: "Start Battle Pass — new season (ARP only counts after Start)",
-			reasons: [{ text: "Select Start Battle Pass on the track before farming ARP this season" }],
-			startBattlePass: true,
-			urgency: {
-				kind: "action",
-				readyAtMs: 0,
-				durationMs: 0,
-				chain: "before"
-			}
-		};
-		if (battlePass.url) {
-			todo.openHref = battlePass.url;
-			todo.openHrefLabel = "Open Battle Pass";
-		}
-		todos.push(todo);
-	}
-	function pushBattlePassTodo(todos, siteState, options) {
-		if (siteState.battlePass?.needsStart === true) return;
-		const readyAll = siteState.battlePass?.readyToClaim ?? 0;
-		if (readyAll <= 0) return;
-		const readyArp = battlePassClaimableArp(siteState.battlePass);
-		const { ownsAllArp, hasAllArpEquipped, afterAllArpEquipped = false, seasonEndsBeforeAllArp = false, allArpReadyAtMs = 0, nowMs = Date.now() } = options;
-		const shouldWaitForAllArpSwap = ownsAllArp && !hasAllArpEquipped && !seasonEndsBeforeAllArp;
-		const shouldShowClaimAll = shouldShowBattlePassClaimAll(siteState.battlePass, shouldWaitForAllArpSwap);
-		const countLabel = battlePassClaimCountLabel(readyAll, readyArp);
-		if (readyArp <= 0) {
-			const nonArp = battlePassReadyNonArp(siteState.battlePass);
-			todos.push({
-				text: nonArp > 0 ? `Claim ${nonArpBattlePassClaimLabel(nonArp)}` : `Claim ${countLabel}`,
-				claimBattlePass: shouldShowClaimAll,
-				claimBattlePassSkipArp: true,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					chain: "before"
-				}
-			});
-			return;
-		}
-		if (hasAllArpEquipped) {
-			todos.push({
-				text: `Claim ${countLabel} now — All-ARP% is equipped`,
-				claimBattlePass: shouldShowClaimAll,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					arp: readyArp,
-					chain: "before"
-				}
-			});
-			return;
-		}
-		if (ownsAllArp && seasonEndsBeforeAllArp) {
-			const left = battlePassRemainingMs(siteState.battlePass, nowMs);
-			const todo = {
-				tone: "warn",
-				text: `Claim ${countLabel} now — Battle Pass ends before All-ARP% can be equipped`,
-				claimBattlePass: shouldShowClaimAll,
-				urgency: actionUrgency({
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					...typeof left === "number" && { deadlineMs: left },
-					arp: readyArp,
-					chain: "before"
-				})
-			};
-			if (left !== void 0) todo.reasons = [{ text: `Ends in ${formatMs(left)}` }];
-			todos.push(todo);
-			return;
-		}
-		if (ownsAllArp) {
-			pushHeldArpBattlePassTodos(todos, siteState, readyArp, afterAllArpEquipped, allArpReadyAtMs);
-			return;
-		}
-		todos.push({
-			text: `Claim ${countLabel}`,
-			claimBattlePass: shouldShowClaimAll,
-			urgency: {
-				kind: "action",
-				readyAtMs: 0,
-				durationMs: 0,
-				arp: readyArp,
-				chain: "before"
-			}
-		});
-	}
-	function allArpArtifactsFromResult(result) {
-		const loadout = result.allArpLoadout;
-		if (loadout && loadout.artifacts.length > 0 && loadout.allArpPct > 0) return loadout.artifacts;
-		const deferred = result.deferredAllArp?.artifacts;
-		return deferred && deferred.length > 0 ? deferred : void 0;
-	}
-	function battlePassAllArpEquipWaitMs(options) {
-		const { result, plan, isNeedsSwap, settings, allArpArtifacts, nowMs } = options;
-		const best = result.best;
-		if (isNeedsSwap && best !== void 0 && best.allArpPct <= 0 && !isSameLoadout(best.artifacts, allArpArtifacts)) return (plan?.waitMs ?? 0) + COOLDOWN_MS;
-		const wearing = result.current?.artifacts;
-		const targetIds = new Set(allArpArtifacts.map((artifact) => artifact.instanceId));
-		let waitMs = 0;
-		for (const position of [
-			1,
-			2,
-			3
-		]) {
-			const equipped = wearing?.find((artifact) => artifact.equippedPosition === position);
-			if (equipped && targetIds.has(equipped.instanceId)) continue;
-			waitMs = Math.max(waitMs, showroomCooldownRemainingMs(settings, position, {
-				now: nowMs,
-				...result.slotLocks && { slotLocks: result.slotLocks },
-				...typeof equipped?.slotLocked === "boolean" && { equippedSlotLocked: equipped.slotLocked }
-			}));
-		}
-		return waitMs;
-	}
-	function battlePassAllArpEquipTodo(options) {
-		const artifacts = allArpArtifactsFromResult(options.result);
-		const waitMs = battlePassAllArpEquipWaitMs({
-			result: options.result,
-			plan: options.plan,
-			isNeedsSwap: options.isNeedsSwap,
-			settings: options.settings,
-			allArpArtifacts: artifacts ?? [],
-			nowMs: options.nowMs
-		});
-		const arpReady = battlePassClaimableArp(options.siteState.battlePass);
-		return buildEquipTodo({
-			headline: waitMs > 0 ? `Equip All-ARP% in ${formatMs(waitMs)}` : "Equip All-ARP%",
-			loadout: artifacts ? loadoutLabel(artifactsForDisplay(options.result.allArpLoadout ?? options.result.deferredAllArp ?? { artifacts })) : "All-ARP% set",
-			reasons: [],
-			urgency: actionUrgency({
-				kind: waitMs > 0 ? "schedule" : "action",
-				readyAtMs: waitMs,
-				durationMs: 0,
-				...arpReady > 0 && { arp: arpReady },
-				chain: "equip"
-			}),
-			equipCombo: "allArp"
-		});
-	}
-	function battlePassAllArpSchedule(options) {
-		const deferred = options.result.deferredAllArp;
-		const artifacts = allArpArtifactsFromResult(options.result);
-		const shouldAddEquipTodo = options.shouldDeferBattlePassClaim && options.result.worthDedicatedAllArpForBattlePass === true && !options.hasPlannedAllArp && deferred === void 0 && (artifacts !== void 0 || options.result.hasAllArpOwned === true);
-		const hasCePersonalAllArpHold = options.hasCePersonalAllArpHold === true;
-		const hasScheduledAllArp = options.hasPlannedAllArp || deferred !== void 0 || shouldAddEquipTodo || hasCePersonalAllArpHold;
-		if (options.hasPlannedAllArp) return {
-			hasScheduledAllArp,
-			readyAtMs: options.waitMs,
-			shouldAddEquipTodo
-		};
-		if (deferred) return {
-			hasScheduledAllArp,
-			readyAtMs: deferred.waitMs,
-			shouldAddEquipTodo
-		};
-		if (shouldAddEquipTodo && artifacts) return {
-			hasScheduledAllArp,
-			readyAtMs: battlePassAllArpEquipWaitMs({
-				result: options.result,
-				plan: options.plan,
-				isNeedsSwap: options.isNeedsSwap,
-				settings: options.settings,
-				allArpArtifacts: artifacts,
-				nowMs: options.nowMs
-			}),
-			shouldAddEquipTodo
-		};
-		if (shouldAddEquipTodo) return {
-			hasScheduledAllArp,
-			readyAtMs: (options.plan?.waitMs ?? 0) + (options.isNeedsSwap ? COOLDOWN_MS : 0),
-			shouldAddEquipTodo
-		};
-		if (hasCePersonalAllArpHold) return {
-			hasScheduledAllArp,
-			readyAtMs: options.waitMs,
-			shouldAddEquipTodo
-		};
-		return {
-			hasScheduledAllArp,
-			readyAtMs: 0,
-			shouldAddEquipTodo
-		};
-	}
-	function pushCommunityAllArpGuards(todos, siteState, isLocked, hasDeferredAllArp, allArpLoadout) {
-		const event = siteState.communityEvent;
-		if (isLocked || !event || !canEarnCommunityEventArp(event)) return;
-		const pending = breakDownCommunityEventPending(event);
-		if (pending.waitingPersonalArp > 0) {
-			const todo = {
-				tone: "warn",
-				text: `Equip All-ARP% before playing more Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)`,
-				urgency: {
-					kind: "action",
-					readyAtMs: 0,
-					durationMs: 0,
-					arp: pending.waitingPersonalArp,
-					chain: "equip"
-				}
-			};
-			if (allArpLoadout && allArpLoadout.allArpPct > 0) {
-				todo.loadout = loadoutLabel(artifactsForDisplay(allArpLoadout));
-				todo.equipCombo = "allArp";
-			}
-			todos.push(todo);
-			return;
-		}
-		if (hasDeferredAllArp || pending.waitingCommunityArp <= 0) return;
-		todos.push({
-			tone: "muted",
-			text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})`,
-			urgency: {
-				kind: "info",
-				readyAtMs: 0,
-				durationMs: 0,
-				arp: pending.waitingCommunityArp
-			}
-		});
-	}
-	function pushAllArpGuardTodos(todos, siteState, options) {
-		const { ownsAllArp, hasAllArpEquipped, isLocked, deferBattlePassClaims } = options;
-		if (!ownsAllArp || hasAllArpEquipped) return;
-		const hasScheduledAllArp = options.hasScheduledAllArp === true || options.hasPlannedAllArp === true;
-		if (deferBattlePassClaims && battlePassClaimableArp(siteState.battlePass) > 0) {
-			const arpReady = battlePassClaimableArp(siteState.battlePass);
-			const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
-			todos.push({
-				kind: "caution",
-				tone: hasScheduledAllArp ? "warn" : "muted",
-				text: battlePassArpHoldCautionText(arpReady, lockedArp),
-				reasons: [{ text: battlePassArpHoldCautionReason(hasScheduledAllArp) }]
-			});
-		}
-		pushCommunityAllArpGuards(todos, siteState, isLocked, options.hasDeferredAllArp === true, options.allArpLoadout);
-	}
-	function deferredAllArpTodo(deferred) {
-		const { waitMs, unlock } = deferred;
-		const parts = [];
-		if (unlock.targetHours !== void 0) parts.push(`Before ${unlock.targetHours.toLocaleString()}h`);
-		if (unlock.etaMs !== void 0) parts.push(`ETA ${formatCommunityEta(unlock.etaMs)}`);
-		parts.push(formatCommunityEventArp(unlock.arpReward));
-		return buildEquipTodo({
-			headline: `Equip All-ARP% in ${formatMs(waitMs)}`,
-			loadout: loadoutLabel(artifactsForDisplay(deferred)),
-			reasons: [{ text: parts.join(" · ") }],
-			urgency: actionUrgency({
-				kind: "schedule",
-				readyAtMs: waitMs,
-				durationMs: 0,
-				...typeof unlock.etaMs === "number" && { deadlineMs: unlock.etaMs },
-				arp: unlock.arpReward,
-				chain: "equip"
-			})
-		});
-	}
-	function pushScheduledAllArpTodos(todos, result, settings, siteState, plan, isNeedsSwap, shouldAddBattlePassEquip, nowMs) {
-		const deferredAllArp = result.deferredAllArp;
-		if (deferredAllArp && !isSameLoadout(result.best?.artifacts ?? [], deferredAllArp.artifacts)) {
-			todos.push(deferredAllArpTodo(deferredAllArp));
-			return;
-		}
-		if (deferredAllArp || !shouldAddBattlePassEquip) return;
-		const allArpTodo = battlePassAllArpEquipTodo({
-			result,
-			settings,
-			siteState,
-			plan,
-			isNeedsSwap,
-			nowMs
-		});
-		if (allArpTodo) todos.push(allArpTodo);
-	}
-	function isActivityEnabled(settings, key) {
-		return settings.activities[key].enabled;
-	}
-	function isImmediateDiscordUpgrade(plan, best) {
-		return plan.now.some((change) => {
-			const owned = best.artifacts.find((artifact) => artifact.instanceId === change.artifactId);
-			const definition = owned ? getArtifactById(owned.familyId) : void 0;
-			return definition?.effectType === ArtifactEffectType.DiscordPoll || definition?.effectType === ArtifactEffectType.AllArpPct;
-		});
-	}
-	function discordPollSlot(options) {
-		const { needsSwap, waitMs, nextPostMs, isPollBetterAfterSwap, canNowEquipHelpPoll } = options;
-		if (needsSwap && isPollBetterAfterSwap && waitMs < nextPostMs) return waitMs > 0 ? "afterFull" : "afterNow";
-		if (needsSwap && canNowEquipHelpPoll) return "afterNow";
-		return needsSwap && isPollBetterAfterSwap ? "before" : "other";
-	}
-	function discordPollTodoText(options) {
-		const { slot, bonus, nextPostMs } = options;
-		if (slot === "afterFull" || slot === "afterNow") return "Vote Discord Poll";
-		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
-		const nextPost = formatMs(nextPostMs);
-		if (slot === "before") return `Vote Discord Poll now — next post in ${nextPost}${bonusPart}`;
-		return bonus > 0 ? `Vote Discord Poll (+${String(bonus)} already equipped)` : "Vote Discord Poll";
-	}
-	function discordPollTodoReasons(slot) {
-		return slot === "afterFull" || slot === "afterNow" ? [{ text: "After equipping" }] : void 0;
-	}
-	function buildDiscordPollAction(options) {
-		const { result, settings, siteState, needsSwap, waitMs, nowMs } = options;
-		if (!isActivityEnabled(settings, "discordPoll") || hasVotedCurrentDiscordPoll(siteState.arpLog, new Date(nowMs)) || !isActivityAvailable(siteState.caps, "discordPoll")) return;
-		const nextPostMs = msUntilNextDiscordPollPost(new Date(nowMs));
-		const current = result.current;
-		const best = result.best;
-		const isPollBetterAfterSwap = activityWindowArp(best, "discordPoll", siteState, nowMs) > activityWindowArp(current, "discordPoll", siteState, nowMs);
-		const plan = best === void 0 ? void 0 : planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs);
-		const slot = discordPollSlot({
-			needsSwap,
-			waitMs,
-			nextPostMs,
-			isPollBetterAfterSwap,
-			canNowEquipHelpPoll: Boolean(best && plan && isImmediateDiscordUpgrade(plan, best))
-		});
-		const currentBonus = comboBonusForActivity(current, "discordPoll");
-		const bestBonus = comboBonusForActivity(best, "discordPoll");
-		let phase = "other";
-		if (slot === "afterFull" || slot === "afterNow") phase = "after";
-		else if (slot === "before") phase = "before";
-		const bonus = slot === "other" ? currentBonus : bonusForActivityPhase(phase, currentBonus, bestBonus);
-		const chain = slot === "afterFull" || slot === "afterNow" ? "after" : "before";
-		const reasons = discordPollTodoReasons(slot);
-		const todo = {
-			text: discordPollTodoText({
-				slot,
-				bonus,
-				nextPostMs
-			}),
-			urgency: actionUrgency({
-				kind: slot === "afterFull" ? "schedule" : "action",
-				readyAtMs: slot === "afterFull" ? waitMs : 0,
-				durationMs: 0,
-				deadlineMs: nextPostMs,
-				arp: BASE_ACTIVITY.discordPollBase + bonus,
-				chain
-			})
-		};
-		if (reasons) todo.reasons = reasons;
-		if (slot !== "afterFull" && nextPostMs <= 72e5) todo.tone = "warn";
-		return {
-			slot,
-			todo
-		};
-	}
-	function actionTodoToTask(todo, id) {
-		const isCaution = todo.kind === "caution";
-		const urgency = todo.urgency;
-		let kind;
-		if (isCaution) kind = "caution";
-		else if (urgency?.kind === void 0) kind = todo.tone === "muted" && !todo.loadout ? "info" : "action";
-		else kind = urgency.kind;
-		const task = {
-			id,
-			kind,
-			value: {},
-			timing: {
-				readyAtMs: urgency?.readyAtMs ?? 0,
-				durationMs: urgency?.durationMs ?? 0
-			},
-			constraints: {},
-			display: { text: todo.text }
-		};
-		if (urgency?.arp !== void 0) task.value.arp = urgency.arp;
-		if (urgency?.deadlineMs !== void 0) task.timing.deadlineMs = urgency.deadlineMs;
-		if (urgency?.chain !== void 0) task.constraints.chain = urgency.chain;
-		if (todo.startBattlePass === true) task.constraints.pinFirst = true;
-		if (todo.loadout !== void 0) task.display.loadout = todo.loadout;
-		if (todo.reasons !== void 0 && todo.reasons.length > 0) task.display.reasons = todo.reasons;
-		if (todo.tone !== void 0) task.display.tone = todo.tone;
-		const action = resolveAction(todo);
-		if (action !== void 0) task.action = action;
-		return task;
-	}
-	function resolveAction(todo) {
-		if (todo.equipCombo !== void 0) return {
-			type: "equip",
-			combo: todo.equipCombo
-		};
-		if (todo.startBattlePass === true) {
-			const action = { type: "startBattlePass" };
-			if (todo.openHref !== void 0) {
-				action.openHref = todo.openHref;
-				if (todo.openHrefLabel !== void 0) action.openHrefLabel = todo.openHrefLabel;
-			}
-			return action;
-		}
-		if (todo.claimBattlePass === true) return {
-			type: "claimBattlePass",
-			...todo.claimBattlePassSkipArp === true && { skipArp: true }
-		};
-		if (todo.openTwitchStream === true) return { type: "openTwitchStream" };
-		if (todo.upgradeInstanceId !== void 0) return {
-			type: "upgrade",
-			instanceId: todo.upgradeInstanceId
-		};
-		if (todo.openHref !== void 0) return {
-			type: "openHref",
-			href: todo.openHref,
-			...todo.openHrefLabel !== void 0 && { label: todo.openHrefLabel },
-			...todo.visitInBackground === true && { visitInBackground: true }
-		};
-	}
-	function taskToActionTodo(task) {
-		const todo = { text: task.display.text };
-		if (task.kind === "caution") todo.kind = "caution";
-		if (task.display.loadout !== void 0) todo.loadout = task.display.loadout;
-		if (task.display.reasons !== void 0 && task.display.reasons.length > 0) todo.reasons = task.display.reasons;
-		if (task.display.tone !== void 0) todo.tone = task.display.tone;
-		if (task.action !== void 0) applyAction(todo, task.action);
-		if (task.kind !== "caution") {
-			const urgency = {
-				kind: task.kind,
-				readyAtMs: task.timing.readyAtMs,
-				durationMs: task.timing.durationMs
-			};
-			if (task.timing.deadlineMs !== void 0) urgency.deadlineMs = task.timing.deadlineMs;
-			if (task.value.arp !== void 0) urgency.arp = task.value.arp;
-			if (task.constraints.chain !== void 0) urgency.chain = task.constraints.chain;
-			todo.urgency = urgency;
-		}
-		return todo;
-	}
-	function applyAction(todo, action) {
-		switch (action.type) {
-			case "equip":
-				todo.equipCombo = action.combo;
-				break;
-			case "claimBattlePass":
-				todo.claimBattlePass = true;
-				if (action.skipArp === true) todo.claimBattlePassSkipArp = true;
-				break;
-			case "startBattlePass":
-				todo.startBattlePass = true;
-				if (action.openHref !== void 0) {
-					todo.openHref = action.openHref;
-					if (action.openHrefLabel !== void 0) todo.openHrefLabel = action.openHrefLabel;
-				}
-				break;
-			case "openTwitchStream":
-				todo.openTwitchStream = true;
-				break;
-			case "upgrade":
-				todo.upgradeInstanceId = action.instanceId;
-				break;
-			case "openHref":
-				todo.openHref = action.href;
-				if (action.label !== void 0) todo.openHrefLabel = action.label;
-				if (action.visitInBackground === true) todo.visitInBackground = true;
-		}
-	}
-	function provideActivities(context) {
-		const { sequenced } = context;
-		return [
-			...sequenced.beforeSwap,
-			...sequenced.afterNow,
-			...sequenced.afterSwap,
-			...sequenced.other
-		].map((todo, index) => actionTodoToTask(todo, `activity:${String(index)}`));
-	}
-	function provideBattlePass(context) {
-		const candidates = [];
-		const startTodos = [];
-		pushStartBattlePassTodo(startTodos, context.siteState);
-		for (const todo of startTodos) candidates.push(actionTodoToTask(todo, "bp:start"));
-		const claimTodos = [];
-		if (context.shouldDeferBattlePassClaim) pushBattlePassTodo(claimTodos, context.siteState, {
-			ownsAllArp: context.hasOwnedAllArp,
-			hasAllArpEquipped: false,
-			afterAllArpEquipped: context.allArpSchedule.hasScheduledAllArp,
-			allArpReadyAtMs: context.allArpSchedule.readyAtMs,
-			nowMs: context.nowMs
-		});
-		else pushBattlePassTodo(claimTodos, context.siteState, {
-			ownsAllArp: context.hasOwnedAllArp,
-			hasAllArpEquipped: context.hasAllArpEquipped,
-			seasonEndsBeforeAllArp: context.hasOwnedAllArp && !context.hasAllArpEquipped,
-			nowMs: context.nowMs
-		});
-		for (const [index, todo] of claimTodos.entries()) candidates.push(actionTodoToTask(todo, `bp:claim:${String(index)}`));
-		return candidates;
-	}
-	function pushMarketplaceDiscountPriorityCaution(todos, result) {
-		const marketPriority = result.marketplaceDiscountPriority;
-		if (!marketPriority?.pending || marketPriority.arpDelta <= 0) return;
-		const lossReasons = formatArpLossBreakdownLines$1((marketPriority.arpLossLines ?? []).filter((line) => line.delta > 0).slice(0, 5)).map((text) => ({ text }));
-		todos.push({
-			kind: "caution",
-			tone: "warn",
-			text: `Marketplace discount prioritization: ~${String(marketPriority.arpDelta)} ARP left on the table vs ARP-optimal gear this lock`,
-			reasons: [...lossReasons, { text: "Delay Steam Quests until after discount gear is on when possible; finish non-delayable dailies listed before the swap" }]
-		});
-	}
-	function doesPlanNeedFreeSlot(context) {
-		return context.isNeedsSwap || context.allArpSchedule.hasScheduledAllArp || context.result.deferredAllArp !== void 0 || context.result.deferredSteam !== void 0;
-	}
-	function provideCautions(context) {
-		const candidates = [];
-		if (hasElapsedShowroomLock(context.settings, context.result.slotLocks, context.nowMs) && doesPlanNeedFreeSlot(context)) {
-			const areActionsOn = areAccountActionsEnabled(context.settings);
-			candidates.push(actionTodoToTask({
-				kind: "caution",
-				tone: "warn",
-				text: "24h lock still showing after the timer hit 0",
-				reasons: [{ text: areActionsOn ? `Auto-unstick didn't clear it. ${STUCK_SLOT_LOCK_HINT}` : `Enable Account actions to auto-unstick, or ${STUCK_SLOT_LOCK_HINT}` }]
-			}, "caution:stuckLock"));
-		}
-		const mpTodos = [];
-		pushMarketplaceDiscountPriorityCaution(mpTodos, context.result);
-		for (const todo of mpTodos) candidates.push(actionTodoToTask(todo, "caution:marketplaceDiscount"));
-		return candidates;
-	}
-	function provideDiscordPoll(context) {
-		const { discord } = context;
-		if (!discord) return [];
-		return [actionTodoToTask(discord.todo, "discord:poll")];
-	}
-	function appendSwapOrPlanEquipTodos(pushEquipCandidate, context) {
-		const { result, settings, siteState, best, current, isMatchingLoadout, isLocked, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, beforeSwapCount, nowMs } = context;
-		if (best && isNeedsSwap) {
-			const swap = buildSwapEquipTodos({
-				best,
-				current,
-				settings,
-				siteState,
-				isLocked,
-				waitMs,
-				beforeSwapCount,
-				upgrades: result.upgrades,
-				isPreloadNextUtcDay: result.preloadNextUtcDay === true,
-				nowMs,
-				...result.slotLocks && { slotLocks: result.slotLocks },
-				...result.deferredSteam && { deferredSteam: result.deferredSteam }
-			});
-			for (const todo of swap.immediate) pushEquipCandidate(todo, "swapNow");
-			for (const todo of swap.later) pushEquipCandidate(todo, "swapLater");
-			return;
-		}
-		const equipTodos = [];
-		pushEquipPlanTodos(equipTodos, {
-			best,
-			siteState,
-			isMatchingLoadout,
-			isLocked,
-			waitMs,
-			hasOwnedAllArp,
-			hasAllArpEquipped,
-			upgrades: result.upgrades
-		});
-		for (const todo of equipTodos) pushEquipCandidate(todo, "plan");
-	}
-	function provideEquip(context) {
-		const candidates = [];
-		const { result, settings, siteState, best, isLocked, plan, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, shouldDeferBattlePassClaim, hasPlannedAllArp, allArpSchedule, nowMs } = context;
-		let equipTodoIndex = 0;
-		function pushEquipCandidate(todo, label) {
-			candidates.push(actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`));
-		}
-		const lockedCeTodos = [];
-		pushLockedCommunityAllArpTodos(lockedCeTodos, {
-			siteState,
-			isLocked,
-			waitMs,
-			hasOwnedAllArp,
-			hasAllArpEquipped,
-			nowMs
-		});
-		const hasLockedCeAllArp = lockedCeTodos.some((todo) => todo.tone === "warn");
-		for (const todo of lockedCeTodos) pushEquipCandidate(todo, "lockedCe");
-		appendSwapOrPlanEquipTodos(pushEquipCandidate, context);
-		const guardTodos = [];
-		pushAllArpGuardTodos(guardTodos, siteState, {
-			ownsAllArp: hasOwnedAllArp,
-			hasAllArpEquipped,
-			isLocked,
-			deferBattlePassClaims: shouldDeferBattlePassClaim,
-			hasPlannedAllArp,
-			hasDeferredAllArp: result.deferredAllArp !== void 0,
-			hasScheduledAllArp: allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
-			allArpLoadout: result.allArpLoadout
-		});
-		for (const todo of guardTodos) pushEquipCandidate(todo, "guard");
-		if (result.deferredFlats && result.deferredFlats.artifacts.length > 0) pushEquipCandidate(deferredFlatsTodo(result.deferredFlats, siteState, nowMs), "deferredFlats");
-		if (result.deferredSteam && !shouldFoldDeferredSteam(best, result.deferredSteam, isNeedsSwap)) pushEquipCandidate(deferredSteamTodo(result.deferredSteam, siteState, nowMs), "deferredSteam");
-		const scheduledTodos = [];
-		pushScheduledAllArpTodos(scheduledTodos, result, settings, siteState, plan, isNeedsSwap, allArpSchedule.shouldAddEquipTodo, nowMs);
-		for (const todo of scheduledTodos) pushEquipCandidate(todo, "scheduledAllArp");
-		return candidates;
-	}
-	function isCautionTodo(todo) {
-		return todo.kind === "caution";
-	}
-	function computePlanContext(result, settings, siteState, nowMs) {
-		const best = result.best;
-		const current = result.current;
-		const isMatchingLoadout = isSameLoadout(best?.artifacts, current?.artifacts);
-		const isLocked = hasAnySlotOnCooldown({
-			...current !== void 0 && { current },
-			...result.slotLocks !== void 0 && { slotLocks: result.slotLocks }
-		});
-		const plan = best ? planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs) : void 0;
-		const waitMs = plan?.waitMs ?? maxSlotCooldownMs(settings, current, result.slotLocks, nowMs);
-		const isNeedsSwap = Boolean(best && !isMatchingLoadout);
-		const hasAllArpEquipped = result.hasAllArpEquipped === true || (current?.allArpPct ?? 0) > 0;
-		const hasOwnedAllArp = result.hasAllArpOwned === true || hasAllArpEquipped || (result.allArpLoadout?.allArpPct ?? 0) > 0 || (best?.allArpPct ?? 0) > 0 || result.alternatives.some((combo) => combo.allArpPct > 0);
-		const shouldDeferBattlePassClaim = result.deferBattlePassClaims === true;
-		const hasPlannedAllArp = (best?.allArpPct ?? 0) > 0;
-		const communityEvent = siteState.communityEvent;
-		const allArpSchedule = battlePassAllArpSchedule({
-			result,
-			plan,
-			isNeedsSwap,
-			settings,
-			waitMs,
-			hasPlannedAllArp,
-			shouldDeferBattlePassClaim,
-			nowMs,
-			hasCePersonalAllArpHold: hasOwnedAllArp && !hasAllArpEquipped && communityEvent !== void 0 && canEarnCommunityEventArp(communityEvent) && breakDownCommunityEventPending(communityEvent).waitingPersonalArp > 0
-		});
-		const sequenced = buildSequencedActivityTodos(result, settings, siteState, {
-			needsSwap: isNeedsSwap,
-			waitMs,
-			nowMs
-		});
-		const discord = buildDiscordPollAction({
-			result,
-			settings,
-			siteState,
-			needsSwap: isNeedsSwap,
-			waitMs,
-			nowMs
-		});
-		return {
-			result,
-			settings,
-			siteState,
-			nowMs,
-			best,
-			current,
-			isMatchingLoadout,
-			isLocked,
-			plan,
-			waitMs,
-			isNeedsSwap,
-			hasAllArpEquipped,
-			hasOwnedAllArp,
-			shouldDeferBattlePassClaim,
-			hasPlannedAllArp,
-			allArpSchedule,
-			sequenced,
-			discord,
-			beforeSwapCount: sequenced.beforeSwap.length + (discord?.slot === "before" ? 1 : 0)
-		};
-	}
-	function isEquipChainTask(task) {
-		return task.constraints.chain === "equip" || task.action?.type === "equip";
-	}
-	function wireEquipConstraints(candidates) {
-		const equipTasks = candidates.filter((task) => isEquipChainTask(task));
-		if (equipTasks.length === 0) return candidates;
-		const allEquipIds = equipTasks.map((task) => task.id);
-		return candidates.map((task) => {
-			if (task.constraints.chain === "before") return {
-				...task,
-				constraints: {
-					...task.constraints,
-					before: [...task.constraints.before ?? [], ...allEquipIds]
-				}
-			};
-			if (task.constraints.chain === "after") {
-				const readyBy = task.timing.readyAtMs;
-				const relevantEquipIds = equipTasks.filter((equip) => equip.timing.readyAtMs <= readyBy).map((equip) => equip.id);
-				if (relevantEquipIds.length === 0) return task;
-				return {
-					...task,
-					constraints: {
-						...task.constraints,
-						after: [...task.constraints.after ?? [], ...relevantEquipIds]
-					}
-				};
-			}
-			return task;
-		});
-	}
-	function buildPlanInternal(result, settings, siteState, nowMs) {
-		const context = computePlanContext(result, settings, siteState, nowMs);
-		const { ordered, trace } = rank(wireEquipConstraints(PLAN_PROVIDERS.flatMap((provider) => provider(context))), lifetimeArpPolicy);
-		debugRankTrace({
-			ordered,
-			trace
-		});
-		const todos = ordered.map((task) => taskToActionTodo(task));
-		if (todos.length === 0) return {
-			todos: [EMPTY_TODO],
-			trace
-		};
-		return {
-			todos,
-			trace
-		};
-	}
-	function buildActionPlanDetailed(result, settings, siteState, nowMs = Date.now()) {
-		return buildPlanInternal(result, settings, siteState, nowMs);
-	}
-	function isKeepingCurrentLoadout(todos) {
-		return todos.find((todo) => !isCautionTodo(todo))?.urgency?.chain !== "equip";
 	}
 	function formatLockedSlotParts(settings, lockedSlots, slotLocks, now = Date.now()) {
 		return lockedSlots.map((position) => {
@@ -9196,321 +5991,6 @@
 	function buildInlineShadowCss() {
 		return buildPanelShadowCss("inline");
 	}
-	function formatSigned(value) {
-		return value < 0 ? `−${Math.abs(value)}` : `+${value}`;
-	}
-	function formatPct(value) {
-		const pct = value * 100;
-		const abs = Math.abs(pct);
-		const rounded = Number.isSafeInteger(abs) ? String(abs) : abs.toFixed(1);
-		return `${pct < 0 ? "−" : "+"}${rounded}%`;
-	}
-	function describeNumericEffect(type, value) {
-		switch (type) {
-			case ArtifactEffectType.SteamQuests: return { effect: `${formatSigned(value)} Steam Quests ARP` };
-			case ArtifactEffectType.WatchTwitch: {
-				const cap = BASE_ACTIVITY.watchTwitchBasePerDay + value;
-				return {
-					effect: `${formatSigned(value)} Watch Twitch ARP`,
-					detail: `Raises the daily Twitch cap to ${cap} (1 ARP/min).`
-				};
-			}
-			case ArtifactEffectType.DailyCalendar: return { effect: `${formatSigned(value)} Daily Calendar ARP` };
-			case ArtifactEffectType.TimeOnSite: return { effect: `${formatSigned(value)} Time on Site ARP` };
-			case ArtifactEffectType.DiscordPoll: return { effect: `${formatSigned(value)} Discord Poll ARP` };
-			case ArtifactEffectType.MarketDiscountPct: return { effect: `${Math.round(Math.abs(value) * 100)}% Game Vault / marketplace discount` };
-			case ArtifactEffectType.AllArpPct: return {
-				effect: `${formatPct(value)} All ARP`,
-				detail: value > 0 ? "Multiplies ARP from activities and claims while equipped." : "Reduces All ARP while this is equipped."
-			};
-			case ArtifactEffectType.CommunityPlaytimePct: return { effect: `${formatPct(value)} Community Event playtime` };
-			default: return { effect: "No ARP bonus" };
-		}
-	}
-	function describeDefinitionEffect(definition, tier) {
-		const raw = definition.effects[tier];
-		if (definition.effectType === ArtifactEffectType.UsernameColor) return { effect: typeof raw === "string" && raw.length > 0 ? `Username color: ${raw}` : "Username color" };
-		if (definition.effectType === ArtifactEffectType.None) return { effect: "No ARP bonus" };
-		return typeof raw === "number" ? describeNumericEffect(definition.effectType, raw) : { effect: "No ARP bonus" };
-	}
-	function describeSetEffects(set) {
-		return set.effects.map((effect) => {
-			return effect.unit === "cosmetic" ? "username color" : describeNumericEffect(effect.type, effect.value).effect;
-		}).join(", ");
-	}
-	function artifactSetForFamily(familyId) {
-		return ARTIFACT_SETS.find((set) => set.unconfirmed !== true && set.memberIds.includes(familyId));
-	}
-	function artifactTipCopy(definition, tier, displayName) {
-		const described = describeDefinitionEffect(definition, tier);
-		const set = artifactSetForFamily(definition.id);
-		const copy = {
-			title: displayName,
-			meta: `${definition.category} · ${TIER_LABELS[tier]}`,
-			effect: described.effect
-		};
-		if (described.detail) copy.detail = described.detail;
-		if (set) copy.setBonus = `Set: ${set.name} — ${describeSetEffects(set)} when all 3 are equipped`;
-		return copy;
-	}
-	function artifactTipSpan(copy, visibleName) {
-		const detailAttribute = copy.detail ? ` data-tip-detail="${escapeHtml(copy.detail)}"` : "";
-		const bonusAttribute = copy.setBonus ? ` data-tip-set="${escapeHtml(copy.setBonus)}"` : "";
-		const aria = [
-			copy.title,
-			copy.meta,
-			copy.effect,
-			copy.detail,
-			copy.setBonus
-		].filter((part) => Boolean(part)).join(". ");
-		return `<span class="ao-artifact-tip" data-tip-title="${escapeHtml(copy.title)}" data-tip-meta="${escapeHtml(copy.meta)}" data-tip-effect="${escapeHtml(copy.effect)}"${detailAttribute}${bonusAttribute} aria-label="${escapeHtml(aria)}">${escapeHtml(visibleName)}</span>`;
-	}
-	function nextArtifactNameMatch(text, entries) {
-		let match;
-		for (const entry of entries) {
-			const index = text.indexOf(entry.name);
-			if (index === -1) continue;
-			if (!match || index < match.index || index === match.index && entry.name.length > match.entry.name.length) match = {
-				index,
-				entry
-			};
-		}
-		return match;
-	}
-	function wrapArtifactNames(text) {
-		const entries = listArtifactNameEntries();
-		let remaining = text;
-		let html = "";
-		while (remaining.length > 0) {
-			const match = nextArtifactNameMatch(remaining, entries);
-			if (!match) {
-				html += escapeHtml(remaining);
-				break;
-			}
-			html += escapeHtml(remaining.slice(0, match.index));
-			const name = remaining.slice(match.index, match.index + match.entry.name.length);
-			html += artifactTipSpan(artifactTipCopy(match.entry.definition, match.entry.tier, name), name);
-			remaining = remaining.slice(match.index + match.entry.name.length);
-		}
-		return html;
-	}
-	function ensureArtifactTipFloat() {
-		ensureOptimizerStyles();
-		let tip = document.querySelector(`#${ARTIFACT_TIP_ID}`);
-		if (tip) return tip;
-		tip = document.createElement("div");
-		tip.id = ARTIFACT_TIP_ID;
-		tip.setAttribute("role", "tooltip");
-		tip.hidden = true;
-		document.body.append(tip);
-		return tip;
-	}
-	function hideArtifactTip() {
-		const tip = document.querySelector(`#${ARTIFACT_TIP_ID}`);
-		if (!tip) return;
-		tip.hidden = true;
-		tip.replaceChildren();
-	}
-	function renderTipFloat(copy) {
-		const detail = copy.detail ? `<div class="ao-artifact-tip-detail">${escapeHtml(copy.detail)}</div>` : "";
-		const bonusHtml = copy.setBonus ? `<div class="ao-artifact-tip-set">${escapeHtml(copy.setBonus)}</div>` : "";
-		return `
-    <div class="ao-artifact-tip-name">${escapeHtml(copy.title)}</div>
-    <div class="ao-artifact-tip-meta">${escapeHtml(copy.meta)}</div>
-    <div class="ao-artifact-tip-effect">${escapeHtml(copy.effect)}</div>
-    ${detail}
-    ${bonusHtml}
-  `;
-	}
-	function showArtifactTip(trigger) {
-		const title = trigger.dataset.tipTitle;
-		const meta = trigger.dataset.tipMeta;
-		const effect = trigger.dataset.tipEffect;
-		if (!title || !meta || !effect) return;
-		const tip = ensureArtifactTipFloat();
-		tip.innerHTML = renderTipFloat({
-			title,
-			meta,
-			effect,
-			...trigger.dataset.tipDetail && { detail: trigger.dataset.tipDetail },
-			...trigger.dataset.tipSet && { setBonus: trigger.dataset.tipSet }
-		});
-		tip.hidden = false;
-		const gap = 8;
-		const rect = trigger.getBoundingClientRect();
-		const tipRect = tip.getBoundingClientRect();
-		let top = rect.bottom + gap;
-		let left = rect.left;
-		if (top + tipRect.height > window.innerHeight - gap) top = rect.top - tipRect.height - gap;
-		if (left + tipRect.width > window.innerWidth - gap) left = window.innerWidth - tipRect.width - gap;
-		if (left < gap) left = gap;
-		if (top < gap) top = gap;
-		tip.style.top = `${top}px`;
-		tip.style.left = `${left}px`;
-	}
-	function tipTriggerFrom(target) {
-		if (!(target instanceof Element)) return;
-		const trigger = target.closest(".ao-artifact-tip");
-		return trigger instanceof HTMLElement ? trigger : void 0;
-	}
-	function bindWindowTipDismiss() {
-		if (document.documentElement.dataset.aoTipWatch === "1") return;
-		document.documentElement.dataset.aoTipWatch = "1";
-		window.addEventListener("scroll", hideArtifactTip, { capture: true });
-		window.addEventListener("resize", hideArtifactTip);
-		document.addEventListener("keydown", (event) => {
-			if (event.key === "Escape") hideArtifactTip();
-		});
-	}
-	function bindArtifactTips(root) {
-		if (boundTipRoots.has(root)) return;
-		boundTipRoots.add(root);
-		bindWindowTipDismiss();
-		root.addEventListener("pointerover", (event) => {
-			if (!(event instanceof PointerEvent)) return;
-			const trigger = tipTriggerFrom(event.target);
-			if (trigger) showArtifactTip(trigger);
-		});
-		root.addEventListener("pointerout", (event) => {
-			if (!(event instanceof PointerEvent)) return;
-			const from = tipTriggerFrom(event.target);
-			const to = tipTriggerFrom(event.relatedTarget);
-			if (from && from !== to) hideArtifactTip();
-		});
-	}
-	function actionTodoToneClass(tone) {
-		if (tone === "warn") return " ao-todo-warn";
-		return tone === "muted" ? " ao-todo-muted" : "";
-	}
-	function renderActionTodoBody(todo) {
-		const parts = [`<span class="ao-todo-headline">${wrapArtifactNames(todo.text)}</span>`];
-		if (todo.loadout) parts.push(`<span class="ao-todo-loadout">${wrapArtifactNames(todo.loadout)}</span>`);
-		if (todo.reasons && todo.reasons.length > 0) {
-			const items = todo.reasons.map((reason) => {
-				const detail = reason.detail ? `<div class="ao-todo-reason-detail">${wrapArtifactNames(reason.detail)}</div>` : "";
-				return `<li><div class="ao-todo-reason-text">${wrapArtifactNames(reason.text)}</div>${detail}</li>`;
-			}).join("");
-			parts.push(`<ul class="ao-todo-reasons">${items}</ul>`);
-		}
-		return parts.join("");
-	}
-	function renderAccountTodoButton(todo) {
-		if (todo.equipCombo) {
-			const label = todo.equipCombo === "allArp" ? "Equip All-ARP%" : "Equip";
-			return `<button type="button" class="ao-equip-btn" data-equip="${todo.equipCombo}">${label}</button>`;
-		}
-		if (todo.upgradeInstanceId !== void 0) return `<button type="button" class="ao-upgrade-btn" data-id="${String(todo.upgradeInstanceId)}">Upgrade</button>`;
-		if (todo.startBattlePass === true) return "<button type=\"button\" class=\"ao-start-bp-btn\">Start Battle Pass</button>";
-		if (todo.claimBattlePass === true) return `<button type="button" class="ao-claim-btn"${todo.claimBattlePassSkipArp === true ? " data-skip-arp=\"1\"" : ""}>${battlePassClaimButtonLabel(todo.claimBattlePassSkipArp === true)}</button>`;
-		return "";
-	}
-	function renderTodoActionButton(todo, options = {}) {
-		if (todo.openTwitchStream === true) return "<button type=\"button\" class=\"ao-twitch-btn\">Open stream</button>";
-		if (todo.startBattlePass === true && options.allowAccountActions === true) return renderAccountTodoButton(todo);
-		if (todo.openHref) {
-			const visit = todo.visitInBackground === true ? " data-visit=\"1\"" : "";
-			const label = todo.openHrefLabel ?? "Open";
-			return `<button type="button" class="ao-ach-open-btn" data-href="${escapeHtml(todo.openHref)}"${visit}>${escapeHtml(label)}</button>`;
-		}
-		return options.allowAccountActions === true ? renderAccountTodoButton(todo) : "";
-	}
-	function renderActionPlanContents(todos, options = {}) {
-		const cautions = todos.filter((todo) => isCautionTodo(todo));
-		const steps = todos.filter((todo) => !isCautionTodo(todo));
-		const cautionHtml = cautions.map((todo) => {
-			return `<div class="ao-caution${actionTodoToneClass(todo.tone)}" role="note">${renderActionTodoBody(todo)}</div>`;
-		}).join("");
-		const items = steps.map((todo, index) => {
-			return `<li class="ao-todo-item${actionTodoToneClass(todo.tone)}"><span class="ao-todo-index">${String(index + 1)}.</span><div class="ao-todo-text">${renderActionTodoBody(todo)}</div>${renderTodoActionButton(todo, options)}</li>`;
-		}).join("");
-		const listHtml = steps.length > 0 ? `<ul class="ao-todo-list">${items}</ul>` : "";
-		return `
-    <div class="ao-heading">${escapeHtml(options.heading ?? "What to do")}</div>
-    ${cautionHtml}
-    ${listHtml}
-  `;
-	}
-	function truncateHeadline(text, max = 72) {
-		const trimmed = text.trim();
-		return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
-	}
-	function readyAtMsFromReasons(reasons, todo) {
-		const readyToken = reasons.find((reason) => reason.startsWith("readyAt:"));
-		return readyToken ? Number(readyToken.slice(8)) : todo?.urgency?.readyAtMs;
-	}
-	function explainSchedule(readyAtMs) {
-		return readyAtMs !== void 0 && readyAtMs > 0 ? `Waiting — ready in ${formatMs(readyAtMs)}` : "Scheduled for later";
-	}
-	function explainTiming(reasons, todo) {
-		const readyAtMs = readyAtMsFromReasons(reasons, todo);
-		if (reasons.includes("kind:schedule") || readyAtMs !== void 0 && readyAtMs > 0) return explainSchedule(readyAtMs);
-		if (readyAtMs === 0 || reasons.includes("kind:action")) return "Ready now";
-		if (reasons.includes("kind:info")) return "Informational";
-	}
-	function explainChainPosition(reasons) {
-		if (reasons.includes("chain:before")) return "Before the loadout swap";
-		if (reasons.includes("chain:equip")) return "Loadout swap step";
-		if (reasons.includes("chain:after")) return "After the loadout swap";
-	}
-	function explainPredecessors(reasons, headlinesByTaskId) {
-		const parts = [];
-		for (const reason of reasons) {
-			if (!reason.startsWith("after:")) continue;
-			const predecessor = headlinesByTaskId.get(reason.slice(6));
-			parts.push(predecessor ? `After “${truncateHeadline(predecessor, 40)}”` : "After an earlier step");
-		}
-		return parts;
-	}
-	function explainArpStake(reasons) {
-		const arpToken = reasons.find((reason) => reason.startsWith("arp:"));
-		if (!arpToken) return;
-		const arp = Number(arpToken.slice(4));
-		return Number.isFinite(arp) && arp > 0 ? `~${String(Math.round(arp))} ARP at stake` : void 0;
-	}
-	function explainDecidedBy(reasons) {
-		const decidedBy = reasons.find((reason) => reason.startsWith("decidedBy:"))?.slice(10);
-		return decidedBy ? DECIDED_BY_PHRASE[decidedBy] : void 0;
-	}
-	function pushPhrase(parts, phrase) {
-		if (phrase) parts.push(phrase);
-	}
-	function explainRankDecision(decision, todo, headlinesByTaskId) {
-		const reasons = decision.reasons;
-		if (todo?.kind === "caution" || reasons.includes("kind:caution")) return "Warning — shown above the numbered steps";
-		const parts = [];
-		if (reasons.includes("pinFirst")) parts.push("First — do this before anything else");
-		pushPhrase(parts, explainTiming(reasons, todo));
-		pushPhrase(parts, explainChainPosition(reasons));
-		parts.push(...explainPredecessors(reasons, headlinesByTaskId));
-		pushPhrase(parts, explainArpStake(reasons));
-		pushPhrase(parts, explainDecidedBy(reasons));
-		if (reasons.includes("constraintCycle")) parts.push("Dependency loop broken by ARP rules");
-		const unique = [...new Set(parts.filter((part) => part.length > 0))];
-		return unique.length > 0 ? unique.join(" · ") : "Ranked by lifetime ARP rules";
-	}
-	function renderRankTrace(trace, todos) {
-		if (trace.length === 0) return "";
-		const headlinesByTaskId = new Map();
-		for (const [index, decision] of trace.entries()) {
-			const todo = todos[index];
-			headlinesByTaskId.set(decision.taskId, todo?.text ?? decision.taskId);
-		}
-		return `
-    <details class="ao-status-details ao-rank-trace">
-      <summary class="ao-muted">Why this order?</summary>
-      <ul class="ao-todo-list ao-trace-list">${trace.map((decision, index) => {
-			const todo = todos[index];
-			const headline = truncateHeadline(todo?.text ?? decision.taskId);
-			const why = explainRankDecision(decision, todo, headlinesByTaskId);
-			return `<li class="ao-trace-item"><span class="ao-todo-index">${String(index + 1)}.</span><div class="ao-todo-text"><span class="ao-todo-headline">${wrapArtifactNames(headline)}</span><div class="ao-todo-reason-detail">${escapeHtml(why)}</div></div></li>`;
-		}).join("")}</ul>
-    </details>
-  `;
-	}
-	function renderActionPlan(todos, options = {}) {
-		const traceHtml = options.trace ? renderRankTrace(options.trace, todos) : "";
-		return `<div id="ao-action-plan">${renderActionPlanContents(todos, options)}${traceHtml}</div>`;
-	}
 	function onDialogKeydown(event) {
 		if (event.key === "Escape") {
 			event.preventDefault();
@@ -9695,96 +6175,6 @@
 		}
 		return best;
 	}
-	function relayPostsUserPath(userId) {
-		return `/relay/posts/user/${String(userId)}`;
-	}
-	function memberProfilePath(username) {
-		return `/member/${encodeURIComponent(username)}`;
-	}
-	function countRelayPostsFromDocument(document_) {
-		const ids = new Set();
-		for (const card of document_.querySelectorAll(".relay__post-card[data-post-id]")) {
-			const id = card.getAttribute("data-post-id")?.trim();
-			if (id) ids.add(id);
-		}
-		return ids.size;
-	}
-	function readRelayUserIdFromDocument(document_) {
-		for (const link of document_.querySelectorAll("a[href*=\"/relay/posts/user/\"]")) {
-			const match = /\/relay\/posts\/user\/(\d+)/i.exec(link.getAttribute("href") ?? "");
-			if (!match?.[1]) continue;
-			const parsed = Number(match[1]);
-			if (Number.isFinite(parsed)) return parsed;
-		}
-	}
-	function relayPostTargetForId(id) {
-		return RELAY_POST_THRESHOLDS.find((row) => row.id === id)?.count;
-	}
-	function highestRelayPostThreshold() {
-		let max = 0;
-		for (const row of RELAY_POST_THRESHOLDS) max = Math.max(max, row.count);
-		return max;
-	}
-	function relayPostCountFloorFromItems(items) {
-		let floor = 0;
-		for (const row of RELAY_POST_THRESHOLDS) if (items[row.id]?.isEarned === true) floor = Math.max(floor, row.count);
-		return floor;
-	}
-	function effectiveRelayPostCount(scrapedCount, items, creditedCount = 0) {
-		const floor = relayPostCountFloorFromItems(items);
-		const live = scrapedCount ?? 0;
-		const count = Math.max(live, floor, creditedCount);
-		return {
-			count,
-			isEstimate: scrapedCount === void 0 || count > live
-		};
-	}
-	function isRelayPostTargetReached(scrapedCount, items, creditedCount = 0) {
-		const target = highestRelayPostThreshold();
-		const highest = RELAY_POST_THRESHOLDS.find((row) => row.count === target);
-		if (highest && items[highest.id]?.isEarned === true) return true;
-		return effectiveRelayPostCount(scrapedCount, items, creditedCount).count >= target;
-	}
-	function applyRelayPostCountToItems(items, postCount) {
-		const next = { ...items };
-		for (const row of RELAY_POST_THRESHOLDS) {
-			const isEarnedByCount = postCount >= row.count;
-			if (next[row.id]?.isEarned === true) continue;
-			const definition = ACHIEVEMENTS.find((achievement) => achievement.id === row.id);
-			next[row.id] = {
-				id: row.id,
-				title: definition?.title ?? row.title,
-				isEarned: isEarnedByCount
-			};
-		}
-		return next;
-	}
-	function withRelayPostCount(snapshot, postCount, userId) {
-		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, postCount, relayPostCountFloorFromItems(snapshot.items));
-		const items = applyRelayPostCountToItems(snapshot.items, credited);
-		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
-		const result = {
-			...snapshot,
-			items,
-			relayPostCount: postCount,
-			relayPostCreditedCount: credited,
-			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
-		};
-		if (userId !== void 0) result.userId = userId;
-		else if (snapshot.userId !== void 0) result.userId = snapshot.userId;
-		return result;
-	}
-	function withRelayPostCreditedCount(snapshot, creditedCount) {
-		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, creditedCount, relayPostCountFloorFromItems(snapshot.items), snapshot.relayPostCount ?? 0);
-		const items = applyRelayPostCountToItems(snapshot.items, credited);
-		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
-		return {
-			...snapshot,
-			items,
-			relayPostCreditedCount: credited,
-			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
-		};
-	}
 	function relayPostContentForNumber(postNumber) {
 		return `${RELAY_POST_CONTENT} #${String(postNumber)}`;
 	}
@@ -9876,7 +6266,7 @@
 		return scrapeRelayCreateForm(new DOMParser().parseFromString(await response.text(), "text/html"));
 	}
 	function parseRelayPostIdFromCreateResponse(options) {
-		const fromLocation = options.locationHeader === void 0 || options.locationHeader === null ? void 0 : parseRelayPostIdFromUrl(options.locationHeader);
+		const fromLocation = options.locationHeader === void 0 ? void 0 : parseRelayPostIdFromUrl(options.locationHeader);
 		if (fromLocation) return fromLocation;
 		const fromUrl = parseRelayPostIdFromUrl(options.url);
 		if (fromUrl) return fromUrl;
@@ -9889,10 +6279,11 @@
 			body: buildRelayCreateFormData(form, content)
 		});
 		const html = await response.text();
+		const locationHeader = response.headers.get("Location") ?? void 0;
 		const postId = parseRelayPostIdFromCreateResponse({
 			url: response.url,
 			html,
-			locationHeader: response.headers.get("Location")
+			...locationHeader !== void 0 && { locationHeader }
 		});
 		if (!postId) {
 			if (/\/relay\/my-feed/i.test(response.url)) throw new RelayCreateRateLimitedError(`createRelayPost rate-limited (status ${String(response.status)}, url ${response.url})`);
@@ -9972,6 +6363,96 @@
 			isGone: !doesStillExist
 		});
 		return { isGone: !doesStillExist };
+	}
+	function relayPostsUserPath(userId) {
+		return `/relay/posts/user/${String(userId)}`;
+	}
+	function memberProfilePath(username) {
+		return `/member/${encodeURIComponent(username)}`;
+	}
+	function countRelayPostsFromDocument(document_) {
+		const ids = new Set();
+		for (const card of document_.querySelectorAll(".relay__post-card[data-post-id]")) {
+			const id = card.getAttribute("data-post-id")?.trim();
+			if (id) ids.add(id);
+		}
+		return ids.size;
+	}
+	function readRelayUserIdFromDocument(document_) {
+		for (const link of document_.querySelectorAll("a[href*=\"/relay/posts/user/\"]")) {
+			const match = /\/relay\/posts\/user\/(\d+)/i.exec(link.getAttribute("href") ?? "");
+			if (!match?.[1]) continue;
+			const parsed = Number(match[1]);
+			if (Number.isFinite(parsed)) return parsed;
+		}
+	}
+	function relayPostTargetForId(id) {
+		return RELAY_POST_THRESHOLDS.find((row) => row.id === id)?.count;
+	}
+	function highestRelayPostThreshold() {
+		let max = 0;
+		for (const row of RELAY_POST_THRESHOLDS) max = Math.max(max, row.count);
+		return max;
+	}
+	function relayPostCountFloorFromItems(items) {
+		let floor = 0;
+		for (const row of RELAY_POST_THRESHOLDS) if (items[row.id]?.isEarned === true) floor = Math.max(floor, row.count);
+		return floor;
+	}
+	function effectiveRelayPostCount(scrapedCount, items, creditedCount = 0) {
+		const floor = relayPostCountFloorFromItems(items);
+		const live = scrapedCount ?? 0;
+		const count = Math.max(live, floor, creditedCount);
+		return {
+			count,
+			isEstimate: scrapedCount === void 0 || count > live
+		};
+	}
+	function isRelayPostTargetReached(scrapedCount, items, creditedCount = 0) {
+		const target = highestRelayPostThreshold();
+		const highest = RELAY_POST_THRESHOLDS.find((row) => row.count === target);
+		if (highest && items[highest.id]?.isEarned === true) return true;
+		return effectiveRelayPostCount(scrapedCount, items, creditedCount).count >= target;
+	}
+	function applyRelayPostCountToItems(items, postCount) {
+		const next = { ...items };
+		for (const row of RELAY_POST_THRESHOLDS) {
+			const isEarnedByCount = postCount >= row.count;
+			if (next[row.id]?.isEarned === true) continue;
+			const definition = ACHIEVEMENTS.find((achievement) => achievement.id === row.id);
+			next[row.id] = {
+				id: row.id,
+				title: definition?.title ?? row.title,
+				isEarned: isEarnedByCount
+			};
+		}
+		return next;
+	}
+	function withRelayPostCount(snapshot, postCount, userId) {
+		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, postCount, relayPostCountFloorFromItems(snapshot.items));
+		const items = applyRelayPostCountToItems(snapshot.items, credited);
+		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
+		const result = {
+			...snapshot,
+			items,
+			relayPostCount: postCount,
+			relayPostCreditedCount: credited,
+			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
+		};
+		if (userId !== void 0) result.userId = userId;
+		else if (snapshot.userId !== void 0) result.userId = snapshot.userId;
+		return result;
+	}
+	function withRelayPostCreditedCount(snapshot, creditedCount) {
+		const credited = Math.max(snapshot.relayPostCreditedCount ?? 0, creditedCount, relayPostCountFloorFromItems(snapshot.items), snapshot.relayPostCount ?? 0);
+		const items = applyRelayPostCountToItems(snapshot.items, credited);
+		const earnedKnown = Object.values(items).filter((item) => item.isEarned).length;
+		return {
+			...snapshot,
+			items,
+			relayPostCreditedCount: credited,
+			earnedCount: Math.max(snapshot.earnedCount, earnedKnown)
+		};
 	}
 	function appendVisitedPaths(existing, added, cap = VISIT_PATH_HISTORY_CAP) {
 		const seen = new Set();
@@ -10123,14 +6604,14 @@
 		const ids = [];
 		const seen = new Set();
 		for (const button of document_.querySelectorAll("button#pick-emoji[data-post-id], .emoji-picker-container[data-post-id]")) {
-			const parsed = parseNumericPostId(button.getAttribute("data-post-id"));
+			const parsed = parseNumericPostId(button.dataset.postId);
 			if (parsed === void 0 || seen.has(parsed)) continue;
 			seen.add(parsed);
 			ids.push(parsed);
 		}
 		if (ids.length > 0) return ids;
 		for (const link of document_.querySelectorAll("a[data-content-type=\"RelayPost\"][data-content-id]")) {
-			const parsed = parseNumericPostId(link.getAttribute("data-content-id"));
+			const parsed = parseNumericPostId(link.dataset.contentId);
 			if (parsed === void 0 || seen.has(parsed)) continue;
 			seen.add(parsed);
 			ids.push(parsed);
@@ -10543,7 +7024,7 @@
 		return !Number.isNaN(scrapedAt) && now - scrapedAt < 216e5;
 	}
 	async function loadAchievementSnapshot() {
-		const raw = await _GM.getValue(SNAPSHOT_KEY);
+		const raw = await _GM.getValue(SNAPSHOT_KEY$1);
 		if (!raw) return;
 		try {
 			const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -10604,7 +7085,7 @@
 			...merged,
 			username: liveUsername
 		} : merged;
-		await _GM.setValue(SNAPSHOT_KEY, JSON.stringify(toStore));
+		await _GM.setValue(SNAPSHOT_KEY$1, JSON.stringify(toStore));
 		return toStore;
 	}
 	async function fetchDocument$1(path) {
@@ -11849,6 +8330,3201 @@
 		}
 		return scrapeAndEnrichAchievements(username, settings, isUserRefresh, existing);
 	}
+	function findDecidingComparator(task, previous, comparators) {
+		if (previous === void 0 || previous.kind === "caution" || previous.constraints.pinFirst === true) return;
+		for (const comparator of comparators) if (comparator.compare(task, previous) !== 0) return comparator.id;
+	}
+	function traceReasons(task, index, ordered, comparators, constraintReasons) {
+		if (task.kind === "caution") return ["kind:caution"];
+		const reasons = [];
+		if (task.constraints.pinFirst === true) reasons.push("pinFirst");
+		reasons.push(`kind:${task.kind}`, `readyAt:${String(task.timing.readyAtMs)}`);
+		if (task.constraints.chain !== void 0) reasons.push(`chain:${task.constraints.chain}`);
+		if (task.value.arp !== void 0) reasons.push(`arp:${String(task.value.arp)}`);
+		const constraintTrace = constraintReasons.get(task.id);
+		if (constraintTrace !== void 0) reasons.push(...constraintTrace);
+		if (index > 0) {
+			const decidedBy = findDecidingComparator(task, ordered[index - 1], comparators);
+			if (decidedBy !== void 0) reasons.push(`decidedBy:${decidedBy}`);
+		}
+		return reasons;
+	}
+	function buildTrace(ordered, comparators, constraintReasons) {
+		return ordered.map((task, index) => ({
+			taskId: task.id,
+			rank: index,
+			reasons: traceReasons(task, index, ordered, comparators, constraintReasons)
+		}));
+	}
+	function ensurePredecessorSet(map, id) {
+		let set = map.get(id);
+		if (!set) {
+			set = new Set();
+			map.set(id, set);
+		}
+		return set;
+	}
+	function buildPrecedenceEdges(tasks) {
+		const idSet = new Set(tasks.map((t) => t.id));
+		const predecessors = new Map();
+		for (const task of tasks) {
+			const afterIds = task.constraints.after ?? [];
+			for (const dependencyId of afterIds) {
+				if (!idSet.has(dependencyId)) continue;
+				ensurePredecessorSet(predecessors, task.id).add(dependencyId);
+			}
+			const beforeIds = task.constraints.before ?? [];
+			for (const followerId of beforeIds) {
+				if (!idSet.has(followerId)) continue;
+				ensurePredecessorSet(predecessors, followerId).add(task.id);
+			}
+		}
+		return predecessors;
+	}
+	function hasAnyConstraintEdge(tasks) {
+		return tasks.some((task) => task.constraints.after !== void 0 && task.constraints.after.length > 0 || task.constraints.before !== void 0 && task.constraints.before.length > 0);
+	}
+	function buildSuccessorMap(tasks, edges) {
+		const successors = new Map();
+		for (const task of tasks) successors.set(task.id, []);
+		for (const [dependentId, predecessorSet] of edges) for (const predecessorId of predecessorSet) successors.get(predecessorId)?.push(dependentId);
+		return successors;
+	}
+	function findCycles(tasks, edges) {
+		const successors = buildSuccessorMap(tasks, edges);
+		let nextIndex = 0;
+		const indices = new Map();
+		const lowlinks = new Map();
+		const onStack = new Set();
+		const stack = [];
+		const components = [];
+		function visit(nodeId) {
+			indices.set(nodeId, nextIndex);
+			lowlinks.set(nodeId, nextIndex);
+			nextIndex++;
+			stack.push(nodeId);
+			onStack.add(nodeId);
+			const neighbors = successors.get(nodeId) ?? [];
+			for (const neighbor of neighbors) if (!indices.has(neighbor)) {
+				visit(neighbor);
+				lowlinks.set(nodeId, Math.min(lowlinks.get(nodeId) ?? 0, lowlinks.get(neighbor) ?? 0));
+			} else if (onStack.has(neighbor)) lowlinks.set(nodeId, Math.min(lowlinks.get(nodeId) ?? 0, indices.get(neighbor) ?? 0));
+			if (lowlinks.get(nodeId) !== indices.get(nodeId)) return;
+			const component = [];
+			let popped;
+			do {
+				popped = stack.pop();
+				if (popped === void 0) break;
+				onStack.delete(popped);
+				component.push(popped);
+			} while (popped !== nodeId);
+			if (component.length > 1) components.push(component);
+		}
+		for (const task of tasks) if (!indices.has(task.id)) visit(task.id);
+		return components;
+	}
+	function computeEffectiveInDegrees(tasks, edges, cycleMembers) {
+		const inDegree = new Map();
+		for (const task of tasks) {
+			const predecessorSet = edges.get(task.id);
+			if (!predecessorSet) {
+				inDegree.set(task.id, 0);
+				continue;
+			}
+			let count = 0;
+			for (const predecessorId of predecessorSet) if (!(cycleMembers.has(task.id) && cycleMembers.has(predecessorId))) count++;
+			inDegree.set(task.id, count);
+		}
+		return inDegree;
+	}
+	function buildEffectiveSuccessors(tasks, edges, cycleMembers) {
+		const effectiveSuccessors = new Map();
+		for (const task of tasks) effectiveSuccessors.set(task.id, []);
+		for (const [dependentId, predecessorSet] of edges) for (const predecessorId of predecessorSet) if (!(cycleMembers.has(dependentId) && cycleMembers.has(predecessorId))) effectiveSuccessors.get(predecessorId)?.push(dependentId);
+		return effectiveSuccessors;
+	}
+	function insertSorted(ready, task, compare) {
+		for (let index = 0; index < ready.length; index++) {
+			const current = ready[index];
+			if (current !== void 0 && compare(task, current) < 0) {
+				ready.splice(index, 0, task);
+				return;
+			}
+		}
+		ready.push(task);
+	}
+	function topoSort(tasks, edges, compare, cycleMembers) {
+		const taskMap = new Map(tasks.map((t) => [t.id, t]));
+		const inDegree = computeEffectiveInDegrees(tasks, edges, cycleMembers);
+		const effectiveSuccessors = buildEffectiveSuccessors(tasks, edges, cycleMembers);
+		const result = [];
+		const ready = tasks.filter((t) => (inDegree.get(t.id) ?? 0) === 0).toSorted(compare);
+		while (ready.length > 0) {
+			const task = ready.shift();
+			if (task === void 0) break;
+			result.push(task);
+			const successorIds = effectiveSuccessors.get(task.id) ?? [];
+			for (const successorId of successorIds) {
+				const degree = (inDegree.get(successorId) ?? 1) - 1;
+				inDegree.set(successorId, degree);
+				if (degree !== 0) continue;
+				const successorTask = taskMap.get(successorId);
+				if (successorTask !== void 0) insertSorted(ready, successorTask, compare);
+			}
+		}
+		return result;
+	}
+	function recordConstraintTraceReasons(edges, cycleMembers, constraintReasons) {
+		for (const [taskId, predecessorSet] of edges) {
+			if (predecessorSet.size === 0 || cycleMembers.has(taskId)) continue;
+			const reasons = constraintReasons.get(taskId) ?? [];
+			for (const predecessorId of predecessorSet) reasons.push(`after:${predecessorId}`);
+			constraintReasons.set(taskId, reasons);
+		}
+	}
+	function applyConstraintOrder(tasks, compare) {
+		const constraintReasons = new Map();
+		if (!hasAnyConstraintEdge(tasks)) return {
+			ordered: tasks.toSorted(compare),
+			constraintReasons
+		};
+		const edges = buildPrecedenceEdges(tasks);
+		const cycles = findCycles(tasks, edges);
+		const cycleMembers = new Set();
+		for (const cycle of cycles) for (const id of cycle) {
+			cycleMembers.add(id);
+			const reasons = constraintReasons.get(id) ?? [];
+			reasons.push("constraintCycle");
+			constraintReasons.set(id, reasons);
+		}
+		recordConstraintTraceReasons(edges, cycleMembers, constraintReasons);
+		return {
+			ordered: topoSort(tasks, edges, compare, cycleMembers),
+			constraintReasons
+		};
+	}
+	function rank(tasks, policy) {
+		const cautions = tasks.filter((task) => task.kind === "caution");
+		const nonCautions = tasks.filter((task) => task.kind !== "caution");
+		const pinned = nonCautions.filter((t) => t.constraints.pinFirst === true);
+		const rest = nonCautions.filter((t) => t.constraints.pinFirst !== true);
+		const compare = (a, b) => {
+			for (const comparator of policy.comparators) {
+				const delta = comparator.compare(a, b);
+				if (delta !== 0) return delta;
+			}
+			return 0;
+		};
+		const sortedPinned = pinned.toSorted(compare);
+		const { ordered: sortedRest, constraintReasons } = applyConstraintOrder(rest, compare);
+		const ordered = [
+			...cautions,
+			...sortedPinned,
+			...sortedRest
+		];
+		return {
+			ordered,
+			trace: buildTrace(ordered, policy.comparators, constraintReasons)
+		};
+	}
+	function debugRankTrace(result) {
+		const global = globalThis;
+		if (global.__AWA_PLAN_TRACE__ !== true && global.__AWA_ACTION_TRACE__ !== true) return;
+		for (const decision of result.trace) console.debug(`[plan] #${String(decision.rank)} ${decision.taskId}: ${decision.reasons.join(", ")}`);
+	}
+	function taskDeadlineMs(task) {
+		return task.timing.deadlineMs ?? Number.POSITIVE_INFINITY;
+	}
+	function twitchDayArp(bonuses, siteState, isToday) {
+		const cap = (siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + bonuses.watchTwitch;
+		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
+		return (isToday ? remaining : cap) * (1 + bonuses.allArpPct);
+	}
+	function twitchDayDurationMs(bonuses, siteState, isToday) {
+		const cap = (siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + bonuses.watchTwitch;
+		const remaining = twitchWatchRemainingMs(siteState, bonuses.watchTwitch) / 6e4;
+		return (isToday ? remaining : cap) * TWITCH_MS_PER_ARP;
+	}
+	function timeOnSiteDayArp(bonuses) {
+		return (BASE_ACTIVITY.timeOnSiteBasePerDay + bonuses.timeOnSite) * (1 + bonuses.allArpPct);
+	}
+	function dailyCalendarDayArp(bonuses) {
+		return (BASE_ACTIVITY.dailyCalendarBasePerDay + bonuses.dailyCalendar) * (1 + bonuses.allArpPct);
+	}
+	function dailyQuestDayArp(bonuses, onDay) {
+		const weekend = onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6 ? BASE_ACTIVITY.weekendQuestBase : 0;
+		return (BASE_ACTIVITY.dailyQuestBase + weekend) * (1 + bonuses.allArpPct);
+	}
+	function hasAllArpEffect(artifacts) {
+		return collectBonuses(artifacts).allArpPct > 0;
+	}
+	function canAssembleAllArp(owned) {
+		const ids = new Set(owned.map((artifact) => artifact.familyId));
+		if (ids.has("herkow-plasma-chamber")) return true;
+		return ARTIFACT_SETS.find((set) => set.id === "zorathian-renaissance")?.memberIds.every((id) => ids.has(id)) === true;
+	}
+	function hasInventoryAllArp(owned) {
+		return canAssembleAllArp(owned) || hasAllArpEffect(owned);
+	}
+	function unconstrainedAllArpCombo(owned) {
+		if (owned.length === 0) return;
+		const size = Math.min(3, owned.length);
+		let best;
+		let bestPct = 0;
+		for (const combo of combinations(owned, size)) {
+			const pct = collectBonuses(combo).allArpPct;
+			if (pct <= bestPct) continue;
+			bestPct = pct;
+			best = combo;
+		}
+		return bestPct > 0 ? best : void 0;
+	}
+	function allArpEquipWaitMs(owned, settings, slotLocks, now = Date.now()) {
+		if (hasAllArpEffect(currentLoadout(owned))) return 0;
+		const combo = unconstrainedAllArpCombo(owned);
+		return combo ? comboEquipWaitMs(combo, owned, settings, slotLocks, now) : void 0;
+	}
+	function shouldWaitForAllArpBeforeBattlePass(owned, settings, siteState, slotLocks, now = Date.now()) {
+		if (!hasInventoryAllArp(owned) || hasAllArpEffect(currentLoadout(owned)) || battlePassClaimableArp(siteState.battlePass) <= 0) return false;
+		const waitMs = allArpEquipWaitMs(owned, settings, slotLocks, now);
+		if (waitMs === void 0) return false;
+		const bpLeft = battlePassRemainingMs(siteState.battlePass, now);
+		return bpLeft === void 0 || waitMs + BP_CLAIM_BUFFER_MS < bpLeft;
+	}
+	function shouldDeferBattlePassForContext(context) {
+		const cached = deferBattlePassCache.get(context);
+		if (cached !== void 0) return cached;
+		const shouldDefer = shouldWaitForAllArpBeforeBattlePass(resolveOwnedList(context), context.settings, context.siteState, context.snapshot.slotLocks, resolveNow(context));
+		deferBattlePassCache.set(context, shouldDefer);
+		return shouldDefer;
+	}
+	function steamBasesInWearWindow(input) {
+		const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+		const mondayResetMs = msUntilNextSteamQuestWeek(nowMs);
+		const bases = [];
+		const remaining = scrapedRemainingSteamQuestRewards(state);
+		if (remaining && remaining.length > 0 && isActivityPending(state.caps, "steamQuests")) bases.push(...remaining);
+		if (isResetInWearWindow(mondayResetMs, waitMs, horizonMs)) bases.push(...BASE_ACTIVITY.steamQuestBases);
+		return bases;
+	}
+	function communityEventArp(input) {
+		const { state, waitMs, horizonMs = COOLDOWN_MS, nowMs } = input;
+		const event = state.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
+		return communityEventClaimableArpInWearWindow(event, waitMs, horizonMs, nowMs);
+	}
+	function battlePassBoostAllArpExtra(readyBoosts, allArpPct) {
+		if (readyBoosts <= 0 || allArpPct <= 0) return 0;
+		return readyBoosts * 40 * allArpPct;
+	}
+	function isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, lockNetVsFlat, options = {}) {
+		if (options.hasPiggybackAllArp === true) return false;
+		if (allArpPct <= 0 || readyBoosts <= 0) return false;
+		return battlePassBoostAllArpExtra(readyBoosts, allArpPct) + lockNetVsFlat > 0;
+	}
+	function communityEventArpInSwapWindow(siteState, waitMs = 0, nowMs = Date.now()) {
+		const event = siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return 0;
+		return communityEventClaimableArpInWearWindow(event, waitMs, COOLDOWN_MS, nowMs);
+	}
+	function scoreActivityOpportunities(breakdown, opps) {
+		const byKey = new Map();
+		for (const opp of opps) {
+			const existing = byKey.get(opp.breakdownKey);
+			if (existing) {
+				existing.base += opp.baseArp;
+				existing.categoryBonus += opp.categoryBonus ?? 0;
+			} else byKey.set(opp.breakdownKey, {
+				base: opp.baseArp,
+				categoryBonus: opp.categoryBonus ?? 0
+			});
+		}
+		let flatSum = 0;
+		for (const [key, parts] of byKey) flatSum += setBreakdownParts(breakdown, key, parts.base, parts.categoryBonus);
+		return flatSum;
+	}
+	function scoreWindowActivities(bonuses, context, waitMs) {
+		const { settings, siteState } = context;
+		const now = resolveNow(context);
+		const acts = settings.activities;
+		const breakdown = {};
+		let flatSum = 0;
+		const isEnabled = (key) => acts[key].enabled && acts[key].frequency > 0;
+		const freq = (key) => isEnabled(key) ? acts[key].frequency : 0;
+		for (const key of [
+			"timeOnSite",
+			"watchTwitch",
+			"steamQuests",
+			"dailyCalendar",
+			"discordPoll",
+			"dailyQuests",
+			"steamCommunityEvent"
+		]) {
+			if (!isEnabled(key)) continue;
+			const opps = ACTIVITIES[key].opportunities({
+				state: siteState,
+				bonuses,
+				nowMs: now,
+				waitMs,
+				steamRewardMode: "scrapedOnly",
+				frequency: freq(key)
+			});
+			if (opps.length > 0) flatSum += scoreActivityOpportunities(breakdown, opps);
+		}
+		const readyClaims = battlePassClaimableArp(siteState.battlePass);
+		if (readyClaims > 0 && !shouldDeferBattlePassForContext(context)) {
+			if (!hasAllArpEffect(currentLoadout(resolveOwnedList(context))) || bonuses.allArpPct > 0) flatSum += setBreakdownParts(breakdown, "battlePassClaims", readyClaims * 40);
+		}
+		return {
+			flatSum,
+			breakdown
+		};
+	}
+	function comboMarketDiscountPct(combo) {
+		return combo?.marketDiscountPct ?? 0;
+	}
+	function pickHighestWeeklyArpCombo(...combos) {
+		let best;
+		for (const combo of combos) {
+			if (!combo) continue;
+			if (!best || combo.weeklyArp > best.weeklyArp) best = combo;
+		}
+		return best;
+	}
+	function lockWindowArpLossLines(arpBest, discount) {
+		const keys = new Set([...Object.keys(arpBest.breakdown), ...Object.keys(discount.breakdown)]);
+		const lines = [];
+		for (const key of keys) {
+			const from = arpBest.breakdown[key]?.total ?? 0;
+			const to = discount.breakdown[key]?.total ?? 0;
+			const delta = from - to;
+			if (delta === 0) continue;
+			lines.push({
+				key,
+				from,
+				to,
+				delta
+			});
+		}
+		return lines.toSorted((left, right) => Math.abs(right.delta) - Math.abs(left.delta));
+	}
+	function projectedRedeemableArp(context, ...windows) {
+		const current = context.siteState.arpLog?.redeemableArp;
+		if (current === void 0) return;
+		return current + Math.max(0, ...windows.map((combo) => combo?.weeklyArp ?? 0));
+	}
+	function vaultListPrice(context, discountPct = 0) {
+		return context.settings.pendingVaultPurchaseArp > 0 ? context.settings.pendingVaultPurchaseArp : gameVaultCatalogPrice(context.siteState, discountPct, resolveNow(context));
+	}
+	function vaultPurchasePriceNow(context, discountPct = 0) {
+		const now = resolveNow(context);
+		if (!isGameVaultCurrentlyOpen(context.siteState, discountPct, now)) return 0;
+		const price = vaultListPrice(context, discountPct);
+		return price <= 0 || !canAffordVaultPrice(context.siteState.arpLog?.redeemableArp, vaultPayArp(price, discountPct)) ? 0 : price;
+	}
+	function scoreCombo(three, context, waitMsOverride) {
+		const bonuses = collectBonuses(three);
+		const owned = resolveOwnedList(context);
+		const now = resolveNow(context);
+		const { flatSum, breakdown: rawBreakdown } = scoreWindowActivities(bonuses, context, waitMsOverride ?? comboEquipWaitMs(three, owned, context.settings, context.snapshot.slotLocks, now));
+		const multiplier = 1 + bonuses.allArpPct;
+		const windowArp = flatSum * multiplier;
+		const breakdown = {};
+		for (const [key, raw] of Object.entries(rawBreakdown)) {
+			const preMultiplier = raw.base + raw.categoryBonus;
+			const total = Math.round(preMultiplier * multiplier);
+			const base = Math.round(raw.base);
+			const categoryBonus = Math.round(raw.categoryBonus);
+			breakdown[key] = {
+				total,
+				base,
+				categoryBonus,
+				allArpBonus: total - base - categoryBonus
+			};
+		}
+		const marketplaceSavingsArp = vaultPurchasePriceNow(context, bonuses.marketDiscountPct) * bonuses.marketDiscountPct;
+		return {
+			artifacts: three,
+			weeklyArp: Math.round(windowArp),
+			marketplaceSavingsArp: Math.round(marketplaceSavingsArp),
+			totalScore: Math.round(windowArp + marketplaceSavingsArp),
+			allArpPct: bonuses.allArpPct,
+			steamQuestsFlat: bonuses.steamQuests,
+			watchTwitchFlat: bonuses.watchTwitch,
+			dailyCalendarFlat: bonuses.dailyCalendar,
+			discordPollFlat: bonuses.discordPoll,
+			marketDiscountPct: bonuses.marketDiscountPct,
+			activeSetNames: activeSets(three.map((a) => a.familyId)).map((s) => s.name),
+			breakdown
+		};
+	}
+	function monthlyUpgradeGain(artifact, toTier) {
+		const family = getArtifactById(artifact.familyId);
+		if (!family || family.effectUnit === "cosmetic") return 0;
+		const delta = getNumericEffect(family, toTier) - getNumericEffect(family, artifact.tier);
+		if (delta <= 0) return 0;
+		if (family.effectType === ArtifactEffectType.AllArpPct) return Math.round(delta * MONTHLY_ARP_FOR_PCT);
+		const uses = MONTHLY_CATEGORY_USES[family.effectType];
+		return uses === void 0 ? 0 : Math.round(delta * uses);
+	}
+	function withUpgradedArtifact(artifact, toTier) {
+		const family = getArtifactById(artifact.familyId);
+		const upgraded = {
+			...artifact,
+			tier: toTier,
+			displayName: family ? displayNameFor(family, toTier) : artifact.displayName
+		};
+		const nextCost = fragmentCostToUpgradeFrom(toTier);
+		if (nextCost === void 0) delete upgraded.upgradeCost;
+		else upgraded.upgradeCost = nextCost;
+		return upgraded;
+	}
+	function replaceOwned(owned, instanceId, replacement) {
+		return owned.map((artifact) => artifact.instanceId === instanceId ? replacement : artifact);
+	}
+	function upgradeFocusRank(familyId, order) {
+		const index = order.indexOf(familyId);
+		return index === -1 ? order.length : index;
+	}
+	function nextUpgradeCandidate(owned, focusOrder) {
+		const candidates = [];
+		for (const artifact of owned) {
+			if (artifact.tier >= ArtifactTier.Interstellar) continue;
+			const family = getArtifactById(artifact.familyId);
+			const toTier = artifactTierAt(artifact.tier + 1);
+			if (toTier === void 0 || family?.effects[toTier] === void 0) continue;
+			const fragmentCost = artifact.upgradeCost ?? fragmentCostToUpgradeFrom(artifact.tier);
+			if (fragmentCost === void 0) continue;
+			const arpGain = monthlyUpgradeGain(artifact, toTier);
+			if (arpGain <= 0) continue;
+			candidates.push({
+				artifact,
+				fromTier: artifact.tier,
+				toTier,
+				fragmentCost,
+				arpGain,
+				efficiency: arpGain / fragmentCost,
+				isAffordable: false
+			});
+		}
+		return candidates.toSorted((left, right) => {
+			const rankDelta = upgradeFocusRank(left.artifact.familyId, focusOrder) - upgradeFocusRank(right.artifact.familyId, focusOrder);
+			if (rankDelta !== 0) return rankDelta;
+			return right.arpGain === left.arpGain ? left.fragmentCost - right.fragmentCost : right.arpGain - left.arpGain;
+		})[0];
+	}
+	function suggestUpgrades(owned, fragments) {
+		const focusOrder = upgradeFocusOrder(new Set(owned.map((artifact) => artifact.familyId)));
+		let remaining = fragments;
+		let isSaving = false;
+		let working = owned.map((artifact) => ({ ...artifact }));
+		const path = [];
+		while (path.length < UPGRADE_PATH_MAX) {
+			const next = nextUpgradeCandidate(working, focusOrder);
+			if (!next) break;
+			const isAffordable = !isSaving && next.fragmentCost <= remaining;
+			if (isAffordable) remaining -= next.fragmentCost;
+			else isSaving = true;
+			const ownedName = owned.find((artifact) => artifact.instanceId === next.artifact.instanceId)?.displayName ?? next.artifact.displayName;
+			path.push({
+				...next,
+				artifact: {
+					...next.artifact,
+					displayName: ownedName
+				},
+				isAffordable
+			});
+			working = replaceOwned(working, next.artifact.instanceId, withUpgradedArtifact(next.artifact, next.toTier));
+		}
+		return path;
+	}
+	function siteStateAtNextUtcDay(state, midnightMs) {
+		const watchTwitch = state.watchTwitch;
+		return {
+			...state,
+			caps: {
+				...state.caps,
+				timeOnSite: "available",
+				watchTwitch: "available",
+				dailyCalendar: "available",
+				dailyQuests: "available"
+			},
+			...watchTwitch && { watchTwitch: {
+				...watchTwitch,
+				scrapedAt: new Date(midnightMs + 1e3).toISOString(),
+				baseArp: 0,
+				bonusArp: 0,
+				timeWatched: 0,
+				isUnderCap: true,
+				remainingMs: watchTwitch.capArp * 6e4
+			} }
+		};
+	}
+	function contextAtNextUtcDay(context) {
+		const now = resolveNow(context);
+		const midnightMs = now + msUntilNextUtcMidnight(now);
+		return {
+			...context,
+			nowMs: midnightMs + 1e3,
+			siteState: siteStateAtNextUtcDay(context.siteState, midnightMs)
+		};
+	}
+	function shouldPreloadNextUtcDayLoadout(context) {
+		const now = resolveNow(context);
+		const untilMidnight = msUntilNextUtcMidnight(now);
+		if (untilMidnight <= 0) return false;
+		const cutoffMs = untilMidnight - utcDailyEndBufferMs(context.settings);
+		if (cutoffMs <= 0) return true;
+		const caps = context.siteState.caps;
+		if (isActivityAvailable(caps, "timeOnSite") && TIME_ON_SITE_DURATION_MS$2 <= cutoffMs) return false;
+		const twitchLeft = twitchWatchRemainingMs(context.siteState, 0, new Date(now));
+		if (twitchLeft > 0 && twitchLeft <= cutoffMs) return false;
+		if (isActivityPending(caps, "dailyCalendar") || isActivityPending(caps, "dailyQuests")) return false;
+		return true;
+	}
+	function resolvePreloadNextUtcDayBest(owned, context, currentBest) {
+		if (!shouldPreloadNextUtcDayLoadout(context)) return;
+		const nextBest = findBestCombo(owned, contextAtNextUtcDay(context));
+		if (!nextBest) return;
+		if (currentBest && isSameLoadout$1(nextBest.artifacts, currentBest.artifacts)) return;
+		const now = resolveNow(context);
+		if (!isSameLoadout$1(nextBest.artifacts, currentLoadout(owned))) {
+			if (comboEquipWaitMs(nextBest.artifacts, owned, context.settings, context.snapshot.slotLocks, now) >= msUntilNextUtcMidnight(now)) return;
+		}
+		return scoreCombo(nextBest.artifacts, context);
+	}
+	function scoreBoostThenFlatsSchedule(allArp, flat) {
+		let total = flat.weeklyArp;
+		for (const key of BOOST_THEN_FLATS_LUMP_KEYS) total += (allArp.breakdown[key]?.total ?? 0) - (flat.breakdown[key]?.total ?? 0);
+		return total;
+	}
+	function waitingPersonalCeClaimAtMs(context) {
+		const event = context.siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
+		if (breakDownCommunityEventPending(event).waitingPersonalArp <= 0) return;
+		const needMs = communityEventPersonalNeedMs(event);
+		return needMs >= 0 ? needMs : void 0;
+	}
+	function hasKnownBoostThenFlatsLumps(context) {
+		if (waitingPersonalCeClaimAtMs(context) !== void 0) return true;
+		return battlePassClaimableArp(context.siteState.battlePass) > 0;
+	}
+	function resolveBoostPhaseAllArp(owned, context) {
+		const equipped = currentLoadout(owned);
+		if (hasAllArpEffect(equipped)) {
+			const scored = scoreCombo(equipped, context);
+			return scored.allArpPct > 0 ? scored : void 0;
+		}
+		return findBestAllArpCombo(owned, context);
+	}
+	function boostPhaseEndMs(allArp, owned, context) {
+		if (!hasKnownBoostThenFlatsLumps(context)) return;
+		const now = resolveNow(context);
+		const allArpWait = comboEquipWaitMs(allArp.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		const ceClaimAt = waitingPersonalCeClaimAtMs(context);
+		if (ceClaimAt !== void 0 && allArpWait > ceClaimAt) {
+			if (battlePassClaimableArp(context.siteState.battlePass) <= 0) return;
+			return allArpWait;
+		}
+		return Math.max(allArpWait, ceClaimAt ?? 0);
+	}
+	function canWearFlatForTomorrowTwitchAfter(flat, owned, context, afterMs) {
+		const now = resolveNow(context);
+		const flatWait = comboEquipWaitMs(flat.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		const equipAt = Math.max(afterMs, flatWait);
+		const midnight = msUntilNextUtcMidnight(now);
+		const twitchFlat = collectBonuses(flat.artifacts).watchTwitch;
+		const sitMs = ((context.siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat) * TWITCH_MS_PER_ARP;
+		return canCompleteInWearWindow(midnight, midnight + MS_PER_DAY, equipAt, sitMs, COOLDOWN_MS);
+	}
+	function preferBoostThenFlatsSchedule(best, owned, context) {
+		if (best.allArpPct > 0) return;
+		const allArp = resolveBoostPhaseAllArp(owned, context);
+		if (!allArp || allArp.allArpPct <= 0) return;
+		if (best.weeklyArp <= allArp.weeklyArp) return;
+		const phase1End = boostPhaseEndMs(allArp, owned, context);
+		if (phase1End === void 0) return;
+		if (!canWearFlatForTomorrowTwitchAfter(best, owned, context, phase1End)) return;
+		return scoreBoostThenFlatsSchedule(allArp, best) > best.weeklyArp ? allArp : void 0;
+	}
+	function findDeferredFrozenBest(owned, context) {
+		if (!resolveDeferredAllArp(owned, context)) return;
+		const equipped = currentLoadout(owned);
+		return findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct > 0 || isSameLoadout$1(combo.artifacts, equipped));
+	}
+	function rejectUnequippedAllArpLockLoser(best, owned, context) {
+		const equipped = currentLoadout(owned);
+		if (best.allArpPct <= 0 || isSameLoadout$1(best.artifacts, equipped)) return;
+		const waitMs = comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
+		if (waitMs <= 0 || isAllArpWorthTheLock(best.artifacts, owned, context, waitMs)) return;
+		const flatBest = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0 || isSameLoadout$1(combo.artifacts, equipped));
+		if (!flatBest) return flatBest;
+		return preferBoostThenFlatsSchedule(flatBest, owned, context) ?? flatBest;
+	}
+	function withBoostThenFlatsPreference(best, owned, context) {
+		if (!best) return;
+		return preferBoostThenFlatsSchedule(best, owned, context) ?? best;
+	}
+	function findBestCombo(owned, context) {
+		const frozen = findDeferredFrozenBest(owned, context);
+		if (frozen) return frozen;
+		const best = findBestComboBy(owned, context, (combo) => combo.weeklyArp, () => true);
+		if (!best) return;
+		const lockFallback = rejectUnequippedAllArpLockLoser(best, owned, context);
+		if (lockFallback) return lockFallback;
+		return withBoostThenFlatsPreference(best, owned, context);
+	}
+	function allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) {
+		const allArpBonuses = collectBonuses(allArpArtifacts);
+		const alternative = bestFlatBonusesForLock(owned, context, waitMs);
+		if (!alternative) return 0;
+		return communityEventArpInSwapWindow(context.siteState, waitMs) * allArpBonuses.allArpPct + forcedDailyArpDelta(context.siteState, waitMs, allArpBonuses, alternative, utcDailyEndBufferMs(context.settings), resolveNow(context));
+	}
+	function isAllArpWorthTheLock(allArpArtifacts, owned, context, waitMs) {
+		return allArpLockNetVsFlat(allArpArtifacts, owned, context, waitMs) > 0;
+	}
+	function bestFlatBonusesForLock(owned, context, waitMs) {
+		const size = Math.min(3, owned.length);
+		const pinned = pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks);
+		let best;
+		let bestArp = Number.NEGATIVE_INFINITY;
+		const consider = (combo) => {
+			const bonuses = collectBonuses(combo);
+			if (bonuses.allArpPct > 0) return;
+			const scored = scoreCombo(combo, context, waitMs).weeklyArp;
+			if (best && scored <= bestArp) return;
+			best = bonuses;
+			bestArp = scored;
+		};
+		for (const combo of combinationsWithPinned(owned, size, pinned)) consider(combo);
+		const equipped = currentLoadout(owned);
+		if (equipped.length > 0) consider(equipped);
+		return best;
+	}
+	function utcDayBounds(dayStartMs, midnight) {
+		return dayStartMs <= 0 ? {
+			fromMs: 0,
+			untilMs: midnight
+		} : {
+			fromMs: dayStartMs,
+			untilMs: dayStartMs + MS_PER_DAY
+		};
+	}
+	function isAutoClaimForcedIntoLock(dayStartMs, waitMs) {
+		return dayStartMs > waitMs && dayStartMs <= waitMs + 864e5;
+	}
+	function isTimedDailyForcedIntoLock(dayStartMs, waitMs, durationMs, midnight, deadlineBufferMs) {
+		const { fromMs, untilMs } = utcDayBounds(dayStartMs, midnight);
+		return canCompleteInWearWindow(fromMs, untilMs, waitMs, durationMs) && !canCompleteOutsideWearWindow(fromMs, untilMs, waitMs, durationMs, 864e5, deadlineBufferMs);
+	}
+	function forcedDailyArpDelta(siteState, waitMs, allArp, flat, deadlineBufferMs, now) {
+		const midnight = msUntilNextUtcMidnight(now);
+		let delta = 0;
+		const twitchDays = [];
+		if (twitchWatchRemainingMs(siteState, flat.watchTwitch) > 0) twitchDays.push(0);
+		twitchDays.push(midnight, midnight + MS_PER_DAY);
+		for (const dayStart of twitchDays) {
+			if (dayStart > waitMs + 864e5) continue;
+			const isToday = dayStart === 0;
+			if (!isTimedDailyForcedIntoLock(dayStart, waitMs, twitchDayDurationMs(flat, siteState, isToday), midnight, deadlineBufferMs)) continue;
+			delta += twitchDayArp(allArp, siteState, isToday) - twitchDayArp(flat, siteState, isToday);
+		}
+		const tosDays = [
+			0,
+			midnight,
+			midnight + MS_PER_DAY
+		].filter((dayStart) => (dayStart > 0 || isActivityAvailable(siteState.caps, "timeOnSite")) && isTimedDailyForcedIntoLock(dayStart, waitMs, TIME_ON_SITE_DURATION_MS$2, midnight, deadlineBufferMs));
+		if (tosDays.length > 0) delta += tosDays.length * (timeOnSiteDayArp(allArp) - timeOnSiteDayArp(flat));
+		const calendarDays = [midnight, midnight + MS_PER_DAY].filter((dayStart) => isAutoClaimForcedIntoLock(dayStart, waitMs));
+		if (calendarDays.length > 0) delta += calendarDays.length * (dailyCalendarDayArp(allArp) - dailyCalendarDayArp(flat));
+		const questDays = [
+			0,
+			midnight,
+			midnight + MS_PER_DAY
+		].filter((dayStart) => {
+			const isTodayDue = dayStart === 0 && isActivityAvailable(siteState.caps, "dailyQuests");
+			return (dayStart !== 0 || isTodayDue) && isTimedDailyForcedIntoLock(dayStart, waitMs, 0, midnight, deadlineBufferMs);
+		});
+		for (const dayStart of questDays) {
+			const onDay = new Date(now + dayStart);
+			delta += dailyQuestDayArp(allArp, onDay) - dailyQuestDayArp(flat, onDay);
+		}
+		return delta;
+	}
+	function resolveDeferredAllArp(owned, context) {
+		const event = context.siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event) || hasAllArpEffect(currentLoadout(owned))) return;
+		const artifacts = unconstrainedAllArpCombo(owned);
+		if (!artifacts) return;
+		const waitMs = allArpEquipWaitMs(owned, context.settings, context.snapshot.slotLocks, resolveNow(context));
+		if (waitMs === void 0 || waitMs <= 0) return;
+		const waiting = waitingCommunityMilestones(event);
+		const next = waiting[0];
+		if (next === void 0) return;
+		const nextTarget = next.communityHoursRequired;
+		const nextEta = nextTarget === void 0 ? void 0 : estimateCommunityUnlockAt(event, nextTarget);
+		const later = nextEta === void 0 || nextEta.etaMs < waitMs ? waiting.slice(1) : waiting;
+		const firstLater = later[0];
+		if (firstLater === void 0) return;
+		const laterTarget = firstLater.communityHoursRequired;
+		const laterEta = laterTarget === void 0 ? void 0 : estimateCommunityUnlockAt(event, laterTarget);
+		const unlock = { arpReward: later.reduce((sum, milestone) => sum + milestone.arpReward, 0) };
+		if (laterTarget !== void 0) unlock.targetHours = laterTarget;
+		if (laterEta !== void 0) unlock.etaMs = laterEta.etaMs;
+		return isAllArpWorthTheLock(artifacts, owned, context, waitMs) ? {
+			waitMs,
+			artifacts,
+			unlock
+		} : void 0;
+	}
+	function isExtraSteamWorthDisplacedDailies(best, steam, remainingQuests) {
+		const extra = (steam.steamQuestsFlat - best.steamQuestsFlat) * remainingQuests;
+		if (extra <= 0) return false;
+		return extra > Math.max(0, best.watchTwitchFlat - steam.watchTwitchFlat) + Math.max(0, best.dailyCalendarFlat - steam.dailyCalendarFlat);
+	}
+	function resolveDeferredFlats(owned, context, best) {
+		if (!best || best.allArpPct <= 0 || !hasKnownBoostThenFlatsLumps(context)) return;
+		const flatBest = findBestComboBy(owned, context, (combo) => combo.weeklyArp, (combo) => combo.allArpPct <= 0);
+		if (!flatBest) return;
+		const equipped = currentLoadout(owned);
+		if (isSameLoadout$1(flatBest.artifacts, equipped) || isSameLoadout$1(flatBest.artifacts, best.artifacts)) return;
+		if (scoreBoostThenFlatsSchedule(best, flatBest) <= flatBest.weeklyArp) return;
+		const boostEnd = boostPhaseEndMs(best, owned, context);
+		if (boostEnd === void 0) return;
+		const now = resolveNow(context);
+		const flatWait = comboEquipWaitMs(flatBest.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		return {
+			waitMs: Math.max(boostEnd, flatWait),
+			artifacts: flatBest.artifacts
+		};
+	}
+	function resolveDeferredSteam(owned, context, best) {
+		if (!isActivityPending(context.siteState.caps, "steamQuests")) return;
+		const remaining = scrapedRemainingSteamQuestRewards(context.siteState);
+		if (!remaining || remaining.length === 0) return;
+		const steam = findBestSteamCombo(owned, context);
+		if (!steam || steam.steamQuestsFlat <= 0) return;
+		const equipped = currentLoadout(owned);
+		if (isSameLoadout$1(steam.artifacts, equipped)) return;
+		if (best && isSameLoadout$1(steam.artifacts, best.artifacts)) return;
+		if (collectBonuses(equipped).steamQuests >= steam.steamQuestsFlat) return;
+		if (best && !isExtraSteamWorthDisplacedDailies(best, steam, remaining.length)) return;
+		const now = resolveNow(context);
+		let waitMs = comboEquipWaitMs(steam.artifacts, owned, context.settings, context.snapshot.slotLocks, now);
+		if (best) waitMs = Math.max(waitMs, comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, now) + COOLDOWN_MS);
+		return isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(now), waitMs) ? void 0 : {
+			waitMs,
+			artifacts: steam.artifacts
+		};
+	}
+	function comboTieBreakDelta(scored, best, equipped) {
+		if (scored.allArpPct !== best.allArpPct) return scored.allArpPct - best.allArpPct;
+		const isScoredEquipped = isSameLoadout$1(scored.artifacts, equipped);
+		if (isScoredEquipped === isSameLoadout$1(best.artifacts, equipped)) return 0;
+		return isScoredEquipped ? 1 : -1;
+	}
+	function findBestComboBy(owned, context, primary, isEligible) {
+		if (owned.length === 0) return;
+		const size = Math.min(3, owned.length);
+		const equipped = currentLoadout(owned);
+		const pinned = pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks);
+		let best;
+		let bestPrimary = Number.NEGATIVE_INFINITY;
+		for (const combo of combinationsWithPinned(owned, size, pinned)) {
+			const scored = scoreCombo(combo, context);
+			if (!isEligible(scored)) continue;
+			const score = primary(scored);
+			if (!(!best || score > bestPrimary || score === bestPrimary && scored.totalScore > best.totalScore || score === bestPrimary && scored.totalScore === best.totalScore && comboTieBreakDelta(scored, best, equipped) > 0)) continue;
+			best = scored;
+			bestPrimary = score;
+		}
+		return best;
+	}
+	function findBestAllArpCombo(owned, context) {
+		return findBestComboBy(owned, context, (combo) => combo.allArpPct, (combo) => combo.allArpPct > 0);
+	}
+	function findBestSteamCombo(owned, context) {
+		return findBestComboBy(owned, context, (combo) => combo.steamQuestsFlat, (combo) => combo.steamQuestsFlat > 0);
+	}
+	function findBestMarketDiscountCombo(owned, context) {
+		return findBestComboBy(owned, context, (combo) => combo.marketDiscountPct, (combo) => combo.marketDiscountPct > 0);
+	}
+	function hasMarketDiscount(combo) {
+		return combo !== void 0 && combo.artifacts.length > 0 && combo.marketDiscountPct >= .1;
+	}
+	function hasMarketDiscountArtifacts(artifacts) {
+		if (!artifacts || artifacts.length === 0) return false;
+		return collectBonuses(artifacts).marketDiscountPct >= VAULT_PRIORITY_DISCOUNT_PCT;
+	}
+	function isMonthlyMetaEligible(artifact) {
+		const family = getArtifactById(artifact.familyId);
+		if (!family || family.effectUnit === "cosmetic" || family.effectType === ArtifactEffectType.None) return false;
+		if (family.effectType === ArtifactEffectType.AllArpPct && getNumericEffect(family, artifact.tier) < 0) return false;
+		return true;
+	}
+	function bestOwnedOfFamily(owned, familyId, usedIds) {
+		return owned.filter((artifact) => artifact.familyId === familyId && !usedIds.has(artifact.instanceId) && isMonthlyMetaEligible(artifact)).toSorted((left, right) => right.tier - left.tier)[0];
+	}
+	function findMonthlyMetaCombo(owned, context) {
+		const { standing, fillOrder } = monthlyMetaStandingFamilies(new Set(owned.map((artifact) => artifact.familyId)));
+		const picked = [];
+		const usedIds = new Set();
+		const tryAddFamily = (familyId) => {
+			if (picked.length >= 3) return;
+			const artifact = bestOwnedOfFamily(owned, familyId, usedIds);
+			if (!artifact) return;
+			picked.push(artifact);
+			usedIds.add(artifact.instanceId);
+		};
+		for (const familyId of standing) tryAddFamily(familyId);
+		for (const familyId of fillOrder) tryAddFamily(familyId);
+		return picked.length === 0 ? void 0 : scoreCombo(picked, context);
+	}
+	function suggestDailySwap(best, current) {
+		if (!current || current.artifacts.length < 3) return;
+		const currentIds = new Set(current.artifacts.map((a) => a.instanceId));
+		const bestIds = new Set(best.artifacts.map((a) => a.instanceId));
+		const toUnequip = current.artifacts.find((a) => !bestIds.has(a.instanceId));
+		const toEquip = best.artifacts.find((a) => !currentIds.has(a.instanceId));
+		if (!toUnequip || !toEquip) return;
+		return {
+			unequip: toUnequip,
+			equip: toEquip,
+			reason: `Swap ${toUnequip.displayName} → ${toEquip.displayName} for +${best.totalScore - current.totalScore} estimated ARP in the next 24h swap window`
+		};
+	}
+	function earliestSlotUnlockMs(context, now = Date.now()) {
+		const slotLocks = context.snapshot.slotLocks;
+		const remaining = [
+			1,
+			2,
+			3
+		].map((position) => {
+			const equipped = context.snapshot.artifacts.find((artifact) => artifact.equippedPosition === position);
+			return showroomCooldownRemainingMs(context.settings, position, {
+				now,
+				...slotLocks && { slotLocks },
+				...typeof equipped?.slotLocked === "boolean" && { equippedSlotLocked: equipped.slotLocked }
+			});
+		});
+		return now + Math.min(...remaining);
+	}
+	function dismissedVaultGuard(arpBest, cycleId) {
+		return {
+			best: arpBest,
+			vaultDiscount: {
+				cycleId,
+				dismissed: true
+			}
+		};
+	}
+	function suggestVaultDiscount(best, discountCombo, note, cycleId) {
+		const vaultDiscount = {
+			cycleId,
+			note,
+			dismissed: false
+		};
+		return discountCombo && !isSameLoadout$1(best.artifacts, discountCombo.artifacts) ? {
+			best,
+			marketDiscountLoadout: discountCombo,
+			vaultDiscount
+		} : {
+			best,
+			vaultDiscount
+		};
+	}
+	function resolvePreOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId, now) {
+		const opensAt = gameVaultOpensAtMs(context.siteState);
+		if (opensAt === void 0) return { best: arpBest };
+		const eta = formatCommunityEta(Math.max(0, opensAt - now));
+		const swapAt = earliestSlotUnlockMs(context, now);
+		if (current !== void 0 && isSameLoadout$1(arpBest.artifacts, current.artifacts)) {
+			if (!willMissDiscountEquipBeforeOpen(swapAt, context.siteState, now)) return { best: arpBest };
+			return {
+				best: arpBest,
+				vaultDiscount: {
+					cycleId,
+					dismissed: false,
+					note: `Slots locked past Game Vault open (${eta}) — market-discount may not be equippable in time.`
+				}
+			};
+		}
+		if (!willMissDiscountEquipBeforeOpen(swapAt + 864e5, context.siteState, now)) return { best: arpBest };
+		if (current && hasMarketDiscount(current)) return suggestVaultDiscount(current, discountCombo, `Keep market-discount equipped until Game Vault opens (${eta}) — swapping now would lock slots past open.`, cycleId);
+		return discountCombo ? suggestVaultDiscount(discountCombo, discountCombo, `Equip market-discount before Game Vault opens (${eta}) — a 24h ARP swap would still be locked at open.`, cycleId) : { best: arpBest };
+	}
+	function resolveOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId, now) {
+		if (current && hasMarketDiscount(current)) return suggestVaultDiscount(current, discountCombo, "Keep market-discount equipped — Game Vault stock can run out, and a 24h swap would miss the discount.", cycleId);
+		if (!discountCombo) return { best: arpBest };
+		return suggestVaultDiscount(discountCombo, discountCombo, earliestSlotUnlockMs(context, now) <= now ? "Equip market-discount before claiming Game Vault (eligible stock can run out). Logout/relogin after." : "Slots locked — Game Vault stock may run out before you can equip market-discount.", cycleId);
+	}
+	function resolveVaultDiscountBest(arpBest, current, discountCombo, context, now = Date.now()) {
+		const cycleId = gameVaultCycleId(context.siteState);
+		if (cycleId && context.settings.vaultDiscountDismissedCycle === cycleId) return dismissedVaultGuard(arpBest, cycleId);
+		if (!arpBest || hasMarketDiscount(arpBest)) return { best: arpBest };
+		const discountPct = comboMarketDiscountPct(discountCombo);
+		if (discountPct < .1) return { best: arpBest };
+		const projectedArp = projectedRedeemableArp(context, arpBest, current, discountCombo);
+		if (hasPostedListPriceVaultGames(context.siteState) && !canAffordAnyVaultOffer(context.siteState, discountPct, projectedArp)) return { best: arpBest };
+		if (isGameVaultDiscountWindow(context.siteState, now)) return resolveOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId ?? "open", now);
+		const opensAt = gameVaultOpensAtMs(context.siteState);
+		return opensAt !== void 0 && opensAt > now ? resolvePreOpenVaultDiscount(arpBest, current, discountCombo, context, cycleId ?? context.siteState.gameVaultOpensAt ?? "upcoming", now) : { best: arpBest };
+	}
+	function applyMarketplaceDiscountPriority(guarded, arpBest, current, discountCombo, context, now = Date.now()) {
+		const qualifyingDiscount = hasMarketDiscount(discountCombo) ? discountCombo : void 0;
+		const marketDiscountLoadout = qualifyingDiscount ?? guarded.marketDiscountLoadout;
+		const withLoadout = marketDiscountLoadout ? {
+			...guarded,
+			marketDiscountLoadout
+		} : { ...guarded };
+		if (!context.settings.marketplaceDiscountPriorityPending) return withLoadout;
+		if (!qualifyingDiscount) return {
+			...withLoadout,
+			marketplaceDiscountPriority: {
+				pending: true,
+				note: "Marketplace discount prioritization needs a ≥10% discount set (e.g. Stanley Excavation or Light Warping Platinum).",
+				arpDelta: 0
+			}
+		};
+		const arpDelta = Math.max(0, (arpBest?.weeklyArp ?? 0) - qualifyingDiscount.weeklyArp);
+		const arpLossLines = arpBest && arpDelta > 0 ? lockWindowArpLossLines(arpBest, qualifyingDiscount) : [];
+		const discountPct = Math.round(comboMarketDiscountPct(qualifyingDiscount) * 100);
+		const deltaNote = arpDelta > 0 ? ` About ${String(arpDelta)} ARP less than your ARP-optimal set over the next 24h lock — see activity breakdown. Finish non-delayable dailies first when marked, and delay Steam Quests until after the swap when possible.` : " Lock-window ARP is similar to your best set.";
+		if (current && hasMarketDiscount(current)) {
+			const wornPct = Math.round(comboMarketDiscountPct(current) * 100);
+			return {
+				...withLoadout,
+				best: current,
+				marketDiscountLoadout: qualifyingDiscount,
+				marketplaceDiscountPriority: {
+					pending: true,
+					note: `${String(wornPct)}% market-discount already equipped — you have ~24h to buy. Prioritization will clear.`,
+					arpDelta,
+					...arpLossLines.length > 0 && { arpLossLines },
+					alreadyEquipped: true
+				}
+			};
+		}
+		const unlockAt = earliestSlotUnlockMs(context, now);
+		if (!(unlockAt <= now)) {
+			const unlockEta = formatCommunityEta(unlockAt - now);
+			return {
+				...withLoadout,
+				best: qualifyingDiscount,
+				marketDiscountLoadout: qualifyingDiscount,
+				marketplaceDiscountPriority: {
+					pending: true,
+					note: `Marketplace discount prioritization armed — equip ${String(discountPct)}% discount when slots unlock (${unlockEta}).${deltaNote}`,
+					arpDelta,
+					...arpLossLines.length > 0 && { arpLossLines },
+					slotsLocked: true
+				}
+			};
+		}
+		return {
+			...withLoadout,
+			best: qualifyingDiscount,
+			marketDiscountLoadout: qualifyingDiscount,
+			marketplaceDiscountPriority: {
+				pending: true,
+				note: `Equip ${String(discountPct)}% market-discount now to shop — switch clears after equip; then you have 24h to buy.${deltaNote}`,
+				arpDelta,
+				...arpLossLines.length > 0 && { arpLossLines }
+			}
+		};
+	}
+	function appendBattlePassNotes(notes, owned, equipped, context) {
+		const bp = context.siteState.battlePass;
+		const readyArp = battlePassClaimableArp(bp);
+		if (!bp || readyArp <= 0) return;
+		const hasOwnedAllArp = hasInventoryAllArp(owned);
+		const hasAllArpOn = hasAllArpEffect(equipped);
+		if (hasOwnedAllArp && !hasAllArpOn) {
+			if (shouldDeferBattlePassForContext(context)) return;
+			notes.push(`Claim ${readyArp} Battle Pass ARP Boost(s) now — Battle Pass ends before All-ARP% can be equipped.`);
+			return;
+		}
+		if (hasAllArpOn) {
+			notes.push(`Claim ${readyArp} Battle Pass ARP Boost(s) now — All-ARP% is equipped.`);
+			return;
+		}
+		notes.push(`You have ${readyArp} Battle Pass ARP Boost(s) ready to claim.`);
+	}
+	function appendCommunityEventNotes(notes, owned, equipped, context) {
+		const event = context.siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
+		const breakdown = breakDownCommunityEventPending(event);
+		if (breakdown.pendingCount <= 0 && nextLockedCommunityArpMilestone(event) === void 0) return;
+		const summary = describeCommunityEventPendingNote(event, breakdown);
+		const hasAllArpOwned = hasInventoryAllArp(owned);
+		const hasAllArpOn = hasAllArpEffect(equipped);
+		if (hasAllArpOwned && !hasAllArpOn && breakdown.waitingPersonalArp > 0) {
+			notes.push(`${summary} — equip All-ARP% first.`);
+			return;
+		}
+		if (hasAllArpOwned && !hasAllArpOn && communityEventArpInSwapWindow(context.siteState) > 0 && resolveDeferredAllArp(owned, context) === void 0) {
+			notes.push(summary);
+			return;
+		}
+		if (hasAllArpOwned && !hasAllArpOn && breakdown.waitingCommunityArp > 0) {
+			const deferred = resolveDeferredAllArp(owned, context);
+			if (deferred) {
+				const hours = deferred.unlock.targetHours === void 0 ? "" : ` before ${deferred.unlock.targetHours.toLocaleString()}h`;
+				notes.push(`${summary} — hold this loadout; All-ARP% in ${formatCommunityEta(deferred.waitMs)}${hours} (${formatCommunityEventArp(deferred.unlock.arpReward)}).`);
+				return;
+			}
+			notes.push(`${summary} — consider All-ARP%.`);
+			return;
+		}
+		notes.push(summary);
+	}
+	function describeCommunityEventPendingNote(event, breakdown) {
+		if (breakdown.waitingPersonalArp > 0) return `${formatCommunityEventArp(breakdown.waitingPersonalArp)} unlocked by community`;
+		if (breakdown.waitingCommunityArp > 0) return describeWaitingCommunityArpLine(event, breakdown.waitingCommunityArp);
+		const nextLocked = nextLockedCommunityArpMilestone(event);
+		if (nextLocked) return describeWaitingCommunityArpLine(event, nextLocked.arpReward);
+		return breakdown.imminentArp > 0 ? `${formatCommunityEventArp(breakdown.imminentArp)} unlocked — not awarded yet` : `${formatCommunityEventArp(event.pendingArp)} still open`;
+	}
+	function isOwnedArtifactOffer(offer, ownedFamilyIds) {
+		const resolved = resolveArtifactByDisplayName(offer.name);
+		return resolved !== void 0 && ownedFamilyIds.has(resolved.definition.id);
+	}
+	function appendMarketplaceFragmentNotes(notes, owned, equipped, best, discountCombo, context) {
+		const now = resolveNow(context);
+		const discountPct = Math.max(comboMarketDiscountPct(discountCombo), comboMarketDiscountPct(best), collectBonuses(equipped).marketDiscountPct);
+		const availableArp = projectedRedeemableArp(context, best, discountCombo);
+		const ownedFamilyIds = new Set(owned.map((artifact) => artifact.familyId));
+		const offer = primaryExpiringFragmentOffer(context.siteState, {
+			discountPct,
+			...availableArp !== void 0 && { availableArp },
+			now,
+			shouldSkip: (candidate) => isOwnedArtifactOffer(candidate, ownedFamilyIds)
+		});
+		if (!offer) return;
+		const endsAt = fragmentOfferEndsAtMs(offer);
+		if (endsAt === void 0) return;
+		const eta = formatCommunityEta(Math.max(0, endsAt - now));
+		const payArp = vaultPayArp(offer.price, discountPct);
+		const hasDiscountSet = hasMarketDiscount(discountCombo) || discountPct >= .1;
+		const discountLabel = discountPct > 0 ? `${String(Math.round(discountPct * 100))}% off → ${String(payArp)} ARP` : `${String(offer.price)} ARP`;
+		if (hasDiscountSet && isGameVaultDiscountWindow(context.siteState, now)) {
+			notes.push(`Marketplace: buy ${offer.name} before ${eta} (${discountLabel}) — Game Vault is open; group the claim with your market-discount window.`);
+			return;
+		}
+		const opensAt = gameVaultOpensAtMs(context.siteState);
+		if (hasDiscountSet && opensAt !== void 0 && opensAt > now && opensAt < endsAt) {
+			const vaultEta = formatCommunityEta(opensAt - now);
+			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) — Game Vault opens in ${vaultEta}; buy with vault discount gear if you can wait.`);
+			return;
+		}
+		const unlockAt = earliestSlotUnlockMs(context, now);
+		if (hasDiscountSet && endsAt <= unlockAt) {
+			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) before slots unlock for discount gear — use marketplace discount prioritization or buy without the discount.`);
+			return;
+		}
+		if (hasDiscountSet && opensAt !== void 0 && opensAt > endsAt) {
+			notes.push(`Marketplace: ${offer.name} ends in ${eta} (${discountLabel}) before Game Vault opens — equip market-discount (or turn on prioritization) if you want the savings.`);
+			return;
+		}
+		notes.push(`Marketplace: buy ${offer.name} before ${eta} if you want it (${discountLabel}).`);
+	}
+	function collectNotes(owned, equipped, best, context, discountCombo) {
+		const notes = [];
+		appendBattlePassNotes(notes, owned, equipped, context);
+		appendCommunityEventNotes(notes, owned, equipped, context);
+		appendMarketplaceFragmentNotes(notes, owned, equipped, best, discountCombo, context);
+		if (isActivityPending(context.siteState.caps, "steamQuests") && equipped.length > 0) {
+			const currentSteam = collectBonuses(equipped).steamQuests;
+			const ownedSteam = Math.max(currentSteam, best?.steamQuestsFlat ?? 0, ...owned.map((artifact) => collectBonuses([artifact]).steamQuests));
+			if (best && best.steamQuestsFlat < currentSteam && isWeeklyForcedIntoLock(msUntilNextSteamQuestWeek(resolveNow(context)), 0)) notes.push(`Steam Quests still look unfinished — finish them before swapping away from your +${currentSteam} Steam Quests bonus (equip before starting quests).`);
+			else if (currentSteam === 0 && ownedSteam > 0) notes.push("Equip a Steam Quests artifact before starting any quest — Control Center still shows 15/25; real ARP is on the ARP Log.");
+		}
+		return notes;
+	}
+	function resolveActivePolicy(settings, siteState, nowMs) {
+		if (settings.marketplaceDiscountPriorityPending) return marketplaceDiscountArtifactPolicy;
+		const cycleId = gameVaultCycleId(siteState);
+		if (cycleId && settings.vaultDiscountDismissedCycle !== cycleId) {
+			const isOpen = isGameVaultDiscountWindow(siteState, nowMs);
+			const opensAt = gameVaultOpensAtMs(siteState);
+			if (isOpen || !isOpen && opensAt !== void 0 && opensAt > nowMs) return gameVaultDiscountArtifactPolicy;
+		}
+		return lifetimeArpArtifactPolicy;
+	}
+	function comboLoadoutKey(combo) {
+		return combo.artifacts.map((a) => a.instanceId).toSorted((a, b) => a - b).join(",");
+	}
+	function pickBestCandidate(policy, ...combos) {
+		const seen = new Set();
+		let best;
+		for (const combo of combos) {
+			if (!combo) continue;
+			const key = comboLoadoutKey(combo);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			if (best === void 0 || policy.loadoutObjective(combo) > policy.loadoutObjective(best)) best = combo;
+		}
+		return best;
+	}
+	function selectBestUnderPolicy(policy, arpBest, current, discountCombo, context, now) {
+		if (policy.id === "lifetimeArp") {
+			const marketDiscountLoadout = hasMarketDiscount(discountCombo) ? discountCombo : void 0;
+			return marketDiscountLoadout ? {
+				best: arpBest,
+				marketDiscountLoadout
+			} : { best: arpBest };
+		}
+		const selectedBest = pickBestCandidate(policy, arpBest, discountCombo, current);
+		if (policy.id === "gameVaultDiscount") {
+			const vaultGuarded = resolveVaultDiscountBest(arpBest, current, discountCombo, context, now);
+			const resolvedBest = vaultGuarded.best !== void 0 && arpBest !== void 0 && vaultGuarded.best !== arpBest ? selectedBest : vaultGuarded.best;
+			const withSelected = {
+				...vaultGuarded,
+				best: resolvedBest
+			};
+			if (discountCombo && !withSelected.marketDiscountLoadout && hasMarketDiscount(discountCombo)) return {
+				...withSelected,
+				marketDiscountLoadout: discountCombo
+			};
+			return withSelected;
+		}
+		return {
+			...applyMarketplaceDiscountPriority(resolveVaultDiscountBest(arpBest, current, discountCombo, context, now), arpBest, current, discountCombo, context, now),
+			best: selectedBest
+		};
+	}
+	function dedicatedBattlePassAllArpWaitMs(owned, context, best, allArpArtifacts, nowMs) {
+		const directWait = allArpEquipWaitMs(owned, context.settings, context.snapshot.slotLocks, nowMs) ?? 0;
+		if (!best || best.allArpPct > 0 || isSameLoadout$1(best.artifacts, allArpArtifacts)) return directWait;
+		return comboEquipWaitMs(best.artifacts, owned, context.settings, context.snapshot.slotLocks, nowMs) + COOLDOWN_MS;
+	}
+	function isDedicatedBattlePassAllArpWorthIt(owned, context, best, allArpLoadout, hasPiggybackAllArp, nowMs) {
+		const readyBoosts = battlePassClaimableArp(context.siteState.battlePass);
+		const artifacts = allArpLoadout?.artifacts;
+		const allArpPct = allArpLoadout?.allArpPct ?? 0;
+		if (!artifacts || allArpPct <= 0 || readyBoosts <= 0) return false;
+		if (hasPiggybackAllArp) return false;
+		const waitMs = dedicatedBattlePassAllArpWaitMs(owned, context, best, artifacts, nowMs);
+		const flatArtifacts = best && best.allArpPct <= 0 ? best.artifacts : void 0;
+		const allArpWindow = scoreCombo(artifacts, context, waitMs).weeklyArp;
+		return isAllArpLockWorthBattlePassBoost(allArpPct, readyBoosts, allArpWindow - (flatArtifacts ? scoreCombo(flatArtifacts, context, waitMs).weeklyArp : allArpWindow));
+	}
+	function withPreloadNextUtcDay(result, preloaded) {
+		const best = result.best;
+		if (!preloaded || !best || !isSameLoadout$1(best.artifacts, preloaded.artifacts)) return result;
+		result.preloadNextUtcDay = true;
+		if (!result.dailySwap) return result;
+		result.dailySwap = {
+			...result.dailySwap,
+			reason: `Swap ${result.dailySwap.unequip.displayName} → ${result.dailySwap.equip.displayName} now so the 24h lock is already running at 00:00 UTC`
+		};
+		return result;
+	}
+	function optimize(context) {
+		const owned = resolveOwnedList(context);
+		if (owned.length === 0) return {
+			best: void 0,
+			current: void 0,
+			alternatives: [],
+			activePolicyId: "lifetimeArp",
+			upgrades: [],
+			dailySwap: void 0,
+			notes: ["No owned artifacts known yet — inventory could not be loaded automatically. Open the optimizer again in a moment, or expand Advanced / manual overrides."],
+			hasAllArpOwned: false,
+			hasAllArpEquipped: false
+		};
+		const upgrades = suggestUpgrades(owned, context.settings.manualFragments ?? context.snapshot.fragments);
+		const arpBest = findBestCombo(owned, context);
+		const equipped = currentLoadout(owned);
+		const current = equipped.length > 0 ? scoreCombo(equipped, context) : void 0;
+		const preloaded = resolvePreloadNextUtcDayBest(owned, context, arpBest);
+		const allArpLoadout = findBestAllArpCombo(owned, context);
+		const discountCombo = findBestMarketDiscountCombo(owned, context);
+		const now = resolveNow(context);
+		const policy = resolveActivePolicy(context.settings, context.siteState, now);
+		const guarded = selectBestUnderPolicy(policy, preloaded ?? arpBest, current, discountCombo, context, now);
+		const best = guarded.best;
+		const monthlyMetaLoadout = findMonthlyMetaCombo(owned, context);
+		const alternatives = [];
+		if (owned.length >= 3) {
+			const scored = combinationsWithPinned(owned, 3, pinnedEquippedArtifacts(owned, context.settings, context.siteState, context.snapshot.slotLocks)).map((combo) => scoreCombo(combo, context)).toSorted((left, right) => right.weeklyArp - left.weeklyArp);
+			alternatives.push(...scored.slice(0, 5));
+		}
+		const marketDiscountLoadout = guarded.marketDiscountLoadout;
+		if (marketDiscountLoadout && alternatives.every((combo) => !isSameLoadout$1(combo.artifacts, marketDiscountLoadout.artifacts))) alternatives.push(marketDiscountLoadout);
+		const deferredAllArp = resolveDeferredAllArp(owned, context);
+		const deferredFlats = resolveDeferredFlats(owned, context, best);
+		const deferredSteam = resolveDeferredSteam(owned, context, best);
+		const shouldDeferBattlePassClaims = shouldDeferBattlePassForContext(context);
+		const notes = collectNotes(owned, equipped, best, context, discountCombo);
+		const result = {
+			best,
+			current,
+			alternatives,
+			activePolicyId: policy.id,
+			upgrades,
+			dailySwap: best ? suggestDailySwap(best, current) : void 0,
+			notes,
+			hasAllArpOwned: hasInventoryAllArp(owned),
+			hasAllArpEquipped: hasAllArpEffect(equipped),
+			deferBattlePassClaims: shouldDeferBattlePassClaims
+		};
+		attachOptionalOptimizeFields(result, {
+			owned,
+			context,
+			best,
+			allArpLoadout,
+			deferredAllArp,
+			deferredFlats,
+			deferredSteam,
+			marketDiscountLoadout,
+			monthlyMetaLoadout,
+			vaultDiscount: guarded.vaultDiscount,
+			marketplaceDiscountPriority: guarded.marketplaceDiscountPriority,
+			nowMs: now
+		});
+		return withPreloadNextUtcDay(result, preloaded);
+	}
+	function attachOptionalOptimizeFields(result, options) {
+		if (isDedicatedBattlePassAllArpWorthIt(options.owned, options.context, options.best, options.allArpLoadout, options.deferredAllArp !== void 0, options.nowMs)) result.worthDedicatedAllArpForBattlePass = true;
+		if (options.context.snapshot.slotLocks) result.slotLocks = options.context.snapshot.slotLocks;
+		if (options.allArpLoadout) result.allArpLoadout = options.allArpLoadout;
+		if (options.deferredAllArp) result.deferredAllArp = options.deferredAllArp;
+		if (options.deferredFlats) result.deferredFlats = options.deferredFlats;
+		if (options.deferredSteam) result.deferredSteam = options.deferredSteam;
+		if (options.marketDiscountLoadout) result.marketDiscountLoadout = options.marketDiscountLoadout;
+		if (options.monthlyMetaLoadout) result.monthlyMetaLoadout = options.monthlyMetaLoadout;
+		if (options.vaultDiscount) result.vaultDiscount = options.vaultDiscount;
+		if (options.marketplaceDiscountPriority) result.marketplaceDiscountPriority = options.marketplaceDiscountPriority;
+	}
+	function breakdownLabel$1(key) {
+		return BREAKDOWN_LABELS$1[key] ?? key;
+	}
+	function formatArpLossBreakdownLines$1(lines) {
+		return lines.map((line) => {
+			const sign = line.delta > 0 ? "−" : "+";
+			return `${breakdownLabel$1(line.key)}: ${String(line.from)} → ${String(line.to)} (${sign}${String(Math.abs(line.delta))})`;
+		});
+	}
+	function actionUrgency(partial) {
+		const urgency = {
+			kind: partial.kind,
+			readyAtMs: partial.readyAtMs,
+			durationMs: partial.durationMs
+		};
+		if (partial.deadlineMs !== void 0) urgency.deadlineMs = partial.deadlineMs;
+		if (partial.arp !== void 0) urgency.arp = partial.arp;
+		if (partial.chain !== void 0) urgency.chain = partial.chain;
+		return urgency;
+	}
+	function plannedWearForResets(result, swapWaitMs) {
+		const deferred = result.deferredAllArp;
+		if (deferred && deferred.waitMs > 0 && deferred.artifacts.length > 0) return {
+			stats: activityStatsForArtifacts(deferred.artifacts),
+			waitMs: deferred.waitMs
+		};
+		const flats = result.deferredFlats;
+		if (flats && flats.artifacts.length > 0) return {
+			stats: activityStatsForArtifacts(flats.artifacts),
+			waitMs: flats.waitMs
+		};
+		const steam = result.deferredSteam;
+		if (steam && steam.artifacts.length > 0) return {
+			stats: activityStatsForArtifacts(steam.artifacts),
+			waitMs: steam.waitMs
+		};
+		const best = result.best;
+		const current = result.current;
+		if (best && best.allArpPct > (current?.allArpPct ?? 0) && swapWaitMs > 0) return {
+			stats: activityStatsForArtifacts(best.artifacts),
+			waitMs: swapWaitMs
+		};
+	}
+	function loadoutStats(combo) {
+		if (!combo) return;
+		if ("artifacts" in combo && combo.artifacts.length > 0) return activityStatsForArtifacts(combo.artifacts);
+		return "timeOnSiteFlat" in combo ? combo : void 0;
+	}
+	function comboBonusForActivity(combo, key) {
+		if (!combo) return 0;
+		switch (key) {
+			case "steamQuests": return combo.steamQuestsFlat;
+			case "watchTwitch": return combo.watchTwitchFlat;
+			case "discordPoll": return combo.discordPollFlat;
+			case "timeOnSite": return loadoutStats(combo)?.timeOnSiteFlat ?? 0;
+			default: return 0;
+		}
+	}
+	function activityWindowArp(combo, key, siteState, nowMs = Date.now()) {
+		const stats = loadoutStats(combo);
+		const allArpPct = stats?.allArpPct ?? combo?.allArpPct ?? 0;
+		switch (key) {
+			case "watchTwitch": {
+				const twitchFlat = stats?.watchTwitchFlat ?? comboBonusForActivity(combo, key);
+				return (siteState === void 0 ? BASE_ACTIVITY.watchTwitchBasePerDay + twitchFlat : twitchWatchRemainingMs(siteState, twitchFlat) / MS_PER_MINUTE) * (1 + allArpPct);
+			}
+			case "dailyQuests": return dailyQuestDayArp({ allArpPct }, new Date(nowMs));
+			case "timeOnSite": return timeOnSiteDayArp({
+				allArpPct,
+				timeOnSite: stats?.timeOnSiteFlat ?? 0
+			});
+			case "steamQuests": {
+				const bases = siteState ? remainingSteamQuestRewards(siteState) : [...BASE_ACTIVITY.steamQuestBases];
+				const flat = stats?.steamQuestsFlat ?? comboBonusForActivity(combo, key);
+				return (bases.reduce((sum, value) => sum + value, 0) + flat * bases.length) * (1 + allArpPct);
+			}
+			case "discordPoll": {
+				const flat = comboBonusForActivity(combo, key);
+				return (BASE_ACTIVITY.discordPollBase + flat) * (1 + allArpPct);
+			}
+			default: return 0;
+		}
+	}
+	function bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus = 0) {
+		if (phase === "after") return bestBonus;
+		if (phase === "afterNow") return afterNowBonus;
+		return phase === "before" ? currentBonus : 0;
+	}
+	function isUtcDailyActivity(key) {
+		return UTC_DAILY_KEYS.has(key);
+	}
+	function activityDurationMs(key, watchRemainingMs) {
+		if (key === "watchTwitch") return Math.max(0, watchRemainingMs);
+		return key === "timeOnSite" ? TIME_ON_SITE_DURATION_MS : 0;
+	}
+	function twitchFullDayMs(stats, siteState) {
+		return ((siteState.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + comboBonusForActivity(stats, "watchTwitch")) * 6e4;
+	}
+	function isActivityEnabled$1(settings, key) {
+		return settings.activities[key].enabled;
+	}
+	function phaseChain(phase) {
+		return phase === "afterNow" || phase === "after" ? "after" : "before";
+	}
+	function twitchActivityLabel(options) {
+		if (options.phase === "after" || options.phase === "afterNow") return "Watch Twitch";
+		if (options.phase === "before" && options.waitMs > 0 && !canFinishTwitchAfterUnlock(options.waitMs, options.watchRemainingMs, options.utcDailyEndBufferMs, options.nowMs)) return "Watch Twitch now";
+		const swapPart = options.beforeSwap ? " before swapping" : "";
+		return options.utcDeadline ? `Watch Twitch${swapPart} (${utcResetDeadlineLabel(new Date(options.nowMs))})` : `Watch Twitch${swapPart}`;
+	}
+	function twitchArpReason(options) {
+		const arp = Math.round(options.watchRemainingMs / 6e4 * (1 + options.allArpPct));
+		if (arp <= 0) return;
+		if (options.upcomingReset === "utc") return { text: `+${String(arp)} ARP after 00:00 UTC` };
+		if (options.phase === "after" && options.waitMs > 0) {
+			const left = msAfterUnlockBeforeReset(options.waitMs, options.nowMs);
+			if (left > 0) return { text: `+${String(arp)} ARP (fits in ${formatMs(left)} before reset)` };
+		}
+		return { text: `+${String(arp)} ARP` };
+	}
+	function discordPollActivityLabel(bonus, options) {
+		if (options.phase === "after") return "Vote Discord Poll";
+		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
+		const nextPost = formatMs(msUntilNextDiscordPollPost(new Date(options.nowMs)));
+		if (options.phase === "before") return `Vote Discord Poll now — next post in ${nextPost}${bonusPart}`;
+		return `Vote Discord Poll${options.beforeSwap ? " before swapping" : ""}${bonusPart}`;
+	}
+	function steamQuestCountLabel(count) {
+		if (count === 1) return "1 Steam Quest";
+		return count > 1 ? `${String(count)} Steam Quests` : "Steam Quest(s)";
+	}
+	function steamQuestsActivityLabel(bonus, options) {
+		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
+		const beforePart = options.beforeSwap ? " before swapping" : "";
+		return `Complete ${steamQuestCountLabel(options.pendingCount)}${beforePart}${bonusPart}`;
+	}
+	function dailyQuestCountLabel(pending) {
+		const count = pending.length;
+		if (count === 0) return "Daily Quests";
+		const daily = pending.filter((quest) => quest.kind === "daily").length;
+		const weekend = pending.filter((quest) => quest.kind === "weekend").length;
+		if (daily > 0 && weekend > 0) return count === 2 ? "Daily and Weekend Quests" : `${String(count)} Daily and Weekend Quests`;
+		if (weekend > 0) return count === 1 ? "Weekend Quest" : `${String(count)} Weekend Quests`;
+		return count === 1 ? "Daily Quest" : `${String(count)} Daily Quests`;
+	}
+	function dailyQuestsActivityLabel(pending, options) {
+		const beforePart = options.beforeSwap ? " before swapping" : "";
+		const questsName = dailyQuestCountLabel(pending);
+		return options.utcDeadline ? `Complete ${questsName} (${utcResetDeadlineLabel(new Date(options.nowMs))})` : `Complete ${questsName}${beforePart}`;
+	}
+	function activityLabel(key, bonus, options) {
+		const beforePart = options.beforeSwap ? " before swapping" : "";
+		switch (key) {
+			case "steamQuests": return steamQuestsActivityLabel(bonus, {
+				beforeSwap: options.beforeSwap,
+				pendingCount: options.steamQuestCount ?? 0
+			});
+			case "watchTwitch": return twitchActivityLabel(options);
+			case "dailyQuests": return dailyQuestsActivityLabel(options.dailyQuestPending ?? [], {
+				beforeSwap: options.beforeSwap,
+				utcDeadline: options.utcDeadline,
+				nowMs: options.nowMs
+			});
+			case "discordPoll": return discordPollActivityLabel(bonus, options);
+			case "timeOnSite": return `Earn Time on Site ARP${(options.phase === "after" || options.phase === "afterNow") && bonus > 0 ? " (equip ToS bonus before 5 ARP)" : ""}${beforePart}`;
+			default: return key;
+		}
+	}
+	function msAfterUnlockBeforeReset(waitMs, nowMs) {
+		return Math.max(0, msUntilUtcMidnight(new Date(nowMs)) - waitMs);
+	}
+	function canFinishTwitchAfterUnlock(waitMs, watchRemainingMs, bufferMs, nowMs) {
+		return Math.max(0, msUntilUtcMidnight(new Date(nowMs)) - waitMs - bufferMs) >= watchRemainingMs;
+	}
+	function activityTodoArp(options) {
+		const { key, bonusForText, allArpPct, twitchArp, siteState, nowMs } = options;
+		if (key === "watchTwitch") return twitchArp;
+		if (key === "timeOnSite") return Math.round((BASE_ACTIVITY.timeOnSiteBasePerDay + bonusForText) * (1 + allArpPct));
+		if (key === "steamQuests") {
+			const bases = remainingSteamQuestRewards(siteState);
+			return Math.round((bases.reduce((sum, value) => sum + value, 0) + bonusForText * bases.length) * (1 + allArpPct));
+		}
+		if (key === "dailyQuests") {
+			let base = BASE_ACTIVITY.dailyQuestBase;
+			const day = new Date(nowMs).getUTCDay();
+			if (day === 0 || day === 6) base += BASE_ACTIVITY.weekendQuestBase;
+			return Math.round((base + bonusForText) * (1 + allArpPct));
+		}
+		if (key === "discordPoll") return Math.round((BASE_ACTIVITY.discordPollBase + bonusForText) * (1 + allArpPct));
+		return Math.round(bonusForText * (1 + allArpPct));
+	}
+	function activityTodoUrgency(options) {
+		const { key, phase, waitMs, watchRemainingMs, isUtcDaily, bonusForText, allArpPct, nowMs, siteState } = options;
+		const readyAtMs = phase === "after" ? waitMs : 0;
+		const twitchArp = key === "watchTwitch" ? Math.round(Math.max(0, watchRemainingMs) / MS_PER_MINUTE * (1 + allArpPct)) : 0;
+		return actionUrgency({
+			kind: readyAtMs > 0 ? "schedule" : "action",
+			readyAtMs,
+			durationMs: activityDurationMs(key, watchRemainingMs),
+			...isUtcDaily && { deadlineMs: msUntilUtcMidnight(new Date(nowMs)) },
+			arp: activityTodoArp({
+				key,
+				bonusForText,
+				allArpPct,
+				twitchArp,
+				siteState,
+				nowMs
+			}),
+			chain: phaseChain(phase)
+		});
+	}
+	function steamQuestsTodoExtras(siteState, bonus) {
+		const pending = remainingSteamQuestRows(siteState);
+		const reasons = [];
+		if (bonus > 0) reasons.push({ text: "Equip bonus before starting" });
+		if (pending.some((quest) => quest.libraryPending === true)) reasons.push({ text: STEAM_LIBRARY_PENDING_HINT });
+		return reasons.length === 0 ? { count: pending.length } : {
+			count: pending.length,
+			reasons
+		};
+	}
+	function dailyQuestsTodoExtras(siteState) {
+		return { pending: remainingDailyQuestRows(siteState) };
+	}
+	function activityTodoReasons(options) {
+		const { key, phase, waitMs, watchRemainingMs, allArpPct, upcomingReset, steamQuests, dailyQuests, nowMs } = options;
+		const reasons = [];
+		if (key === "watchTwitch") {
+			const twitchReason = twitchArpReason({
+				phase,
+				waitMs,
+				watchRemainingMs,
+				allArpPct,
+				...upcomingReset && { upcomingReset },
+				nowMs
+			});
+			if (twitchReason) reasons.push(twitchReason);
+		} else if (steamQuests?.reasons) reasons.push(...steamQuests.reasons);
+		else if (dailyQuests?.reasons) reasons.push(...dailyQuests.reasons);
+		if (upcomingReset === "steam") reasons.push({ text: "after Monday 00:00 UTC reset" });
+		else if (upcomingReset === "utc" && key !== "watchTwitch") reasons.push({ text: "after 00:00 UTC reset" });
+		return reasons.length > 0 ? reasons : void 0;
+	}
+	function buildActivityTodo(options) {
+		const { key, phase, needsSwap, currentBonus, bestBonus, afterNowBonus, isUtcDaily, waitMs, watchRemainingMs, allArpPct, siteState, utcDailyEndBufferMs: cutoffMs, nowMs, upcomingReset } = options;
+		const bonusForText = bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus);
+		const steamQuests = key === "steamQuests" ? steamQuestsTodoExtras(siteState, bonusForText) : void 0;
+		const dailyQuests = key === "dailyQuests" ? dailyQuestsTodoExtras(siteState) : void 0;
+		const todo = {
+			text: activityLabel(key, bonusForText, {
+				beforeSwap: phase === "before" && needsSwap && currentBonus > 0,
+				utcDeadline: isUtcDaily && upcomingReset === void 0,
+				phase,
+				waitMs,
+				watchRemainingMs,
+				utcDailyEndBufferMs: cutoffMs,
+				nowMs,
+				...steamQuests && { steamQuestCount: steamQuests.count },
+				...dailyQuests && { dailyQuestPending: dailyQuests.pending }
+			}),
+			urgency: activityTodoUrgency({
+				key,
+				phase,
+				waitMs,
+				watchRemainingMs,
+				isUtcDaily: isUtcDaily && upcomingReset === void 0,
+				bonusForText,
+				allArpPct,
+				nowMs,
+				siteState
+			})
+		};
+		const reasons = activityTodoReasons({
+			key,
+			phase,
+			waitMs,
+			watchRemainingMs,
+			allArpPct,
+			nowMs,
+			...upcomingReset && { upcomingReset },
+			...steamQuests && { steamQuests },
+			...dailyQuests && { dailyQuests }
+		});
+		if (reasons) todo.reasons = reasons;
+		if (key === "watchTwitch" && upcomingReset === void 0) todo.openTwitchStream = true;
+		if (isUtcDaily && upcomingReset === void 0 && msUntilUtcMidnight(new Date(nowMs)) <= 72e5) todo.tone = "warn";
+		return todo;
+	}
+	function pushTodoByPhase(buckets, phase, todo) {
+		if (phase === "before") {
+			buckets.beforeSwap.push(todo);
+			return;
+		}
+		if (phase === "afterNow") {
+			buckets.afterNow.push(todo);
+			return;
+		}
+		if (phase === "after") {
+			buckets.afterSwap.push(todo);
+			return;
+		}
+		buckets.other.push(todo);
+	}
+	function utcResetTodoRank(todo) {
+		if (/(Daily|Weekend) quest/i.test(todo.text)) return 0;
+		return /Watch Twitch/i.test(todo.text) ? 1 : 2;
+	}
+	function sortTodosByUtcDeadline(items) {
+		return items.toSorted((left, right) => {
+			const leftUrgent = /00:00 UTC/i.test(left.text) ? 0 : 1;
+			const rightUrgent = /00:00 UTC/i.test(right.text) ? 0 : 1;
+			return leftUrgent === rightUrgent ? utcResetTodoRank(left) - utcResetTodoRank(right) : leftUrgent - rightUrgent;
+		});
+	}
+	function upcomingResetAtMs(key, siteState, plannedWear, isTodayDue, nowMs) {
+		if (!plannedWear || isTodayDue) return;
+		if (key === "steamQuests") {
+			if (isActivityPending(siteState.caps, "steamQuests")) return;
+			const monday = msUntilNextSteamQuestWeek(nowMs);
+			return canCompleteInWearWindow(monday, monday + STEAM_WEEK_MS, plannedWear.waitMs, 0) ? monday : void 0;
+		}
+		if (!isUtcDailyActivity(key)) return;
+		const midnight = msUntilUtcMidnight(new Date(nowMs));
+		const duration = key === "watchTwitch" ? twitchFullDayMs(plannedWear.stats, siteState) : activityDurationMs(key, 0);
+		return canCompleteInWearWindow(midnight, midnight + 864e5, plannedWear.waitMs, duration) ? midnight : void 0;
+	}
+	function waitMsForActivityPhase(phase, delayWaitMs, waitMs) {
+		if (phase === "afterNow") return 0;
+		return phase === "after" ? delayWaitMs : waitMs;
+	}
+	function resolveUtcDailyPhase(options) {
+		const { key, needsSwap, waitMs, current, best, afterNow, hasImmediateEquip, watchRemainingMs, siteState, plannedWear, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
+		const currentArp = activityWindowArp(current, key, siteState, nowMs);
+		const afterNowArp = activityWindowArp(afterNow ?? current, key, siteState, nowMs);
+		if (needsSwap && hasImmediateEquip && afterNowArp >= currentArp) return "afterNow";
+		const futureWaitMs = plannedWear?.waitMs ?? waitMs;
+		const futureArp = activityWindowArp(plannedWear?.stats ?? best, key, siteState, nowMs);
+		const durationMs = activityDurationMs(key, watchRemainingMs);
+		return (key === "watchTwitch" ? canFinishTwitchAfterUnlock(futureWaitMs, watchRemainingMs, cutoffMs, nowMs) : canCompleteInWearWindow(0, msUntilUtcMidnight(new Date(nowMs)), futureWaitMs, durationMs)) && futureArp > currentArp ? "after" : "before";
+	}
+	function resolveActivityPhase(options) {
+		const { key, needsSwap, expiresBeforeUnlock, currentBonus, bestBonus, afterNowBonus, waitMs, canEquipBeforeReset, isUtcDaily, current, best, afterNow, hasImmediateEquip, watchRemainingMs, siteState, plannedWear, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
+		if (isUtcDaily) return resolveUtcDailyPhase({
+			key,
+			needsSwap,
+			waitMs,
+			current,
+			best,
+			afterNow,
+			hasImmediateEquip,
+			watchRemainingMs,
+			siteState,
+			plannedWear,
+			utcDailyEndBufferMs: cutoffMs,
+			nowMs
+		});
+		if (key === "steamQuests" && plannedWear && activityWindowArp(plannedWear.stats, key, siteState, nowMs) > activityWindowArp(current, key, siteState, nowMs) && canCompleteInWearWindow(0, msUntilNextSteamQuestWeek(nowMs), plannedWear.waitMs, 0)) return "after";
+		if (!needsSwap) return "other";
+		if (hasImmediateEquip && afterNowBonus >= currentBonus) return "afterNow";
+		if (expiresBeforeUnlock || currentBonus > bestBonus) return "before";
+		if (bestBonus > currentBonus && (waitMs === 0 || canEquipBeforeReset)) return "after";
+		if (currentBonus > 0 && currentBonus >= bestBonus) return "before";
+		if (bestBonus <= 0) return "other";
+		return !canEquipBeforeReset && waitMs > 0 ? "other" : "after";
+	}
+	function allArpPctForPhase(phase, current, best, afterNow, plannedWear) {
+		if (phase === "after") return plannedWear?.stats.allArpPct ?? best?.allArpPct ?? 0;
+		return phase === "afterNow" ? afterNow?.allArpPct ?? current?.allArpPct ?? 0 : current?.allArpPct ?? 0;
+	}
+	function appendDueActivityTodo(options) {
+		const { buckets, rule, needsSwap, current, best, afterNow, hasImmediateEquip, watchAfterMs, siteState, plannedWear, currentBonus, bestBonus, afterNowBonus, isUtcDaily, delayWaitMs, waitMs, isExpiresBeforeUnlock, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
+		const phase = resolveActivityPhase({
+			key: rule.key,
+			needsSwap,
+			expiresBeforeUnlock: isExpiresBeforeUnlock,
+			currentBonus,
+			bestBonus,
+			afterNowBonus,
+			waitMs: delayWaitMs,
+			canEquipBeforeReset: delayWaitMs <= msUntilUtcMidnight(new Date(nowMs)),
+			isUtcDaily,
+			current,
+			best,
+			afterNow,
+			hasImmediateEquip,
+			watchRemainingMs: watchAfterMs,
+			siteState,
+			plannedWear,
+			utcDailyEndBufferMs: cutoffMs,
+			nowMs
+		});
+		const watchRemainingMs = rule.key === "watchTwitch" ? twitchWatchRemainingMs(siteState, bonusForActivityPhase(phase, currentBonus, bestBonus, afterNowBonus)) : watchAfterMs;
+		pushTodoByPhase(buckets, phase, buildActivityTodo({
+			key: rule.key,
+			phase,
+			needsSwap,
+			currentBonus,
+			bestBonus,
+			afterNowBonus,
+			isUtcDaily,
+			waitMs: waitMsForActivityPhase(phase, delayWaitMs, waitMs),
+			watchRemainingMs,
+			allArpPct: allArpPctForPhase(phase, current, best, afterNow, plannedWear),
+			siteState,
+			utcDailyEndBufferMs: cutoffMs,
+			nowMs
+		}));
+	}
+	function appendUpcomingActivityTodo(options) {
+		const { buckets, rule, needsSwap, plannedWear, upcomingAt, currentBonus, bestBonus, afterNowBonus, isUtcDaily, watchAfterMs, siteState, utcDailyEndBufferMs: cutoffMs, nowMs } = options;
+		const upcomingWatchMs = rule.key === "watchTwitch" ? twitchFullDayMs(plannedWear.stats, siteState) : watchAfterMs;
+		pushTodoByPhase(buckets, "after", buildActivityTodo({
+			key: rule.key,
+			phase: "after",
+			needsSwap,
+			currentBonus,
+			bestBonus,
+			afterNowBonus,
+			isUtcDaily,
+			waitMs: Math.max(upcomingAt, plannedWear.waitMs),
+			watchRemainingMs: upcomingWatchMs,
+			allArpPct: plannedWear.stats.allArpPct,
+			siteState,
+			utcDailyEndBufferMs: cutoffMs,
+			nowMs,
+			upcomingReset: rule.key === "steamQuests" ? "steam" : "utc"
+		}));
+	}
+	function isSequencedActivityDue(rule, settings, siteState, watchRemainingMs) {
+		if (!isActivityEnabled$1(settings, rule.key)) return false;
+		return rule.key === "watchTwitch" ? watchRemainingMs > 0 && isActivityAvailable(siteState.caps, "watchTwitch") : rule.isDue(siteState.caps);
+	}
+	function communityEventTodoUrgency(event, pending, etaMs, playPlan, allArpWaitMs) {
+		const needPlayMs = playPlan.needPlayMs > 0 ? playPlan.needPlayMs : communityEventPersonalNeedMs(event);
+		if (needPlayMs > 0 || pending.waitingPersonalArp > 0 || pending.waitingPersonalNonArpLabels.length > 0) {
+			const arp = Math.max(pending.waitingPersonalArp, pending.waitingCommunityArp);
+			const isHoldForAllArp = playPlan.shouldHoldPlayForAllArp;
+			const readyAtMs = isHoldForAllArp ? allArpWaitMs : 0;
+			return actionUrgency({
+				kind: readyAtMs > 0 ? "schedule" : "action",
+				readyAtMs,
+				durationMs: needPlayMs,
+				...arp > 0 && { arp },
+				chain: isHoldForAllArp ? "after" : "before"
+			});
+		}
+		const waitingArp = pending.waitingCommunityArp + pending.imminentArp + pending.waitingPersonalArp;
+		if (etaMs === void 0) return actionUrgency({
+			kind: "info",
+			readyAtMs: 0,
+			durationMs: 0,
+			arp: waitingArp
+		});
+		return actionUrgency({
+			kind: "schedule",
+			readyAtMs: etaMs,
+			durationMs: 0,
+			deadlineMs: etaMs,
+			arp: waitingArp
+		});
+	}
+	function pushCommunityEventTodo(todos, siteState, settings, options = {}) {
+		const event = siteState.communityEvent;
+		if (!isActivityEnabled$1(settings, "steamCommunityEvent") || !event?.isLive || !canEarnCommunityEventArp(event)) return;
+		const pending = breakDownCommunityEventPending(event);
+		if (pending.pendingCount <= 0 && pending.pendingNonArpCount <= 0 && nextLockedCommunityArpMilestone(event) === void 0) return;
+		const nowMs = options.nowMs ?? Date.now();
+		const allArpPct = options.allArpPct ?? 0;
+		const playPlan = resolveCommunityEventPlayPlan(event, {
+			allArpWaitMs: options.allArpWaitMs ?? 0,
+			hasAllArpInventory: options.hasAllArpInventory === true,
+			hasAllArpEquipped: options.hasAllArpEquipped === true,
+			nowMs
+		});
+		const { text, later } = describeCommunityEventPendingParts(event, allArpPct);
+		const reasons = [];
+		if (later) reasons.push({ text: later });
+		if (event.libraryPending) reasons.push({ text: STEAM_LIBRARY_PENDING_HINT });
+		const todo = {
+			text: `Community Event: ${text}`,
+			urgency: communityEventTodoUrgency(event, pending, estimateNextCommunityUnlock(event, nowMs)?.etaMs, playPlan, options.allArpWaitMs ?? 0)
+		};
+		if (reasons.length > 0) todo.reasons = reasons;
+		todos.push(todo);
+	}
+	function buildSequencedActivityTodos(result, settings, siteState, options) {
+		const buckets = {
+			beforeSwap: [],
+			afterNow: [],
+			afterSwap: [],
+			other: []
+		};
+		const { needsSwap, waitMs: fallbackWaitMs, nowMs } = options;
+		const current = result.current;
+		const best = result.best;
+		const plan = best ? planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs) : void 0;
+		const waitMs = plan?.waitMs ?? fallbackWaitMs;
+		const cutoffMs = utcDailyEndBufferMs(settings);
+		const plannedWear = plannedWearForResets(result, waitMs);
+		const hasImmediateEquip = (plan?.now.length ?? 0) > 0;
+		const afterNow = best && plan ? activityStatsForArtifacts(artifactsAfterImmediateEquip(current, best, plan)) : void 0;
+		const watchAfterMs = twitchWatchRemainingMs(siteState, Math.max(comboBonusForActivity(current, "watchTwitch"), comboBonusForActivity(afterNow ?? current, "watchTwitch"), comboBonusForActivity(best, "watchTwitch"), comboBonusForActivity(plannedWear?.stats, "watchTwitch")));
+		for (const rule of ACTIVITY_TODO_RULES) {
+			if (!isActivityEnabled$1(settings, rule.key)) continue;
+			const isTodayDue = isSequencedActivityDue(rule, settings, siteState, watchAfterMs);
+			const upcomingAt = upcomingResetAtMs(rule.key, siteState, plannedWear, isTodayDue, nowMs);
+			if (!isTodayDue && upcomingAt === void 0) continue;
+			const currentBonus = comboBonusForActivity(current, rule.key);
+			const bestBonus = comboBonusForActivity(plannedWear?.stats ?? best, rule.key);
+			const afterNowBonus = comboBonusForActivity(afterNow ?? current, rule.key);
+			const isUtcDaily = isUtcDailyActivity(rule.key);
+			const delayWaitMs = plannedWear?.waitMs ?? waitMs;
+			const isExpiresBeforeUnlock = isUtcDaily && delayWaitMs > msUntilUtcMidnight(new Date(nowMs)) && delayWaitMs > 0;
+			if (isTodayDue) appendDueActivityTodo({
+				buckets,
+				rule,
+				needsSwap,
+				current,
+				best,
+				afterNow,
+				hasImmediateEquip,
+				watchAfterMs,
+				siteState,
+				plannedWear,
+				currentBonus,
+				bestBonus,
+				afterNowBonus,
+				isUtcDaily,
+				delayWaitMs,
+				waitMs,
+				isExpiresBeforeUnlock,
+				utcDailyEndBufferMs: cutoffMs,
+				nowMs
+			});
+			if (upcomingAt !== void 0 && plannedWear) appendUpcomingActivityTodo({
+				buckets,
+				rule,
+				needsSwap,
+				plannedWear,
+				upcomingAt,
+				currentBonus,
+				bestBonus,
+				afterNowBonus,
+				isUtcDaily,
+				watchAfterMs,
+				siteState,
+				utcDailyEndBufferMs: cutoffMs,
+				nowMs
+			});
+		}
+		pushCommunityEventTodo(buckets.other, siteState, settings, {
+			allArpPct: current?.allArpPct ?? 0,
+			nowMs,
+			allArpWaitMs: waitMs,
+			hasAllArpInventory: result.hasAllArpOwned === true,
+			hasAllArpEquipped: result.hasAllArpEquipped === true
+		});
+		return {
+			beforeSwap: sortTodosByUtcDeadline(buckets.beforeSwap),
+			afterNow: sortTodosByUtcDeadline(buckets.afterNow),
+			afterSwap: sortTodosByUtcDeadline(buckets.afterSwap),
+			other: sortTodosByUtcDeadline(buckets.other)
+		};
+	}
+	function flatBonusReason(amount, label, waitMs, nowMs) {
+		return waitMs > msUntilUtcMidnight(new Date(nowMs)) ? `+${String(amount)} ${label} after unlock` : `+${String(amount)} ${label}`;
+	}
+	function pushAllArpEquipReasons(reasons, allArpPct, siteState) {
+		if (allArpPct <= 0) return;
+		const event = siteState.communityEvent;
+		if (!event?.isLive || !canEarnCommunityEventArp(event)) return;
+		const pending = breakDownCommunityEventPending(event);
+		if (pending.waitingPersonalArp > 0) reasons.push({ text: `All-ARP% before personal Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp, allArpPct)})` });
+		else if (pending.waitingCommunityArp > 0) reasons.push({ text: `All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp, allArpPct)})` });
+	}
+	function pushFlatEquipReason(reasons, amount, waitMs, isDueNow, isDueAfterReset, nowLabel, laterLabel, nowMs) {
+		if (amount <= 0 || !isDueNow && !isDueAfterReset) return;
+		reasons.push({ text: flatBonusReason(amount, isDueNow ? nowLabel : laterLabel, waitMs, nowMs) });
+	}
+	function collectEquipReasons(siteState, waitMs, stepArtifacts, options = {}) {
+		const reasons = [];
+		const caps = siteState.caps;
+		const stats = activityStatsForArtifacts(stepArtifacts);
+		const isPreloadNextUtcDay = options.isPreloadNextUtcDay === true;
+		const nowMs = options.nowMs ?? Date.now();
+		pushAllArpEquipReasons(reasons, stats.allArpPct, siteState);
+		if (stats.marketDiscountPct >= .1) reasons.push({ text: `${String(Math.round(stats.marketDiscountPct * 100))}% Game Vault / marketplace discount before buying` });
+		if (isPreloadNextUtcDay) reasons.push({ text: "Start 24h lock before 00:00 UTC reset" });
+		const isNextUtcResetInLock = isResetInWearWindow(msUntilUtcMidnight(new Date(nowMs)), waitMs);
+		const isSteamDueNow = isActivityPending(caps, "steamQuests");
+		pushFlatEquipReason(reasons, stats.steamQuestsFlat, waitMs, isSteamDueNow, isPreloadNextUtcDay || isResetInWearWindow(msUntilNextSteamQuestWeek(nowMs), waitMs), "Steam Quests", "Steam Quests after Monday reset", nowMs);
+		pushFlatEquipReason(reasons, stats.watchTwitchFlat, waitMs, isActivityAvailable(caps, "watchTwitch"), isNextUtcResetInLock, "Watch Twitch cap", "Watch Twitch cap after 00:00 UTC", nowMs);
+		if (stats.discordPollFlat > 0 && isActivityPending(caps, "discordPoll")) reasons.push({ text: flatBonusReason(stats.discordPollFlat, "Discord Poll", waitMs, nowMs) });
+		if (stats.dailyCalendarFlat > 0) reasons.push({ text: flatBonusReason(stats.dailyCalendarFlat, "Tomorrow's Daily Calendar ", waitMs, nowMs) });
+		if (options.settings && hasElapsedShowroomLock(options.settings, options.slotLocks, nowMs)) reasons.push({ text: STUCK_SLOT_LOCK_HINT });
+		return reasons;
+	}
+	function comboArtifactsByIds(combo, ids) {
+		return combo.artifacts.filter((artifact) => ids.has(artifact.instanceId));
+	}
+	function buildEquipTodo(options) {
+		const { headline, loadout, reasons, tone, urgency = {
+			kind: "action",
+			readyAtMs: 0,
+			durationMs: 0,
+			chain: "equip"
+		}, equipCombo } = options;
+		const resolvedUrgency = urgency;
+		const todo = {
+			text: headline,
+			loadout,
+			urgency: resolvedUrgency
+		};
+		if (reasons.length > 0) todo.reasons = reasons;
+		if (tone) todo.tone = tone;
+		if (equipCombo && resolvedUrgency.kind === "action" && resolvedUrgency.readyAtMs <= 0 && resolvedUrgency.chain === "equip") todo.equipCombo = equipCombo;
+		return todo;
+	}
+	function deferredSteamTodo(deferred, siteState, nowMs) {
+		const { waitMs, artifacts } = deferred;
+		return buildEquipTodo({
+			headline: deferredSteamSetHeadline(waitMs),
+			loadout: loadoutLabel(artifactsForDisplay(deferred)),
+			reasons: collectEquipReasons(siteState, waitMs, artifacts, { nowMs }),
+			urgency: actionUrgency({
+				kind: waitMs > 0 ? "schedule" : "action",
+				readyAtMs: waitMs,
+				durationMs: 0,
+				deadlineMs: msUntilNextSteamQuestWeek(nowMs)
+			})
+		});
+	}
+	function deferredSteamSetHeadline(waitMs) {
+		if (waitMs <= 0) return "Equip Steam Quests set now";
+		if (waitMs > 864e5) return "Equip Steam Quests set after this 24h wear";
+		return waitMs >= 864e5 ? "Equip Steam Quests set in 24h" : `Equip Steam Quests set in ${formatMs(waitMs)}`;
+	}
+	function deferredFlatsTodo(deferred, siteState, nowMs) {
+		const { waitMs, artifacts } = deferred;
+		const deadlineMs = msUntilUtcMidnight(new Date(nowMs));
+		return buildEquipTodo({
+			headline: deferredFlatsSetHeadline(waitMs),
+			loadout: loadoutLabel(artifactsForDisplay(deferred)),
+			reasons: collectEquipReasons(siteState, waitMs, artifacts, { nowMs }),
+			urgency: actionUrgency({
+				kind: waitMs > 0 ? "schedule" : "action",
+				readyAtMs: waitMs,
+				durationMs: 0,
+				deadlineMs,
+				chain: "equip"
+			})
+		});
+	}
+	function deferredFlatsSetHeadline(waitMs) {
+		if (waitMs <= 0) return "Then equip flats for Twitch / dailies";
+		if (waitMs > 864e5) return "Then equip flats after this 24h wear";
+		return `Then equip flats in ${formatMs(waitMs)}`;
+	}
+	function shouldFoldDeferredSteam(best, deferred, isNeedsSwap) {
+		return isNeedsSwap && deferred !== void 0 && (best?.steamQuestsFlat ?? 0) > 0;
+	}
+	function artifactsNotInOther(from, other) {
+		const familyIds = new Set(other.map((artifact) => artifact.familyId));
+		return from.filter((artifact) => !familyIds.has(artifact.familyId));
+	}
+	function deferredSteamFollowUpReason(deferred, best) {
+		const bonus = activityStatsForArtifacts(deferred.artifacts).steamQuestsFlat;
+		const incoming = artifactsNotInOther(deferred.artifacts, best.artifacts);
+		return { text: `Then ${loadoutLabel(incoming.length > 0 ? incoming : artifactsForDisplay(deferred))} for +${String(bonus)} Steam` };
+	}
+	function appendFoldedDeferredSteamReason(laterReasons, best, deferred) {
+		if (!deferred || !shouldFoldDeferredSteam(best, deferred, true)) return;
+		laterReasons.push(deferredSteamFollowUpReason(deferred, best));
+	}
+	function upgradeTodosFor(upgrades, instanceIds) {
+		const todos = [];
+		const seenAffordable = new Set();
+		for (const upgrade of upgrades) {
+			if (!upgrade.isAffordable) break;
+			const instanceId = upgrade.artifact.instanceId;
+			if (!instanceIds.has(instanceId)) continue;
+			const todo = {
+				text: `Upgrade ${upgrade.artifact.displayName} to ${TIER_LABELS[upgrade.toTier]} (${String(upgrade.fragmentCost)} frag)`,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					chain: "equip"
+				}
+			};
+			if (!seenAffordable.has(instanceId)) {
+				seenAffordable.add(instanceId);
+				todo.upgradeInstanceId = instanceId;
+			}
+			todos.push(todo);
+		}
+		return todos;
+	}
+	function nowEquipLoadout(plan) {
+		return plan.now.map((change) => plannedEquipLabel(change)).join(" + ");
+	}
+	function buildPartialEquipTodos(plan, laterReasons) {
+		if (plan.now.length === 0) return;
+		const nowTodo = buildEquipTodo({
+			headline: "Equip now",
+			loadout: nowEquipLoadout(plan),
+			reasons: [],
+			equipCombo: "best"
+		});
+		if (plan.laterNames.length > 0) return [nowTodo, buildEquipTodo({
+			headline: `Equip in ${formatMs(plan.waitMs)}`,
+			loadout: plan.laterNames.join(" + "),
+			reasons: laterReasons,
+			urgency: {
+				kind: "schedule",
+				readyAtMs: plan.waitMs,
+				durationMs: 0,
+				chain: "equip"
+			}
+		})];
+		return plan.lockedSlots.length > 0 ? [nowTodo] : void 0;
+	}
+	function lockedSlotEquipTodos(options) {
+		const { laterLabel, laterReasons, laterUpgrades, nowUpgrades, swapWaitMs, beforeSwapCount } = options;
+		if (swapWaitMs <= 0) return {
+			immediate: [...nowUpgrades, buildEquipTodo({
+				headline: beforeSwapCount > 0 ? "Then equip" : "Equip now",
+				loadout: laterLabel,
+				reasons: laterReasons,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					chain: "equip"
+				},
+				equipCombo: "best"
+			})],
+			later: laterUpgrades
+		};
+		return {
+			immediate: nowUpgrades,
+			later: [...laterUpgrades, buildEquipTodo({
+				headline: `Equip in ${formatMs(swapWaitMs)}`,
+				loadout: laterLabel,
+				reasons: laterReasons,
+				urgency: {
+					kind: "schedule",
+					readyAtMs: swapWaitMs,
+					durationMs: 0,
+					chain: "equip"
+				}
+			})]
+		};
+	}
+	function buildSwapEquipTodos(options) {
+		const { best, current, settings, siteState, slotLocks, isLocked, waitMs, beforeSwapCount, upgrades, isPreloadNextUtcDay = false, deferredSteam, nowMs } = options;
+		const plan = planLoadoutChanges(best.artifacts, current, settings, slotLocks, nowMs);
+		const swapWaitMs = plan.waitMs > 0 ? plan.waitMs : waitMs;
+		const laterArtifacts = comboArtifactsByIds(best, new Set(plan.later.map((change) => change.artifactId)));
+		const laterReasons = collectEquipReasons(siteState, swapWaitMs, laterArtifacts.length > 0 ? laterArtifacts : best.artifacts, {
+			isPreloadNextUtcDay,
+			settings,
+			slotLocks,
+			nowMs
+		});
+		appendFoldedDeferredSteamReason(laterReasons, best, deferredSteam);
+		const label = comboLabel(best);
+		const nowUpgrades = upgradeTodosFor(upgrades, new Set(plan.now.map((change) => change.artifactId)));
+		const laterUpgrades = upgradeTodosFor(upgrades, new Set(plan.later.map((change) => change.artifactId)));
+		const partial = buildPartialEquipTodos(plan, laterReasons);
+		if (partial && partial.length >= 2) {
+			const [nowTodo, ...rest] = partial;
+			return {
+				immediate: nowTodo ? [...nowUpgrades, nowTodo] : nowUpgrades,
+				later: [...laterUpgrades, ...rest]
+			};
+		}
+		if (partial) return {
+			immediate: [...nowUpgrades, ...partial],
+			later: laterUpgrades
+		};
+		if (isLocked) return lockedSlotEquipTodos({
+			laterLabel: plan.laterNames.length > 0 ? plan.laterNames.join(" + ") : label,
+			laterReasons,
+			laterUpgrades,
+			nowUpgrades,
+			swapWaitMs,
+			beforeSwapCount
+		});
+		return {
+			immediate: [...nowUpgrades, buildEquipTodo({
+				headline: beforeSwapCount > 0 ? "Then equip" : "Equip now",
+				loadout: nowEquipLoadout(plan) || label,
+				reasons: laterReasons,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					chain: "equip"
+				},
+				equipCombo: "best"
+			})],
+			later: laterUpgrades
+		};
+	}
+	function pushLockedCommunityAllArpTodos(todos, options) {
+		const { siteState, isLocked, waitMs, hasOwnedAllArp, hasAllArpEquipped, nowMs = Date.now() } = options;
+		if (!hasOwnedAllArp || hasAllArpEquipped || !isLocked) return;
+		const event = siteState.communityEvent;
+		if (!event || !canEarnCommunityEventArp(event)) return;
+		const pending = breakDownCommunityEventPending(event);
+		const playPlan = resolveCommunityEventPlayPlan(event, {
+			allArpWaitMs: waitMs,
+			hasAllArpInventory: hasOwnedAllArp,
+			hasAllArpEquipped,
+			nowMs
+		});
+		if (playPlan.shouldHoldPlayForAllArp && (pending.waitingPersonalArp > 0 || playPlan.needPlayMs > 0)) {
+			todos.push({
+				tone: "warn",
+				text: `Slots on cooldown (${formatMs(waitMs)} left)`,
+				reasons: [{ text: pending.waitingPersonalArp > 0 ? `Equip All-ARP% before playing Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)` : `Equip All-ARP% before playing Community Event hours (next community unlock)` }],
+				urgency: {
+					kind: "schedule",
+					readyAtMs: waitMs,
+					durationMs: 0,
+					arp: pending.waitingPersonalArp,
+					chain: "equip"
+				}
+			});
+			return;
+		}
+		if (pending.waitingCommunityArp > 0) todos.push({
+			tone: "muted",
+			text: `Slots on cooldown (${formatMs(waitMs)} left)`,
+			reasons: [{ text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})` }],
+			urgency: {
+				kind: "info",
+				readyAtMs: waitMs,
+				durationMs: 0,
+				arp: pending.waitingCommunityArp
+			}
+		});
+	}
+	function pushEquipPlanTodos(todos, options) {
+		const { best, isMatchingLoadout, upgrades } = options;
+		if (!best || !isMatchingLoadout) return;
+		const equippedIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
+		todos.push(...upgradeTodosFor(upgrades, equippedIds));
+	}
+	function battlePassClaimCountLabel(readyAll, readyArp) {
+		if (readyArp <= 0) return readyAll === 1 ? "1 Battle Pass reward" : `${String(readyAll)} Battle Pass rewards`;
+		if (readyAll === readyArp) return readyArp === 1 ? "1 Battle Pass ARP Boost" : `${String(readyArp)} Battle Pass ARP Boosts`;
+		const boosts = readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`;
+		return `${String(readyAll)} Battle Pass rewards (${boosts})`;
+	}
+	function holdArpBoostReason(readyArp, lockedArp = 0) {
+		return `Does not claim ${readyArp === 1 ? "1 ARP Boost" : `${String(readyArp)} ARP Boosts`} — those wait for All-ARP%${lockedArp > 0 ? ` · ${String(lockedArp)} still locked on track` : ""}`;
+	}
+	function battlePassArpHoldCautionText(readyArp, lockedArp) {
+		const readyLabel = readyArp === 1 ? "1 ready" : `${String(readyArp)} ready`;
+		if (lockedArp > 0) return `Don't claim Battle Pass ARP Boost yet (${readyLabel} · ${String(lockedArp)} locked)`;
+		return `Don't claim Battle Pass ARP Boost yet (${readyLabel})`;
+	}
+	function battlePassArpHoldCautionReason(hasScheduledAllArp) {
+		return hasScheduledAllArp ? "Claim after All-ARP% is on" : "All-ARP% lock not worth it vs current set — claim when All-ARP% is already on";
+	}
+	function nonArpBattlePassClaimLabel(nonArp) {
+		return nonArp === 1 ? "1 cosmetic / fragment" : `${String(nonArp)} cosmetics / fragments`;
+	}
+	function pushHeldArpBattlePassTodos(todos, siteState, readyArp, hasScheduledAllArp, allArpReadyAtMs = 0) {
+		const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
+		const nonArp = battlePassReadyNonArp(siteState.battlePass);
+		if (nonArp > 0) {
+			const reasons = [{ text: holdArpBoostReason(readyArp, lockedArp) }];
+			if (!hasScheduledAllArp) reasons.push({ text: lockedArp > 0 ? "Claim ARP Boosts when All-ARP% is already on (lock not worth dedicating)" : "More boosts may unlock — claim those when All-ARP% is already on" });
+			todos.push({
+				text: `Claim ${nonArpBattlePassClaimLabel(nonArp)} now (not ARP Boosts)`,
+				reasons,
+				claimBattlePass: true,
+				claimBattlePassSkipArp: true,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					chain: "before"
+				}
+			});
+		}
+		if (hasScheduledAllArp) todos.push({
+			text: `Claim ${battlePassClaimCountLabel(readyArp, readyArp)}`,
+			urgency: {
+				kind: "schedule",
+				readyAtMs: allArpReadyAtMs,
+				durationMs: 0,
+				arp: readyArp,
+				chain: "after"
+			}
+		});
+	}
+	function pushStartBattlePassTodo(todos, siteState) {
+		const battlePass = siteState.battlePass;
+		if (battlePass?.needsStart !== true) return;
+		const todo = {
+			tone: "warn",
+			text: "Start Battle Pass — new season (ARP only counts after Start)",
+			reasons: [{ text: "Select Start Battle Pass on the track before farming ARP this season" }],
+			startBattlePass: true,
+			urgency: {
+				kind: "action",
+				readyAtMs: 0,
+				durationMs: 0,
+				chain: "before"
+			}
+		};
+		if (battlePass.url) {
+			todo.openHref = battlePass.url;
+			todo.openHrefLabel = "Open Battle Pass";
+		}
+		todos.push(todo);
+	}
+	function pushBattlePassTodo(todos, siteState, options) {
+		if (siteState.battlePass?.needsStart === true) return;
+		const readyAll = siteState.battlePass?.readyToClaim ?? 0;
+		if (readyAll <= 0) return;
+		const readyArp = battlePassClaimableArp(siteState.battlePass);
+		const { ownsAllArp, hasAllArpEquipped, afterAllArpEquipped = false, seasonEndsBeforeAllArp = false, allArpReadyAtMs = 0, nowMs = Date.now() } = options;
+		const shouldWaitForAllArpSwap = ownsAllArp && !hasAllArpEquipped && !seasonEndsBeforeAllArp;
+		const shouldShowClaimAll = shouldShowBattlePassClaimAll(siteState.battlePass, shouldWaitForAllArpSwap);
+		const countLabel = battlePassClaimCountLabel(readyAll, readyArp);
+		if (readyArp <= 0) {
+			const nonArp = battlePassReadyNonArp(siteState.battlePass);
+			todos.push({
+				text: nonArp > 0 ? `Claim ${nonArpBattlePassClaimLabel(nonArp)}` : `Claim ${countLabel}`,
+				claimBattlePass: shouldShowClaimAll,
+				claimBattlePassSkipArp: true,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					chain: "before"
+				}
+			});
+			return;
+		}
+		if (hasAllArpEquipped) {
+			todos.push({
+				text: `Claim ${countLabel} now — All-ARP% is equipped`,
+				claimBattlePass: shouldShowClaimAll,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					arp: readyArp,
+					chain: "before"
+				}
+			});
+			return;
+		}
+		if (ownsAllArp && seasonEndsBeforeAllArp) {
+			const left = battlePassRemainingMs(siteState.battlePass, nowMs);
+			const todo = {
+				tone: "warn",
+				text: `Claim ${countLabel} now — Battle Pass ends before All-ARP% can be equipped`,
+				claimBattlePass: shouldShowClaimAll,
+				urgency: actionUrgency({
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					...typeof left === "number" && { deadlineMs: left },
+					arp: readyArp,
+					chain: "before"
+				})
+			};
+			if (left !== void 0) todo.reasons = [{ text: `Ends in ${formatMs(left)}` }];
+			todos.push(todo);
+			return;
+		}
+		if (ownsAllArp) {
+			pushHeldArpBattlePassTodos(todos, siteState, readyArp, afterAllArpEquipped, allArpReadyAtMs);
+			return;
+		}
+		todos.push({
+			text: `Claim ${countLabel}`,
+			claimBattlePass: shouldShowClaimAll,
+			urgency: {
+				kind: "action",
+				readyAtMs: 0,
+				durationMs: 0,
+				arp: readyArp,
+				chain: "before"
+			}
+		});
+	}
+	function allArpArtifactsFromResult(result) {
+		const loadout = result.allArpLoadout;
+		if (loadout && loadout.artifacts.length > 0 && loadout.allArpPct > 0) return loadout.artifacts;
+		const deferred = result.deferredAllArp?.artifacts;
+		return deferred && deferred.length > 0 ? deferred : void 0;
+	}
+	function battlePassAllArpEquipWaitMs(options) {
+		const { result, plan, isNeedsSwap, settings, allArpArtifacts, nowMs } = options;
+		const best = result.best;
+		if (isNeedsSwap && best !== void 0 && best.allArpPct <= 0 && !isSameLoadout(best.artifacts, allArpArtifacts)) return (plan?.waitMs ?? 0) + COOLDOWN_MS;
+		const wearing = result.current?.artifacts;
+		const targetIds = new Set(allArpArtifacts.map((artifact) => artifact.instanceId));
+		let waitMs = 0;
+		for (const position of [
+			1,
+			2,
+			3
+		]) {
+			const equipped = wearing?.find((artifact) => artifact.equippedPosition === position);
+			if (equipped && targetIds.has(equipped.instanceId)) continue;
+			waitMs = Math.max(waitMs, showroomCooldownRemainingMs(settings, position, {
+				now: nowMs,
+				...result.slotLocks && { slotLocks: result.slotLocks },
+				...typeof equipped?.slotLocked === "boolean" && { equippedSlotLocked: equipped.slotLocked }
+			}));
+		}
+		return waitMs;
+	}
+	function battlePassAllArpEquipTodo(options) {
+		const artifacts = allArpArtifactsFromResult(options.result);
+		const waitMs = battlePassAllArpEquipWaitMs({
+			result: options.result,
+			plan: options.plan,
+			isNeedsSwap: options.isNeedsSwap,
+			settings: options.settings,
+			allArpArtifacts: artifacts ?? [],
+			nowMs: options.nowMs
+		});
+		const arpReady = battlePassClaimableArp(options.siteState.battlePass);
+		return buildEquipTodo({
+			headline: waitMs > 0 ? `Equip All-ARP% in ${formatMs(waitMs)}` : "Equip All-ARP%",
+			loadout: artifacts ? loadoutLabel(artifactsForDisplay(options.result.allArpLoadout ?? options.result.deferredAllArp ?? { artifacts })) : "All-ARP% set",
+			reasons: [],
+			urgency: actionUrgency({
+				kind: waitMs > 0 ? "schedule" : "action",
+				readyAtMs: waitMs,
+				durationMs: 0,
+				...arpReady > 0 && { arp: arpReady },
+				chain: "equip"
+			}),
+			equipCombo: "allArp"
+		});
+	}
+	function battlePassAllArpSchedule(options) {
+		const deferred = options.result.deferredAllArp;
+		const artifacts = allArpArtifactsFromResult(options.result);
+		const shouldAddEquipTodo = options.shouldDeferBattlePassClaim && options.result.worthDedicatedAllArpForBattlePass === true && !options.hasPlannedAllArp && deferred === void 0 && (artifacts !== void 0 || options.result.hasAllArpOwned === true);
+		const hasCePersonalAllArpHold = options.hasCePersonalAllArpHold === true;
+		const hasScheduledAllArp = options.hasPlannedAllArp || deferred !== void 0 || shouldAddEquipTodo || hasCePersonalAllArpHold;
+		if (options.hasPlannedAllArp) return {
+			hasScheduledAllArp,
+			readyAtMs: options.waitMs,
+			shouldAddEquipTodo
+		};
+		if (deferred) return {
+			hasScheduledAllArp,
+			readyAtMs: deferred.waitMs,
+			shouldAddEquipTodo
+		};
+		if (shouldAddEquipTodo && artifacts) return {
+			hasScheduledAllArp,
+			readyAtMs: battlePassAllArpEquipWaitMs({
+				result: options.result,
+				plan: options.plan,
+				isNeedsSwap: options.isNeedsSwap,
+				settings: options.settings,
+				allArpArtifacts: artifacts,
+				nowMs: options.nowMs
+			}),
+			shouldAddEquipTodo
+		};
+		if (shouldAddEquipTodo) return {
+			hasScheduledAllArp,
+			readyAtMs: (options.plan?.waitMs ?? 0) + (options.isNeedsSwap ? COOLDOWN_MS : 0),
+			shouldAddEquipTodo
+		};
+		if (hasCePersonalAllArpHold) return {
+			hasScheduledAllArp,
+			readyAtMs: options.waitMs,
+			shouldAddEquipTodo
+		};
+		return {
+			hasScheduledAllArp,
+			readyAtMs: 0,
+			shouldAddEquipTodo
+		};
+	}
+	function pushCommunityAllArpGuards(todos, siteState, isLocked, hasDeferredAllArp, allArpLoadout) {
+		const event = siteState.communityEvent;
+		if (isLocked || !event || !canEarnCommunityEventArp(event)) return;
+		const pending = breakDownCommunityEventPending(event);
+		if (pending.waitingPersonalArp > 0) {
+			const todo = {
+				tone: "warn",
+				text: `Equip All-ARP% before playing more Community Event hours (${formatCommunityEventArp(pending.waitingPersonalArp)} community-unlocked)`,
+				urgency: {
+					kind: "action",
+					readyAtMs: 0,
+					durationMs: 0,
+					arp: pending.waitingPersonalArp,
+					chain: "equip"
+				}
+			};
+			if (allArpLoadout && allArpLoadout.allArpPct > 0) {
+				todo.loadout = loadoutLabel(artifactsForDisplay(allArpLoadout));
+				todo.equipCombo = "allArp";
+			}
+			todos.push(todo);
+			return;
+		}
+		if (hasDeferredAllArp || pending.waitingCommunityArp <= 0) return;
+		todos.push({
+			tone: "muted",
+			text: `Consider All-ARP% before community unlock (${describeWaitingCommunityArpLine(event, pending.waitingCommunityArp)})`,
+			urgency: {
+				kind: "info",
+				readyAtMs: 0,
+				durationMs: 0,
+				arp: pending.waitingCommunityArp
+			}
+		});
+	}
+	function pushAllArpGuardTodos(todos, siteState, options) {
+		const { ownsAllArp, hasAllArpEquipped, isLocked, deferBattlePassClaims } = options;
+		if (!ownsAllArp || hasAllArpEquipped) return;
+		const hasScheduledAllArp = options.hasScheduledAllArp === true || options.hasPlannedAllArp === true;
+		if (deferBattlePassClaims && battlePassClaimableArp(siteState.battlePass) > 0) {
+			const arpReady = battlePassClaimableArp(siteState.battlePass);
+			const lockedArp = battlePassLockedArpBoosts(siteState.battlePass);
+			todos.push({
+				kind: "caution",
+				tone: hasScheduledAllArp ? "warn" : "muted",
+				text: battlePassArpHoldCautionText(arpReady, lockedArp),
+				reasons: [{ text: battlePassArpHoldCautionReason(hasScheduledAllArp) }]
+			});
+		}
+		pushCommunityAllArpGuards(todos, siteState, isLocked, options.hasDeferredAllArp === true, options.allArpLoadout);
+	}
+	function deferredAllArpTodo(deferred) {
+		const { waitMs, unlock } = deferred;
+		const parts = [];
+		if (unlock.targetHours !== void 0) parts.push(`Before ${unlock.targetHours.toLocaleString()}h`);
+		if (unlock.etaMs !== void 0) parts.push(`ETA ${formatCommunityEta(unlock.etaMs)}`);
+		parts.push(formatCommunityEventArp(unlock.arpReward));
+		return buildEquipTodo({
+			headline: `Equip All-ARP% in ${formatMs(waitMs)}`,
+			loadout: loadoutLabel(artifactsForDisplay(deferred)),
+			reasons: [{ text: parts.join(" · ") }],
+			urgency: actionUrgency({
+				kind: "schedule",
+				readyAtMs: waitMs,
+				durationMs: 0,
+				...typeof unlock.etaMs === "number" && { deadlineMs: unlock.etaMs },
+				arp: unlock.arpReward,
+				chain: "equip"
+			})
+		});
+	}
+	function pushScheduledAllArpTodos(todos, result, settings, siteState, plan, isNeedsSwap, shouldAddBattlePassEquip, nowMs) {
+		const deferredAllArp = result.deferredAllArp;
+		if (deferredAllArp && !isSameLoadout(result.best?.artifacts ?? [], deferredAllArp.artifacts)) {
+			todos.push(deferredAllArpTodo(deferredAllArp));
+			return;
+		}
+		if (deferredAllArp || !shouldAddBattlePassEquip) return;
+		const allArpTodo = battlePassAllArpEquipTodo({
+			result,
+			settings,
+			siteState,
+			plan,
+			isNeedsSwap,
+			nowMs
+		});
+		if (allArpTodo) todos.push(allArpTodo);
+	}
+	function isActivityEnabled(settings, key) {
+		return settings.activities[key].enabled;
+	}
+	function isImmediateDiscordUpgrade(plan, best) {
+		return plan.now.some((change) => {
+			const owned = best.artifacts.find((artifact) => artifact.instanceId === change.artifactId);
+			const definition = owned ? getArtifactById(owned.familyId) : void 0;
+			return definition?.effectType === ArtifactEffectType.DiscordPoll || definition?.effectType === ArtifactEffectType.AllArpPct;
+		});
+	}
+	function discordPollSlot(options) {
+		const { needsSwap, waitMs, nextPostMs, isPollBetterAfterSwap, canNowEquipHelpPoll } = options;
+		if (needsSwap && isPollBetterAfterSwap && waitMs < nextPostMs) return waitMs > 0 ? "afterFull" : "afterNow";
+		if (needsSwap && canNowEquipHelpPoll) return "afterNow";
+		return needsSwap && isPollBetterAfterSwap ? "before" : "other";
+	}
+	function discordPollTodoText(options) {
+		const { slot, bonus, nextPostMs } = options;
+		if (slot === "afterFull" || slot === "afterNow") return "Vote Discord Poll";
+		const bonusPart = bonus > 0 ? ` (+${String(bonus)} equipped bonus)` : "";
+		const nextPost = formatMs(nextPostMs);
+		if (slot === "before") return `Vote Discord Poll now — next post in ${nextPost}${bonusPart}`;
+		return bonus > 0 ? `Vote Discord Poll (+${String(bonus)} already equipped)` : "Vote Discord Poll";
+	}
+	function discordPollTodoReasons(slot) {
+		return slot === "afterFull" || slot === "afterNow" ? [{ text: "After equipping" }] : void 0;
+	}
+	function buildDiscordPollAction(options) {
+		const { result, settings, siteState, needsSwap, waitMs, nowMs } = options;
+		if (!isActivityEnabled(settings, "discordPoll") || hasVotedCurrentDiscordPoll(siteState.arpLog, new Date(nowMs)) || !isActivityAvailable(siteState.caps, "discordPoll")) return;
+		const nextPostMs = msUntilNextDiscordPollPost(new Date(nowMs));
+		const current = result.current;
+		const best = result.best;
+		const isPollBetterAfterSwap = activityWindowArp(best, "discordPoll", siteState, nowMs) > activityWindowArp(current, "discordPoll", siteState, nowMs);
+		const plan = best === void 0 ? void 0 : planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs);
+		const slot = discordPollSlot({
+			needsSwap,
+			waitMs,
+			nextPostMs,
+			isPollBetterAfterSwap,
+			canNowEquipHelpPoll: Boolean(best && plan && isImmediateDiscordUpgrade(plan, best))
+		});
+		const currentBonus = comboBonusForActivity(current, "discordPoll");
+		const bestBonus = comboBonusForActivity(best, "discordPoll");
+		let phase = "other";
+		if (slot === "afterFull" || slot === "afterNow") phase = "after";
+		else if (slot === "before") phase = "before";
+		const bonus = slot === "other" ? currentBonus : bonusForActivityPhase(phase, currentBonus, bestBonus);
+		const chain = slot === "afterFull" || slot === "afterNow" ? "after" : "before";
+		const reasons = discordPollTodoReasons(slot);
+		const todo = {
+			text: discordPollTodoText({
+				slot,
+				bonus,
+				nextPostMs
+			}),
+			urgency: actionUrgency({
+				kind: slot === "afterFull" ? "schedule" : "action",
+				readyAtMs: slot === "afterFull" ? waitMs : 0,
+				durationMs: 0,
+				deadlineMs: nextPostMs,
+				arp: BASE_ACTIVITY.discordPollBase + bonus,
+				chain
+			})
+		};
+		if (reasons) todo.reasons = reasons;
+		if (slot !== "afterFull" && nextPostMs <= 72e5) todo.tone = "warn";
+		return {
+			slot,
+			todo
+		};
+	}
+	function actionTodoToTask(todo, id) {
+		const isCaution = todo.kind === "caution";
+		const urgency = todo.urgency;
+		let kind;
+		if (isCaution) kind = "caution";
+		else if (urgency?.kind === void 0) kind = todo.tone === "muted" && !todo.loadout ? "info" : "action";
+		else kind = urgency.kind;
+		const task = {
+			id,
+			kind,
+			value: {},
+			timing: {
+				readyAtMs: urgency?.readyAtMs ?? 0,
+				durationMs: urgency?.durationMs ?? 0
+			},
+			constraints: {},
+			display: { text: todo.text }
+		};
+		if (urgency?.arp !== void 0) task.value.arp = urgency.arp;
+		if (urgency?.deadlineMs !== void 0) task.timing.deadlineMs = urgency.deadlineMs;
+		if (urgency?.chain !== void 0) task.constraints.chain = urgency.chain;
+		if (todo.startBattlePass === true) task.constraints.pinFirst = true;
+		if (todo.loadout !== void 0) task.display.loadout = todo.loadout;
+		if (todo.reasons !== void 0 && todo.reasons.length > 0) task.display.reasons = todo.reasons;
+		if (todo.tone !== void 0) task.display.tone = todo.tone;
+		const action = resolveAction(todo);
+		if (action !== void 0) task.action = action;
+		return task;
+	}
+	function resolveAction(todo) {
+		if (todo.equipCombo !== void 0) return {
+			type: "equip",
+			combo: todo.equipCombo
+		};
+		if (todo.startBattlePass === true) {
+			const action = { type: "startBattlePass" };
+			if (todo.openHref !== void 0) {
+				action.openHref = todo.openHref;
+				if (todo.openHrefLabel !== void 0) action.openHrefLabel = todo.openHrefLabel;
+			}
+			return action;
+		}
+		if (todo.claimBattlePass === true) return {
+			type: "claimBattlePass",
+			...todo.claimBattlePassSkipArp === true && { skipArp: true }
+		};
+		if (todo.openTwitchStream === true) return { type: "openTwitchStream" };
+		if (todo.upgradeInstanceId !== void 0) return {
+			type: "upgrade",
+			instanceId: todo.upgradeInstanceId
+		};
+		if (todo.openHref !== void 0) return {
+			type: "openHref",
+			href: todo.openHref,
+			...todo.openHrefLabel !== void 0 && { label: todo.openHrefLabel },
+			...todo.visitInBackground === true && { visitInBackground: true }
+		};
+	}
+	function taskToActionTodo(task) {
+		const todo = { text: task.display.text };
+		if (task.kind === "caution") todo.kind = "caution";
+		if (task.display.loadout !== void 0) todo.loadout = task.display.loadout;
+		if (task.display.reasons !== void 0 && task.display.reasons.length > 0) todo.reasons = task.display.reasons;
+		if (task.display.tone !== void 0) todo.tone = task.display.tone;
+		if (task.action !== void 0) applyAction(todo, task.action);
+		if (task.kind !== "caution") {
+			const urgency = {
+				kind: task.kind,
+				readyAtMs: task.timing.readyAtMs,
+				durationMs: task.timing.durationMs
+			};
+			if (task.timing.deadlineMs !== void 0) urgency.deadlineMs = task.timing.deadlineMs;
+			if (task.value.arp !== void 0) urgency.arp = task.value.arp;
+			if (task.constraints.chain !== void 0) urgency.chain = task.constraints.chain;
+			todo.urgency = urgency;
+		}
+		return todo;
+	}
+	function applyAction(todo, action) {
+		switch (action.type) {
+			case "equip":
+				todo.equipCombo = action.combo;
+				break;
+			case "claimBattlePass":
+				todo.claimBattlePass = true;
+				if (action.skipArp === true) todo.claimBattlePassSkipArp = true;
+				break;
+			case "startBattlePass":
+				todo.startBattlePass = true;
+				if (action.openHref !== void 0) {
+					todo.openHref = action.openHref;
+					if (action.openHrefLabel !== void 0) todo.openHrefLabel = action.openHrefLabel;
+				}
+				break;
+			case "openTwitchStream":
+				todo.openTwitchStream = true;
+				break;
+			case "upgrade":
+				todo.upgradeInstanceId = action.instanceId;
+				break;
+			case "openHref":
+				todo.openHref = action.href;
+				if (action.label !== void 0) todo.openHrefLabel = action.label;
+				if (action.visitInBackground === true) todo.visitInBackground = true;
+		}
+	}
+	function provideActivities(context) {
+		const { sequenced } = context;
+		return [
+			...sequenced.beforeSwap,
+			...sequenced.afterNow,
+			...sequenced.afterSwap,
+			...sequenced.other
+		].map((todo, index) => actionTodoToTask(todo, `activity:${String(index)}`));
+	}
+	function provideBattlePass(context) {
+		const candidates = [];
+		const startTodos = [];
+		pushStartBattlePassTodo(startTodos, context.siteState);
+		for (const todo of startTodos) candidates.push(actionTodoToTask(todo, "bp:start"));
+		const claimTodos = [];
+		if (context.shouldDeferBattlePassClaim) pushBattlePassTodo(claimTodos, context.siteState, {
+			ownsAllArp: context.hasOwnedAllArp,
+			hasAllArpEquipped: false,
+			afterAllArpEquipped: context.allArpSchedule.hasScheduledAllArp,
+			allArpReadyAtMs: context.allArpSchedule.readyAtMs,
+			nowMs: context.nowMs
+		});
+		else pushBattlePassTodo(claimTodos, context.siteState, {
+			ownsAllArp: context.hasOwnedAllArp,
+			hasAllArpEquipped: context.hasAllArpEquipped,
+			seasonEndsBeforeAllArp: context.hasOwnedAllArp && !context.hasAllArpEquipped,
+			nowMs: context.nowMs
+		});
+		for (const [index, todo] of claimTodos.entries()) candidates.push(actionTodoToTask(todo, `bp:claim:${String(index)}`));
+		return candidates;
+	}
+	function pushMarketplaceDiscountPriorityCaution(todos, result) {
+		const marketPriority = result.marketplaceDiscountPriority;
+		if (!marketPriority?.pending || marketPriority.arpDelta <= 0) return;
+		const lossReasons = formatArpLossBreakdownLines$1((marketPriority.arpLossLines ?? []).filter((line) => line.delta > 0).slice(0, 5)).map((text) => ({ text }));
+		todos.push({
+			kind: "caution",
+			tone: "warn",
+			text: `Marketplace discount prioritization: ~${String(marketPriority.arpDelta)} ARP left on the table vs ARP-optimal gear this lock`,
+			reasons: [...lossReasons, { text: "Delay Steam Quests until after discount gear is on when possible; finish non-delayable dailies listed before the swap" }]
+		});
+	}
+	function doesPlanNeedFreeSlot(context) {
+		return context.isNeedsSwap || context.allArpSchedule.hasScheduledAllArp || context.result.deferredAllArp !== void 0 || context.result.deferredSteam !== void 0;
+	}
+	function provideCautions(context) {
+		const candidates = [];
+		if (hasElapsedShowroomLock(context.settings, context.result.slotLocks, context.nowMs) && doesPlanNeedFreeSlot(context)) {
+			const areActionsOn = areAccountActionsEnabled(context.settings);
+			candidates.push(actionTodoToTask({
+				kind: "caution",
+				tone: "warn",
+				text: "24h lock still showing after the timer hit 0",
+				reasons: [{ text: areActionsOn ? `Auto-unstick didn't clear it. ${STUCK_SLOT_LOCK_HINT}` : `Enable Account actions to auto-unstick, or ${STUCK_SLOT_LOCK_HINT}` }]
+			}, "caution:stuckLock"));
+		}
+		const mpTodos = [];
+		pushMarketplaceDiscountPriorityCaution(mpTodos, context.result);
+		for (const todo of mpTodos) candidates.push(actionTodoToTask(todo, "caution:marketplaceDiscount"));
+		return candidates;
+	}
+	function provideDiscordPoll(context) {
+		const { discord } = context;
+		if (!discord) return [];
+		return [actionTodoToTask(discord.todo, "discord:poll")];
+	}
+	function appendSwapOrPlanEquipTodos(pushEquipCandidate, context) {
+		const { result, settings, siteState, best, current, isMatchingLoadout, isLocked, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, beforeSwapCount, nowMs } = context;
+		if (best && isNeedsSwap) {
+			const swap = buildSwapEquipTodos({
+				best,
+				current,
+				settings,
+				siteState,
+				isLocked,
+				waitMs,
+				beforeSwapCount,
+				upgrades: result.upgrades,
+				isPreloadNextUtcDay: result.preloadNextUtcDay === true,
+				nowMs,
+				...result.slotLocks && { slotLocks: result.slotLocks },
+				...result.deferredSteam && { deferredSteam: result.deferredSteam }
+			});
+			for (const todo of swap.immediate) pushEquipCandidate(todo, "swapNow");
+			for (const todo of swap.later) pushEquipCandidate(todo, "swapLater");
+			return;
+		}
+		const equipTodos = [];
+		pushEquipPlanTodos(equipTodos, {
+			best,
+			siteState,
+			isMatchingLoadout,
+			isLocked,
+			waitMs,
+			hasOwnedAllArp,
+			hasAllArpEquipped,
+			upgrades: result.upgrades
+		});
+		for (const todo of equipTodos) pushEquipCandidate(todo, "plan");
+	}
+	function provideEquip(context) {
+		const candidates = [];
+		const { result, settings, siteState, best, isLocked, plan, waitMs, isNeedsSwap, hasAllArpEquipped, hasOwnedAllArp, shouldDeferBattlePassClaim, hasPlannedAllArp, allArpSchedule, nowMs } = context;
+		let equipTodoIndex = 0;
+		function pushEquipCandidate(todo, label) {
+			candidates.push(actionTodoToTask(todo, `equip:${label}:${String(equipTodoIndex++)}`));
+		}
+		const lockedCeTodos = [];
+		pushLockedCommunityAllArpTodos(lockedCeTodos, {
+			siteState,
+			isLocked,
+			waitMs,
+			hasOwnedAllArp,
+			hasAllArpEquipped,
+			nowMs
+		});
+		const hasLockedCeAllArp = lockedCeTodos.some((todo) => todo.tone === "warn");
+		for (const todo of lockedCeTodos) pushEquipCandidate(todo, "lockedCe");
+		appendSwapOrPlanEquipTodos(pushEquipCandidate, context);
+		const guardTodos = [];
+		pushAllArpGuardTodos(guardTodos, siteState, {
+			ownsAllArp: hasOwnedAllArp,
+			hasAllArpEquipped,
+			isLocked,
+			deferBattlePassClaims: shouldDeferBattlePassClaim,
+			hasPlannedAllArp,
+			hasDeferredAllArp: result.deferredAllArp !== void 0,
+			hasScheduledAllArp: allArpSchedule.hasScheduledAllArp || hasLockedCeAllArp,
+			allArpLoadout: result.allArpLoadout
+		});
+		for (const todo of guardTodos) pushEquipCandidate(todo, "guard");
+		if (result.deferredFlats && result.deferredFlats.artifacts.length > 0) pushEquipCandidate(deferredFlatsTodo(result.deferredFlats, siteState, nowMs), "deferredFlats");
+		if (result.deferredSteam && !shouldFoldDeferredSteam(best, result.deferredSteam, isNeedsSwap)) pushEquipCandidate(deferredSteamTodo(result.deferredSteam, siteState, nowMs), "deferredSteam");
+		const scheduledTodos = [];
+		pushScheduledAllArpTodos(scheduledTodos, result, settings, siteState, plan, isNeedsSwap, allArpSchedule.shouldAddEquipTodo, nowMs);
+		for (const todo of scheduledTodos) pushEquipCandidate(todo, "scheduledAllArp");
+		return candidates;
+	}
+	function isCautionTodo(todo) {
+		return todo.kind === "caution";
+	}
+	function computePlanContext(result, settings, siteState, nowMs) {
+		const best = result.best;
+		const current = result.current;
+		const isMatchingLoadout = isSameLoadout(best?.artifacts, current?.artifacts);
+		const isLocked = hasAnySlotOnCooldown({
+			...current !== void 0 && { current },
+			...result.slotLocks !== void 0 && { slotLocks: result.slotLocks }
+		});
+		const plan = best ? planLoadoutChanges(best.artifacts, current, settings, result.slotLocks, nowMs) : void 0;
+		const waitMs = plan?.waitMs ?? maxSlotCooldownMs(settings, current, result.slotLocks, nowMs);
+		const isNeedsSwap = Boolean(best && !isMatchingLoadout);
+		const hasAllArpEquipped = result.hasAllArpEquipped === true || (current?.allArpPct ?? 0) > 0;
+		const hasOwnedAllArp = result.hasAllArpOwned === true || hasAllArpEquipped || (result.allArpLoadout?.allArpPct ?? 0) > 0 || (best?.allArpPct ?? 0) > 0 || result.alternatives.some((combo) => combo.allArpPct > 0);
+		const shouldDeferBattlePassClaim = result.deferBattlePassClaims === true;
+		const hasPlannedAllArp = (best?.allArpPct ?? 0) > 0;
+		const communityEvent = siteState.communityEvent;
+		const allArpSchedule = battlePassAllArpSchedule({
+			result,
+			plan,
+			isNeedsSwap,
+			settings,
+			waitMs,
+			hasPlannedAllArp,
+			shouldDeferBattlePassClaim,
+			nowMs,
+			hasCePersonalAllArpHold: hasOwnedAllArp && !hasAllArpEquipped && communityEvent !== void 0 && canEarnCommunityEventArp(communityEvent) && breakDownCommunityEventPending(communityEvent).waitingPersonalArp > 0
+		});
+		const sequenced = buildSequencedActivityTodos(result, settings, siteState, {
+			needsSwap: isNeedsSwap,
+			waitMs,
+			nowMs
+		});
+		const discord = buildDiscordPollAction({
+			result,
+			settings,
+			siteState,
+			needsSwap: isNeedsSwap,
+			waitMs,
+			nowMs
+		});
+		return {
+			result,
+			settings,
+			siteState,
+			nowMs,
+			best,
+			current,
+			isMatchingLoadout,
+			isLocked,
+			plan,
+			waitMs,
+			isNeedsSwap,
+			hasAllArpEquipped,
+			hasOwnedAllArp,
+			shouldDeferBattlePassClaim,
+			hasPlannedAllArp,
+			allArpSchedule,
+			sequenced,
+			discord,
+			beforeSwapCount: sequenced.beforeSwap.length + (discord?.slot === "before" ? 1 : 0)
+		};
+	}
+	function isEquipChainTask(task) {
+		return task.constraints.chain === "equip" || task.action?.type === "equip";
+	}
+	function wireEquipConstraints(candidates) {
+		const equipTasks = candidates.filter((task) => isEquipChainTask(task));
+		if (equipTasks.length === 0) return candidates;
+		const allEquipIds = equipTasks.map((task) => task.id);
+		return candidates.map((task) => {
+			if (task.constraints.chain === "before") return {
+				...task,
+				constraints: {
+					...task.constraints,
+					before: [...task.constraints.before ?? [], ...allEquipIds]
+				}
+			};
+			if (task.constraints.chain === "after") {
+				const readyBy = task.timing.readyAtMs;
+				const relevantEquipIds = equipTasks.filter((equip) => equip.timing.readyAtMs <= readyBy).map((equip) => equip.id);
+				if (relevantEquipIds.length === 0) return task;
+				return {
+					...task,
+					constraints: {
+						...task.constraints,
+						after: [...task.constraints.after ?? [], ...relevantEquipIds]
+					}
+				};
+			}
+			return task;
+		});
+	}
+	function buildPlanInternal(result, settings, siteState, nowMs) {
+		const context = computePlanContext(result, settings, siteState, nowMs);
+		const { ordered, trace } = rank(wireEquipConstraints(PLAN_PROVIDERS.flatMap((provider) => provider(context))), lifetimeArpPolicy);
+		debugRankTrace({
+			ordered,
+			trace
+		});
+		const todos = ordered.map((task) => taskToActionTodo(task));
+		if (todos.length === 0) return {
+			todos: [EMPTY_TODO],
+			trace
+		};
+		return {
+			todos,
+			trace
+		};
+	}
+	function buildActionPlanDetailed(result, settings, siteState, nowMs = Date.now()) {
+		return buildPlanInternal(result, settings, siteState, nowMs);
+	}
+	function isKeepingCurrentLoadout(todos) {
+		return todos.find((todo) => !isCautionTodo(todo))?.urgency?.chain !== "equip";
+	}
+	function formatSigned(value) {
+		return value < 0 ? `−${Math.abs(value)}` : `+${value}`;
+	}
+	function formatPct(value) {
+		const pct = value * 100;
+		const abs = Math.abs(pct);
+		const rounded = Number.isSafeInteger(abs) ? String(abs) : abs.toFixed(1);
+		return `${pct < 0 ? "−" : "+"}${rounded}%`;
+	}
+	function describeNumericEffect(type, value) {
+		switch (type) {
+			case ArtifactEffectType.SteamQuests: return { effect: `${formatSigned(value)} Steam Quests ARP` };
+			case ArtifactEffectType.WatchTwitch: {
+				const cap = BASE_ACTIVITY.watchTwitchBasePerDay + value;
+				return {
+					effect: `${formatSigned(value)} Watch Twitch ARP`,
+					detail: `Raises the daily Twitch cap to ${cap} (1 ARP/min).`
+				};
+			}
+			case ArtifactEffectType.DailyCalendar: return { effect: `${formatSigned(value)} Daily Calendar ARP` };
+			case ArtifactEffectType.TimeOnSite: return { effect: `${formatSigned(value)} Time on Site ARP` };
+			case ArtifactEffectType.DiscordPoll: return { effect: `${formatSigned(value)} Discord Poll ARP` };
+			case ArtifactEffectType.MarketDiscountPct: return { effect: `${Math.round(Math.abs(value) * 100)}% Game Vault / marketplace discount` };
+			case ArtifactEffectType.AllArpPct: return {
+				effect: `${formatPct(value)} All ARP`,
+				detail: value > 0 ? "Multiplies ARP from activities and claims while equipped." : "Reduces All ARP while this is equipped."
+			};
+			case ArtifactEffectType.CommunityPlaytimePct: return { effect: `${formatPct(value)} Community Event playtime` };
+			default: return { effect: "No ARP bonus" };
+		}
+	}
+	function describeDefinitionEffect(definition, tier) {
+		const raw = definition.effects[tier];
+		if (definition.effectType === ArtifactEffectType.UsernameColor) return { effect: typeof raw === "string" && raw.length > 0 ? `Username color: ${raw}` : "Username color" };
+		if (definition.effectType === ArtifactEffectType.None) return { effect: "No ARP bonus" };
+		return typeof raw === "number" ? describeNumericEffect(definition.effectType, raw) : { effect: "No ARP bonus" };
+	}
+	function describeSetEffects(set) {
+		return set.effects.map((effect) => {
+			return effect.unit === "cosmetic" ? "username color" : describeNumericEffect(effect.type, effect.value).effect;
+		}).join(", ");
+	}
+	function artifactSetForFamily(familyId) {
+		return ARTIFACT_SETS.find((set) => set.unconfirmed !== true && set.memberIds.includes(familyId));
+	}
+	function artifactTipCopy(definition, tier, displayName) {
+		const described = describeDefinitionEffect(definition, tier);
+		const set = artifactSetForFamily(definition.id);
+		const copy = {
+			title: displayName,
+			meta: `${definition.category} · ${TIER_LABELS[tier]}`,
+			effect: described.effect
+		};
+		if (described.detail) copy.detail = described.detail;
+		if (set) copy.setBonus = `Set: ${set.name} — ${describeSetEffects(set)} when all 3 are equipped`;
+		return copy;
+	}
+	function artifactTipSpan(copy, visibleName) {
+		const detailAttribute = copy.detail ? ` data-tip-detail="${escapeHtml(copy.detail)}"` : "";
+		const bonusAttribute = copy.setBonus ? ` data-tip-set="${escapeHtml(copy.setBonus)}"` : "";
+		const aria = [
+			copy.title,
+			copy.meta,
+			copy.effect,
+			copy.detail,
+			copy.setBonus
+		].filter((part) => Boolean(part)).join(". ");
+		return `<span class="ao-artifact-tip" data-tip-title="${escapeHtml(copy.title)}" data-tip-meta="${escapeHtml(copy.meta)}" data-tip-effect="${escapeHtml(copy.effect)}"${detailAttribute}${bonusAttribute} aria-label="${escapeHtml(aria)}">${escapeHtml(visibleName)}</span>`;
+	}
+	function nextArtifactNameMatch(text, entries) {
+		let match;
+		for (const entry of entries) {
+			const index = text.indexOf(entry.name);
+			if (index === -1) continue;
+			if (!match || index < match.index || index === match.index && entry.name.length > match.entry.name.length) match = {
+				index,
+				entry
+			};
+		}
+		return match;
+	}
+	function wrapArtifactNames(text) {
+		const entries = listArtifactNameEntries();
+		let remaining = text;
+		let html = "";
+		while (remaining.length > 0) {
+			const match = nextArtifactNameMatch(remaining, entries);
+			if (!match) {
+				html += escapeHtml(remaining);
+				break;
+			}
+			html += escapeHtml(remaining.slice(0, match.index));
+			const name = remaining.slice(match.index, match.index + match.entry.name.length);
+			html += artifactTipSpan(artifactTipCopy(match.entry.definition, match.entry.tier, name), name);
+			remaining = remaining.slice(match.index + match.entry.name.length);
+		}
+		return html;
+	}
+	function ensureArtifactTipFloat() {
+		ensureOptimizerStyles();
+		let tip = document.querySelector(`#${ARTIFACT_TIP_ID}`);
+		if (tip) return tip;
+		tip = document.createElement("div");
+		tip.id = ARTIFACT_TIP_ID;
+		tip.setAttribute("role", "tooltip");
+		tip.hidden = true;
+		document.body.append(tip);
+		return tip;
+	}
+	function hideArtifactTip() {
+		const tip = document.querySelector(`#${ARTIFACT_TIP_ID}`);
+		if (!tip) return;
+		tip.hidden = true;
+		tip.replaceChildren();
+	}
+	function renderTipFloat(copy) {
+		const detail = copy.detail ? `<div class="ao-artifact-tip-detail">${escapeHtml(copy.detail)}</div>` : "";
+		const bonusHtml = copy.setBonus ? `<div class="ao-artifact-tip-set">${escapeHtml(copy.setBonus)}</div>` : "";
+		return `
+    <div class="ao-artifact-tip-name">${escapeHtml(copy.title)}</div>
+    <div class="ao-artifact-tip-meta">${escapeHtml(copy.meta)}</div>
+    <div class="ao-artifact-tip-effect">${escapeHtml(copy.effect)}</div>
+    ${detail}
+    ${bonusHtml}
+  `;
+	}
+	function showArtifactTip(trigger) {
+		const title = trigger.dataset.tipTitle;
+		const meta = trigger.dataset.tipMeta;
+		const effect = trigger.dataset.tipEffect;
+		if (!title || !meta || !effect) return;
+		const tip = ensureArtifactTipFloat();
+		tip.innerHTML = renderTipFloat({
+			title,
+			meta,
+			effect,
+			...trigger.dataset.tipDetail && { detail: trigger.dataset.tipDetail },
+			...trigger.dataset.tipSet && { setBonus: trigger.dataset.tipSet }
+		});
+		tip.hidden = false;
+		const gap = 8;
+		const rect = trigger.getBoundingClientRect();
+		const tipRect = tip.getBoundingClientRect();
+		let top = rect.bottom + gap;
+		let left = rect.left;
+		if (top + tipRect.height > window.innerHeight - gap) top = rect.top - tipRect.height - gap;
+		if (left + tipRect.width > window.innerWidth - gap) left = window.innerWidth - tipRect.width - gap;
+		if (left < gap) left = gap;
+		if (top < gap) top = gap;
+		tip.style.top = `${top}px`;
+		tip.style.left = `${left}px`;
+	}
+	function tipTriggerFrom(target) {
+		if (!(target instanceof Element)) return;
+		const trigger = target.closest(".ao-artifact-tip");
+		return trigger instanceof HTMLElement ? trigger : void 0;
+	}
+	function bindWindowTipDismiss() {
+		if (document.documentElement.dataset.aoTipWatch === "1") return;
+		document.documentElement.dataset.aoTipWatch = "1";
+		window.addEventListener("scroll", hideArtifactTip, { capture: true });
+		window.addEventListener("resize", hideArtifactTip);
+		document.addEventListener("keydown", (event) => {
+			if (event.key === "Escape") hideArtifactTip();
+		});
+	}
+	function bindArtifactTips(root) {
+		if (boundTipRoots.has(root)) return;
+		boundTipRoots.add(root);
+		bindWindowTipDismiss();
+		root.addEventListener("pointerover", (event) => {
+			if (!(event instanceof PointerEvent)) return;
+			const trigger = tipTriggerFrom(event.target ?? void 0);
+			if (trigger) showArtifactTip(trigger);
+		});
+		root.addEventListener("pointerout", (event) => {
+			if (!(event instanceof PointerEvent)) return;
+			const from = tipTriggerFrom(event.target ?? void 0);
+			const to = tipTriggerFrom(event.relatedTarget ?? void 0);
+			if (from && from !== to) hideArtifactTip();
+		});
+	}
+	function actionTodoToneClass(tone) {
+		if (tone === "warn") return " ao-todo-warn";
+		return tone === "muted" ? " ao-todo-muted" : "";
+	}
+	function renderActionTodoBody(todo) {
+		const parts = [`<span class="ao-todo-headline">${wrapArtifactNames(todo.text)}</span>`];
+		if (todo.loadout) parts.push(`<span class="ao-todo-loadout">${wrapArtifactNames(todo.loadout)}</span>`);
+		if (todo.reasons && todo.reasons.length > 0) {
+			const items = todo.reasons.map((reason) => {
+				const detail = reason.detail ? `<div class="ao-todo-reason-detail">${wrapArtifactNames(reason.detail)}</div>` : "";
+				return `<li><div class="ao-todo-reason-text">${wrapArtifactNames(reason.text)}</div>${detail}</li>`;
+			}).join("");
+			parts.push(`<ul class="ao-todo-reasons">${items}</ul>`);
+		}
+		return parts.join("");
+	}
+	function renderAccountTodoButton(todo) {
+		if (todo.equipCombo) {
+			const label = todo.equipCombo === "allArp" ? "Equip All-ARP%" : "Equip";
+			return `<button type="button" class="ao-equip-btn" data-equip="${todo.equipCombo}">${label}</button>`;
+		}
+		if (todo.upgradeInstanceId !== void 0) return `<button type="button" class="ao-upgrade-btn" data-id="${String(todo.upgradeInstanceId)}">Upgrade</button>`;
+		if (todo.startBattlePass === true) return "<button type=\"button\" class=\"ao-start-bp-btn\">Start Battle Pass</button>";
+		if (todo.claimBattlePass === true) return `<button type="button" class="ao-claim-btn"${todo.claimBattlePassSkipArp === true ? " data-skip-arp=\"1\"" : ""}>${battlePassClaimButtonLabel(todo.claimBattlePassSkipArp === true)}</button>`;
+		return "";
+	}
+	function renderTodoActionButton(todo, options = {}) {
+		if (todo.openTwitchStream === true) return "<button type=\"button\" class=\"ao-twitch-btn\">Open stream</button>";
+		if (todo.startBattlePass === true && options.allowAccountActions === true) return renderAccountTodoButton(todo);
+		if (todo.openHref) {
+			const visit = todo.visitInBackground === true ? " data-visit=\"1\"" : "";
+			const label = todo.openHrefLabel ?? "Open";
+			return `<button type="button" class="ao-ach-open-btn" data-href="${escapeHtml(todo.openHref)}"${visit}>${escapeHtml(label)}</button>`;
+		}
+		return options.allowAccountActions === true ? renderAccountTodoButton(todo) : "";
+	}
+	function renderActionPlanContents(todos, options = {}) {
+		const cautions = todos.filter((todo) => isCautionTodo(todo));
+		const steps = todos.filter((todo) => !isCautionTodo(todo));
+		const cautionHtml = cautions.map((todo) => {
+			return `<div class="ao-caution${actionTodoToneClass(todo.tone)}" role="note">${renderActionTodoBody(todo)}</div>`;
+		}).join("");
+		const items = steps.map((todo, index) => {
+			return `<li class="ao-todo-item${actionTodoToneClass(todo.tone)}"><span class="ao-todo-index">${String(index + 1)}.</span><div class="ao-todo-text">${renderActionTodoBody(todo)}</div>${renderTodoActionButton(todo, options)}</li>`;
+		}).join("");
+		const listHtml = steps.length > 0 ? `<ul class="ao-todo-list">${items}</ul>` : "";
+		return `
+    <div class="ao-heading">${escapeHtml(options.heading ?? "What to do")}</div>
+    ${cautionHtml}
+    ${listHtml}
+  `;
+	}
+	function truncateHeadline(text, max = 72) {
+		const trimmed = text.trim();
+		return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
+	}
+	function readyAtMsFromReasons(reasons, todo) {
+		const readyToken = reasons.find((reason) => reason.startsWith("readyAt:"));
+		return readyToken ? Number(readyToken.slice(8)) : todo?.urgency?.readyAtMs;
+	}
+	function explainSchedule(readyAtMs) {
+		return readyAtMs !== void 0 && readyAtMs > 0 ? `Waiting — ready in ${formatMs(readyAtMs)}` : "Scheduled for later";
+	}
+	function explainTiming(reasons, todo) {
+		const readyAtMs = readyAtMsFromReasons(reasons, todo);
+		if (reasons.includes("kind:schedule") || readyAtMs !== void 0 && readyAtMs > 0) return explainSchedule(readyAtMs);
+		if (readyAtMs === 0 || reasons.includes("kind:action")) return "Ready now";
+		if (reasons.includes("kind:info")) return "Informational";
+	}
+	function explainChainPosition(reasons) {
+		if (reasons.includes("chain:before")) return "Before the loadout swap";
+		if (reasons.includes("chain:equip")) return "Loadout swap step";
+		if (reasons.includes("chain:after")) return "After the loadout swap";
+	}
+	function explainPredecessors(reasons, headlinesByTaskId) {
+		const parts = [];
+		for (const reason of reasons) {
+			if (!reason.startsWith("after:")) continue;
+			const predecessor = headlinesByTaskId.get(reason.slice(6));
+			parts.push(predecessor ? `After “${truncateHeadline(predecessor, 40)}”` : "After an earlier step");
+		}
+		return parts;
+	}
+	function explainArpStake(reasons) {
+		const arpToken = reasons.find((reason) => reason.startsWith("arp:"));
+		if (!arpToken) return;
+		const arp = Number(arpToken.slice(4));
+		return Number.isFinite(arp) && arp > 0 ? `~${String(Math.round(arp))} ARP at stake` : void 0;
+	}
+	function explainDecidedBy(reasons) {
+		const decidedBy = reasons.find((reason) => reason.startsWith("decidedBy:"))?.slice(10);
+		return decidedBy ? DECIDED_BY_PHRASE[decidedBy] : void 0;
+	}
+	function pushPhrase(parts, phrase) {
+		if (phrase) parts.push(phrase);
+	}
+	function explainRankDecision(decision, todo, headlinesByTaskId) {
+		const reasons = decision.reasons;
+		if (todo?.kind === "caution" || reasons.includes("kind:caution")) return "Warning — shown above the numbered steps";
+		const parts = [];
+		if (reasons.includes("pinFirst")) parts.push("First — do this before anything else");
+		pushPhrase(parts, explainTiming(reasons, todo));
+		pushPhrase(parts, explainChainPosition(reasons));
+		parts.push(...explainPredecessors(reasons, headlinesByTaskId));
+		pushPhrase(parts, explainArpStake(reasons));
+		pushPhrase(parts, explainDecidedBy(reasons));
+		if (reasons.includes("constraintCycle")) parts.push("Dependency loop broken by ARP rules");
+		const unique = [...new Set(parts.filter((part) => part.length > 0))];
+		return unique.length > 0 ? unique.join(" · ") : "Ranked by lifetime ARP rules";
+	}
+	function renderRankTrace(trace, todos) {
+		if (trace.length === 0) return "";
+		const headlinesByTaskId = new Map();
+		for (const [index, decision] of trace.entries()) {
+			const todo = todos[index];
+			headlinesByTaskId.set(decision.taskId, todo?.text ?? decision.taskId);
+		}
+		return `
+    <details class="ao-status-details ao-rank-trace">
+      <summary class="ao-muted">Why this order?</summary>
+      <ul class="ao-todo-list ao-trace-list">${trace.map((decision, index) => {
+			const todo = todos[index];
+			const headline = truncateHeadline(todo?.text ?? decision.taskId);
+			const why = explainRankDecision(decision, todo, headlinesByTaskId);
+			return `<li class="ao-trace-item"><span class="ao-todo-index">${String(index + 1)}.</span><div class="ao-todo-text"><span class="ao-todo-headline">${wrapArtifactNames(headline)}</span><div class="ao-todo-reason-detail">${escapeHtml(why)}</div></div></li>`;
+		}).join("")}</ul>
+    </details>
+  `;
+	}
+	function renderActionPlan(todos, options = {}) {
+		const traceHtml = options.trace ? renderRankTrace(options.trace, todos) : "";
+		return `<div id="ao-action-plan">${renderActionPlanContents(todos, options)}${traceHtml}</div>`;
+	}
 	function linkUsername(snapshot) {
 		try {
 			return readPageUsername() ?? snapshot?.username;
@@ -12176,1216 +11852,849 @@
 			relayPostsAbortReason: ""
 		});
 	}
-	function delay$1(ms) {
-		return new Promise((resolve) => {
-			setTimeout(resolve, ms);
+	function isFilterMode(value) {
+		return typeof value === "string" && FILTER_MODES.has(value);
+	}
+	function isSettingsRecord(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function filterModeFromSaved(parsed, modeKey, legacyHideKey, fallback) {
+		if (isFilterMode(parsed[modeKey])) return parsed[modeKey];
+		const legacyHide = parsed[legacyHideKey];
+		if (typeof legacyHide === "boolean") return legacyHide ? "hide" : "off";
+		return fallback;
+	}
+	async function getSettings() {
+		const savedSettings = await _GM.getValue("filterSettings");
+		const settings = { ...defaultSettings };
+		if (!savedSettings) return settings;
+		try {
+			const parsedUnknown = typeof savedSettings === "string" ? JSON.parse(savedSettings) : savedSettings;
+			if (!isSettingsRecord(parsedUnknown)) return settings;
+			const parsed = parsedUnknown;
+			settings.higherTier = filterModeFromSaved(parsed, "higherTier", "hideTierRestricted", defaultSettings.higherTier);
+			settings.outOfStock = filterModeFromSaved(parsed, "outOfStock", "hideOutOfStock", defaultSettings.outOfStock);
+			settings.claimed = filterModeFromSaved(parsed, "claimed", "hideClaimed", defaultSettings.claimed);
+			settings.closedGiveaways = filterModeFromSaved(parsed, "closedGiveaways", "hideClosedGiveaways", defaultSettings.closedGiveaways);
+			settings.enteredGiveaways = isFilterMode(parsed.enteredGiveaways) ? parsed.enteredGiveaways : defaultSettings.enteredGiveaways;
+			if (typeof parsed.autoSyncTier === "boolean") settings.autoSyncTier = parsed.autoSyncTier;
+			if (parsed.userTier !== void 0) {
+				const tierValue = Number(parsed.userTier);
+				if (!Number.isNaN(tierValue)) settings.userTier = tierValue;
+			}
+		} catch (error) {
+			console.error("Error parsing saved settings:", error);
+			return defaultSettings;
+		}
+		return settings;
+	}
+	async function saveSettings(settings) {
+		const newSettings = {
+			...await getSettings(),
+			...settings
+		};
+		await _GM.setValue("filterSettings", JSON.stringify(newSettings));
+	}
+	function extractTier(text) {
+		const match = /Tier\s*(\d+)/i.exec(text);
+		return match?.[1] ? Number(match[1]) : void 0;
+	}
+	function readPageUserTier() {
+		return readPageArpTier();
+	}
+	async function checkAndStoreTier() {
+		let userTier = readPageUserTier();
+		if (userTier === void 0 && document.readyState !== "complete") {
+			await new Promise((resolve) => {
+				window.addEventListener("load", () => {
+					resolve();
+				}, { once: true });
+			});
+			userTier = readPageUserTier();
+		}
+		if (userTier === void 0) return;
+		await saveSettings({ userTier });
+		console.log("Stored user tier:", userTier);
+	}
+	function isRecord$6(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function resolveAppVersion(override) {
+		if (override !== void 0 && override.length > 0) return override;
+		try {
+			const version = GM_info.script.version;
+			if (typeof version === "string" && version.length > 0) return version;
+		} catch {}
+		return "unknown";
+	}
+	function changedAtMs(iso) {
+		const ms = Date.parse(iso);
+		return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+	}
+	function cloneSlotCooldown(entry) {
+		const next = {
+			position: entry.position,
+			changedAt: entry.changedAt
+		};
+		if (entry.artifactInstanceId !== void 0) next.artifactInstanceId = entry.artifactInstanceId;
+		if (entry.estimated === true) next.estimated = true;
+		return next;
+	}
+	function pickSlotCooldown(local, imported) {
+		if (!local) return imported ? cloneSlotCooldown(imported) : void 0;
+		if (!imported) return cloneSlotCooldown(local);
+		const isLocalEstimated = local.estimated === true;
+		const isImportedEstimated = imported.estimated === true;
+		if (!isLocalEstimated && isImportedEstimated) return cloneSlotCooldown(local);
+		if (isLocalEstimated && !isImportedEstimated) return cloneSlotCooldown(imported);
+		return cloneSlotCooldown(changedAtMs(local.changedAt) <= changedAtMs(imported.changedAt) ? local : imported);
+	}
+	function mergeSlotCooldowns(local, imported) {
+		const result = [];
+		for (const position of SLOT_POSITIONS) {
+			const picked = pickSlotCooldown(local.find((entry) => entry.position === position), imported.find((entry) => entry.position === position));
+			if (picked) result.push(picked);
+		}
+		return result;
+	}
+	function laterString(a, b) {
+		if (a === void 0 || a.length === 0) return b !== void 0 && b.length > 0 ? b : void 0;
+		if (b === void 0 || b.length === 0) return a;
+		return a >= b ? a : b;
+	}
+	function maxFiniteNumber(a, b) {
+		if (a === void 0) return b;
+		if (b === void 0) return a;
+		return Math.max(a, b);
+	}
+	function firstNonEmptyString(preferred, fallback) {
+		if (preferred !== void 0 && preferred.length > 0) return preferred;
+		if (fallback !== void 0 && fallback.length > 0) return fallback;
+	}
+	function galleryIdForWinningDate(options) {
+		const { winningDate, localDate, localId, importedDate, importedId } = options;
+		if (winningDate !== void 0 && winningDate === localDate && localId !== void 0) return localId;
+		if (winningDate !== void 0 && winningDate === importedDate && importedId !== void 0) return importedId;
+		return maxFiniteNumber(localId, importedId);
+	}
+	function mergeCosmeticRotation(next, options) {
+		const localDate = options.local[options.dateKey];
+		const importedDate = options.imported[options.dateKey];
+		const winningDate = laterString(localDate, importedDate);
+		if (winningDate !== void 0) next[options.dateKey] = winningDate;
+		const galleryId = galleryIdForWinningDate({
+			winningDate,
+			localDate,
+			localId: options.local[options.galleryKey],
+			importedDate,
+			importedId: options.imported[options.galleryKey]
+		});
+		if (galleryId !== void 0) next[options.galleryKey] = galleryId;
+	}
+	function mergeRelayAbortFields(next, local, imported) {
+		const abortAt = laterString(local.relayPostsAbortedAt, imported.relayPostsAbortedAt);
+		if (abortAt === void 0) return;
+		next.relayPostsAbortedAt = abortAt;
+		let reason;
+		if (abortAt === local.relayPostsAbortedAt && local.relayPostsAbortReason !== void 0) reason = local.relayPostsAbortReason;
+		else if (abortAt === imported.relayPostsAbortedAt && imported.relayPostsAbortReason !== void 0) reason = imported.relayPostsAbortReason;
+		else reason = local.relayPostsAbortReason ?? imported.relayPostsAbortReason;
+		if (reason !== void 0 && reason.length > 0) next.relayPostsAbortReason = reason;
+	}
+	function assignLaterDates(next, local, imported) {
+		for (const key of ACHIEVEMENT_DATE_KEYS) {
+			const value = laterString(local[key], imported[key]);
+			if (value !== void 0) next[key] = value;
+		}
+	}
+	function assignMaxNumbers(next, local, imported) {
+		for (const key of ACHIEVEMENT_MAX_NUMBER_KEYS) {
+			const value = maxFiniteNumber(local[key], imported[key]);
+			if (value !== void 0) next[key] = value;
+		}
+	}
+	function assignPathUnions(next, local, imported) {
+		for (const key of ACHIEVEMENT_PATH_KEYS) {
+			const merged = appendVisitedPaths(local[key], imported[key] ?? []);
+			if (merged.length > 0) next[key] = merged;
+		}
+	}
+	function mergeAchievementCooldowns(local, imported) {
+		const next = {};
+		assignLaterDates(next, local, imported);
+		assignMaxNumbers(next, local, imported);
+		assignPathUnions(next, local, imported);
+		mergeCosmeticRotation(next, {
+			dateKey: "borderRotatedDate",
+			galleryKey: "borderGalleryId",
+			local,
+			imported
+		});
+		mergeCosmeticRotation(next, {
+			dateKey: "avatarRotatedDate",
+			galleryKey: "avatarGalleryId",
+			local,
+			imported
+		});
+		const pending = firstNonEmptyString(local.relayPendingDeleteId, imported.relayPendingDeleteId);
+		if (pending !== void 0) next.relayPendingDeleteId = pending;
+		mergeRelayAbortFields(next, local, imported);
+		return next;
+	}
+	function isSlotCooldownEntry(value) {
+		if (!isRecord$6(value)) return false;
+		const position = value.position;
+		return SLOT_POSITIONS.has(position) && typeof value.changedAt === "string" && value.changedAt.length > 0;
+	}
+	function slotCooldownsFromUnknown(value) {
+		if (!Array.isArray(value)) return [];
+		return value.filter((entry) => isSlotCooldownEntry(entry)).map((entry) => cloneSlotCooldown(entry));
+	}
+	function parseBackupPayload(raw) {
+		if (!isRecord$6(raw)) throw new Error("Backup must be a JSON object.");
+		const schemaVersion = raw.schemaVersion;
+		if (schemaVersion !== 1) throw new Error(`Unsupported backup schemaVersion ${String(schemaVersion)} (expected ${String(1)}).`);
+		const valuesRaw = raw.values;
+		if (!isRecord$6(valuesRaw)) throw new Error("Backup values must be an object.");
+		const values = {};
+		for (const key of BACKUP_VALUE_KEYS) if (Object.hasOwn(valuesRaw, key)) values[key] = valuesRaw[key];
+		return {
+			schemaVersion: 1,
+			appVersion: typeof raw.appVersion === "string" && raw.appVersion.length > 0 ? raw.appVersion : "unknown",
+			exportedAt: typeof raw.exportedAt === "string" && raw.exportedAt.length > 0 ? raw.exportedAt : new Date().toISOString(),
+			values
+		};
+	}
+	async function readUcfFlag(key) {
+		const raw = await _GM.getValue(key);
+		if (raw === void 0 || raw === "") return;
+		if (typeof raw === "boolean") return raw;
+		if (raw === "true" || raw === "1") return true;
+		if (raw === "false" || raw === "0") return false;
+	}
+	async function exportBackup(options) {
+		const [artifactSettings, achievementSettings, achievementCooldowns, filterSettings, ucfReadingMode, ucfClassicTables] = await Promise.all([
+			getArtifactSettings(),
+			getAchievementSettings(),
+			loadAutomationCooldowns(),
+			getSettings(),
+			readUcfFlag(UCF_READING_KEY),
+			readUcfFlag(UCF_TABLES_KEY)
+		]);
+		const values = {
+			artifactOptimizerSettings: artifactSettings,
+			achievementSettings,
+			achievementCooldowns,
+			filterSettings
+		};
+		if (ucfReadingMode !== void 0) values.ucfReadingMode = ucfReadingMode;
+		if (ucfClassicTables !== void 0) values.ucfClassicTables = ucfClassicTables;
+		return {
+			schemaVersion: 1,
+			appVersion: resolveAppVersion(options?.appVersion),
+			exportedAt: (options?.now ?? new Date()).toISOString(),
+			values
+		};
+	}
+	function downloadFileName(backup) {
+		const day = backup.exportedAt.slice(0, ISO_DATE_PREFIX_LENGTH);
+		return day.length === ISO_DATE_PREFIX_LENGTH ? `awa-toolkit-backup-${day}.json` : "awa-toolkit-backup.json";
+	}
+	function downloadBackupJson(backup) {
+		const blob = new Blob([`${JSON.stringify(backup, void 0, JSON_INDENT_SPACES)}\n`], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = downloadFileName(backup);
+		document.body.append(anchor);
+		anchor.click();
+		anchor.remove();
+		URL.revokeObjectURL(url);
+	}
+	async function importArtifactSettings(raw) {
+		if (!isRecord$6(raw)) return;
+		const local = await getArtifactSettings();
+		const importedCooldowns = slotCooldownsFromUnknown(raw.slotCooldowns);
+		await saveArtifactSettings({
+			...raw,
+			slotCooldowns: mergeSlotCooldowns(local.slotCooldowns, importedCooldowns)
 		});
 	}
-	function titleFromSlug(slug) {
-		const words = slug.replaceAll("-", " ").trim();
-		return words ? words.replaceAll(/\b\w/g, (letter) => letter.toUpperCase()) : "New giveaway";
+	async function importAchievementSettings(raw) {
+		if (!isRecord$6(raw)) return;
+		const patch = {};
+		if (typeof raw.runAutomatically === "boolean") patch.runAutomatically = raw.runAutomatically;
+		if (isRecord$6(raw.automations)) patch.automations = raw.automations;
+		if (patch.runAutomatically === void 0 && patch.automations === void 0) return;
+		await saveAchievementSettings(patch);
 	}
-	function titleFromCard(element) {
-		const headingText = element.querySelector("h1, h2, h3, h4, .giveaways__listing-post-title, .post-title, .tile-title")?.textContent.replaceAll(/\s+/g, " ").trim();
-		if (headingText) return headingText;
-		return element.title.trim() || "";
+	async function importAchievementCooldowns(raw) {
+		if (!isRecord$6(raw)) return;
+		const merged = mergeAchievementCooldowns(await loadAutomationCooldowns(), raw);
+		await _GM.setValue(ACHIEVEMENT_COOLDOWNS_KEY, JSON.stringify(merged));
 	}
-	function giveawayFromHref(href, title) {
-		const match = SHOW_GIVEAWAY_HREF.exec(href);
-		if (!match?.[1] || !match[2]) return;
-		const id = match[1];
-		const slug = match[2];
-		return {
-			id,
-			title: title || titleFromSlug(slug),
-			url: new URL(`/ucf/show/${id}/Giveaway/${slug}`, location.origin).href
-		};
+	async function importFilterSettings(raw) {
+		if (!isRecord$6(raw)) return;
+		await saveSettings(raw);
 	}
-	function addGiveaway(found, href, title) {
-		const giveaway = giveawayFromHref(href, title);
-		if (!giveaway) return;
-		const existing = found.get(giveaway.id);
-		if (!existing || giveaway.title.length > existing.title.length) found.set(giveaway.id, giveaway);
+	async function importUcfFlag(key, raw) {
+		if (typeof raw !== "boolean") return;
+		await _GM.setValue(key, raw);
 	}
-	function withClaimed(giveaway, isClaimed) {
-		return isClaimed === true ? {
-			...giveaway,
-			isClaimed: true
-		} : giveaway;
-	}
-	function mergeGiveaways(groups) {
-		const found = new Map();
-		for (const group of groups) for (const giveaway of group) {
-			const existing = found.get(giveaway.id);
-			const isClaimed = existing?.isClaimed === true || giveaway.isClaimed === true;
-			if (!existing || giveaway.title.length > existing.title.length) found.set(giveaway.id, withClaimed(giveaway, isClaimed));
-			else if (isClaimed) found.set(giveaway.id, withClaimed(existing, true));
+	async function importBackup(payload) {
+		const backup = parseBackupPayload(payload);
+		const appliedKeys = [];
+		const { values } = backup;
+		if (values.artifactOptimizerSettings !== void 0) {
+			await importArtifactSettings(values.artifactOptimizerSettings);
+			appliedKeys.push("artifactOptimizerSettings");
 		}
-		return found.values().toArray();
-	}
-	function isOfficialGiveawayListingPath(path) {
-		return LISTING_PATH.test(path);
-	}
-	function scrapeGiveawayFromPath(pathOrUrl, title = "") {
-		return giveawayFromHref(pathOrUrl, title);
-	}
-	function scrapeOfficialGiveawaysFromDocument(document_) {
-		const found = new Map();
-		for (const post of document_.querySelectorAll(".giveaways__listing-post, [data-url-link*=\"/ucf/show/\"]")) addGiveaway(found, post.dataset.urlLink ?? "", titleFromCard(post));
-		for (const link of document_.querySelectorAll("a[href*=\"/ucf/show/\"][href*=\"/Giveaway/\"]")) addGiveaway(found, link.href, link.textContent.replaceAll(/\s+/g, " ").trim());
-		const hrefMatches = document_.documentElement.getHTML().matchAll(new RegExp(SHOW_GIVEAWAY_HREF.source, "gi"));
-		for (const match of hrefMatches) if (match[0]) addGiveaway(found, match[0], "");
-		return found.values().toArray();
-	}
-	function scrapeLiveGiveaways() {
-		const listing = isOfficialGiveawayListingPath(location.pathname) ? scrapeOfficialGiveawaysFromDocument(document) : [];
-		const pageTitle = document.querySelector("h1, .ucf-title, .content-title")?.textContent.replaceAll(/\s+/g, " ").trim() ?? document.title.split("|", 1)[0]?.trim() ?? "";
-		const current = scrapeGiveawayFromPath(location.pathname, pageTitle);
-		return mergeGiveaways([listing, current ? [current] : []]);
-	}
-	function esiItemsFromPayload(data) {
-		if (Array.isArray(data)) return data;
-		if (typeof data === "object" && data && "data" in data) {
-			const nested = data.data;
-			if (Array.isArray(nested)) return nested;
+		if (values.achievementSettings !== void 0) {
+			await importAchievementSettings(values.achievementSettings);
+			appliedKeys.push("achievementSettings");
 		}
-		return [];
-	}
-	function officialGiveawayFromEsi(item) {
-		if (item.id === void 0) return;
-		const id = String(item.id);
-		const title = (item.title ?? item.name ?? "").trim() || titleFromSlug(item.slug ?? "");
-		let url;
-		if (item.url) url = new URL(item.url, location.origin).href;
-		else if (item.slug) url = new URL(`/ucf/show/${id}/Giveaway/${item.slug}`, location.origin).href;
-		else url = new URL(`/ucf/show/${id}/`, location.origin).href;
-		const giveaway = {
-			id,
-			title,
-			url
-		};
-		if (giveawayKeyStatus(id)?.status === "assigned") giveaway.isClaimed = true;
-		return giveaway;
-	}
-	async function fetchEsiGiveawayPage(page) {
-		const response = await fetch(`${ESI_GIVEAWAY_PATH}/${page}`, { headers: {
-			Accept: "*/*",
-			"X-Requested-With": "XMLHttpRequest"
-		} });
-		if (!response.ok) throw new Error(`ESI Giveaway page ${page} failed (${response.status})`);
-		return esiItemsFromPayload(await response.json());
-	}
-	async function loadGiveawaysFromEsi() {
-		const found = [];
-		for (let page = 1; page <= MAX_ESI_PAGES; page += 1) {
-			let items;
-			try {
-				items = await fetchEsiGiveawayPage(page);
-			} catch (error) {
-				if (page === 1) throw error;
-				break;
-			}
-			if (items.length === 0) break;
-			for (const item of items) {
-				const giveaway = officialGiveawayFromEsi(item);
-				if (giveaway) found.push(giveaway);
-			}
+		if (values.achievementCooldowns !== void 0) {
+			await importAchievementCooldowns(values.achievementCooldowns);
+			appliedKeys.push("achievementCooldowns");
 		}
-		return mergeGiveaways([found]);
-	}
-	async function fetchGiveawayDocument(path) {
-		try {
-			const response = await fetch(path, { headers: { Accept: "text/html" } });
-			if (!response.ok) return;
-			const html = await response.text();
-			return new DOMParser().parseFromString(html, "text/html");
-		} catch (error) {
-			console.warn("[AWA Toolkit] Giveaway listing fetch failed:", error);
-			return;
+		if (values.filterSettings !== void 0) {
+			await importFilterSettings(values.filterSettings);
+			appliedKeys.push("filterSettings");
 		}
-	}
-	async function openGiveawayListingFrame() {
-		return new Promise((resolve) => {
-			const iframe = document.createElement("iframe");
-			iframe.setAttribute("aria-hidden", "true");
-			iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0;pointer-events:none;border:0";
-			const cleanup = () => {
-				iframe.remove();
-			};
-			const timer = setTimeout(() => {
-				cleanup();
-				resolve(void 0);
-			}, IFRAME_WAIT_MS);
-			iframe.addEventListener("load", () => {
-				clearTimeout(timer);
-				delay$1(IFRAME_SETTLE_MS).then(() => {
-					const document_ = iframe.contentDocument ?? void 0;
-					cleanup();
-					resolve(document_);
-				});
-			});
-			iframe.addEventListener("error", () => {
-				clearTimeout(timer);
-				cleanup();
-				resolve(void 0);
-			});
-			document.body.append(iframe);
-			iframe.src = OFFICIAL_GIVEAWAYS_PATH;
-		});
-	}
-	async function loadOfficialGiveaways() {
-		const live = scrapeLiveGiveaways();
-		try {
-			const fromEsi = await loadGiveawaysFromEsi();
-			if (fromEsi.length > 0) return mergeGiveaways([fromEsi, live]);
-		} catch (error) {
-			console.warn("[AWA Toolkit] ESI giveaway list failed:", error);
+		if (values.ucfReadingMode !== void 0) {
+			await importUcfFlag(UCF_READING_KEY, values.ucfReadingMode);
+			appliedKeys.push("ucfReadingMode");
 		}
-		if (isOfficialGiveawayListingPath(location.pathname) && live.length > 0) return live;
-		const fetched = await fetchGiveawayDocument(OFFICIAL_GIVEAWAYS_PATH);
-		const fromFetch = fetched ? scrapeOfficialGiveawaysFromDocument(fetched) : [];
-		if (fromFetch.length > 0) return mergeGiveaways([fromFetch, live]);
-		const framed = await openGiveawayListingFrame();
-		return mergeGiveaways([framed ? scrapeOfficialGiveawaysFromDocument(framed) : [], live]);
+		if (values.ucfClassicTables !== void 0) {
+			await importUcfFlag(UCF_TABLES_KEY, values.ucfClassicTables);
+			appliedKeys.push("ucfClassicTables");
+		}
+		return { appliedKeys };
 	}
-	function absoluteAwaUrl(pathOrUrl) {
-		return new URL(pathOrUrl, location.origin).href;
-	}
-	function notifyUrlForKind(kind) {
-		if (kind === "swap") return absoluteAwaUrl(SHOWROOM_PATH);
-		if (kind === "vault") return absoluteAwaUrl(VAULT_PATH);
-		return absoluteAwaUrl(kind === "giveaway" ? OFFICIAL_GIVEAWAYS_PATH : CONTROL_CENTER_PATH$1);
-	}
-	function emptyLog() {
-		return {
-			scheduled: {},
-			fired: {},
-			seenGiveawayIds: [],
-			seenVaultKeys: [],
-			hasSeededGiveaways: false,
-			hasSeededVaultItems: false
-		};
+	function hasPendingAsceRefresh() {
+		return inflightLookup.promise !== void 0;
 	}
 	function isRecord$5(value) {
 		return typeof value === "object" && value !== null;
 	}
-	function isNotifyKind(value) {
-		return typeof value === "string" && NOTIFY_KINDS.includes(value);
+	function isAsceCache(value) {
+		return isRecord$5(value) && typeof value.at === "string";
 	}
-	function optionalNumberIds(value) {
-		if (!Array.isArray(value)) return;
-		const ids = value.filter((id) => typeof id === "number");
-		return ids.length > 0 ? ids : void 0;
-	}
-	function parseScheduledNotify(value) {
-		if (!isRecord$5(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
-		const event = {
-			id: value.id,
-			kind: value.kind,
-			fireAt: value.fireAt,
-			title: value.title,
-			body: value.body,
-			url: typeof value.url === "string" && value.url ? value.url : notifyUrlForKind(value.kind)
-		};
-		const artifactIds = optionalNumberIds(value.artifactIds);
-		if (artifactIds) event.artifactIds = artifactIds;
-		if (typeof value.cycleId === "string" && value.cycleId) event.cycleId = value.cycleId;
-		if (typeof value.targetHours === "number") event.targetHours = value.targetHours;
-		return event;
-	}
-	function scheduledFromUnknown(value) {
-		if (!isRecord$5(value)) return {};
-		const scheduled = {};
-		for (const [id, item] of Object.entries(value)) {
-			const event = parseScheduledNotify(item);
-			if (event) scheduled[id] = event;
-		}
-		return scheduled;
-	}
-	function stringListFromUnknown(value) {
-		return Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.length > 0) : [];
-	}
-	function notifyLogFromUnknown(value) {
-		const log = {
-			scheduled: scheduledFromUnknown(value.scheduled),
-			fired: firedFromUnknown(value.fired),
-			seenGiveawayIds: stringListFromUnknown(value.seenGiveawayIds),
-			seenVaultKeys: stringListFromUnknown(value.seenVaultKeys),
-			hasSeededGiveaways: value.hasSeededGiveaways === true,
-			hasSeededVaultItems: value.hasSeededVaultItems === true
-		};
-		if (typeof value.lastGiveawayCheckAt === "number") log.lastGiveawayCheckAt = value.lastGiveawayCheckAt;
-		return log;
-	}
-	function firedFromUnknown(value) {
-		if (!isRecord$5(value)) return {};
-		const fired = {};
-		for (const [id, at] of Object.entries(value)) if (typeof at === "number") fired[id] = at;
-		return fired;
-	}
-	async function loadNotifyLog() {
-		const raw = await _GM.getValue(NOTIFY_LOG_KEY);
-		if (!raw) return emptyLog();
-		try {
-			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-			return isRecord$5(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
-		} catch (error) {
-			console.error("[AWA Toolkit] Error parsing notification log:", error);
-			return emptyLog();
-		}
-	}
-	async function saveNotifyLog(log) {
-		await _GM.setValue(NOTIFY_LOG_KEY, JSON.stringify(log));
-	}
-	function pruneFired(log, now) {
-		for (const [id, at] of Object.entries(log.fired)) if (now - at > FIRED_KEEP_MS) Reflect.deleteProperty(log.fired, id);
-	}
-	function clearPendingTimers() {
-		for (const timer of pendingTimers.values()) clearTimeout(timer);
-		pendingTimers.clear();
-	}
-	function onNotifyClick(event, url) {
-		event?.preventDefault();
-		window.focus();
-		const path = new URL(url, location.origin).pathname;
-		if (location.pathname !== path) location.assign(path);
-	}
-	function isNotificationPermissionGranted() {
-		return typeof Notification !== "undefined" && Notification.permission === "granted";
-	}
-	function didShowWebNotification(options) {
-		if (!isNotificationPermissionGranted()) return false;
-		const notification = new Notification(options.title, {
-			body: options.text,
-			icon: NOTIFY_ICON,
-			tag: options.tag,
-			requireInteraction: true
-		});
-		notification.addEventListener("click", () => {
-			onNotifyClick(void 0, options.url);
-			notification.close();
-		});
-		return true;
-	}
-	function didShowGmNotification(options) {
-		if (typeof _GM.notification !== "function") return false;
-		try {
-			_GM.notification({
-				title: options.title,
-				text: options.text,
-				image: NOTIFY_ICON,
-				tag: options.tag,
-				url: options.url,
-				highlight: true,
-				zombieTimeout: ZOMBIE_MS,
-				zombieUrl: options.url,
-				onclick: (event) => {
-					onNotifyClick(event, options.url);
+	function gmGetJson(url) {
+		return new Promise((resolve) => {
+			_GM_xmlhttpRequest({
+				method: "GET",
+				url,
+				anonymous: true,
+				timeout: FETCH_TIMEOUT_MS,
+				onload: (response) => {
+					if (response.status < 200 || response.status >= 300) {
+						resolve(void 0);
+						return;
+					}
+					try {
+						resolve(JSON.parse(response.responseText));
+					} catch {
+						resolve(void 0);
+					}
+				},
+				onerror: () => {
+					resolve(void 0);
+				},
+				ontimeout: () => {
+					resolve(void 0);
 				}
 			});
-			return true;
-		} catch (error) {
-			console.error("[AWA Toolkit] GM.notification failed:", error);
-			return false;
-		}
-	}
-	function didShowBrowserNotification(options) {
-		return didShowWebNotification(options) || didShowGmNotification(options);
-	}
-	function sortedIds(ids) {
-		return [...ids].toSorted((left, right) => left - right);
-	}
-	function pendingSwapTarget(source) {
-		const { result, settings } = source;
-		const best = result.best;
-		const current = result.current;
-		if (best && !isSameLoadout(best.artifacts, current?.artifacts)) {
-			const plan = planLoadoutChanges(best.artifacts, current, settings, result.slotLocks);
-			if (plan.waitMs <= 0) return;
-			const later = best.artifacts.filter((artifact) => plan.later.some((item) => item.artifactId === artifact.instanceId));
-			return {
-				artifacts: later.length > 0 ? later : best.artifacts,
-				waitMs: plan.waitMs
-			};
-		}
-		const deferred = result.deferredAllArp;
-		return !deferred || deferred.waitMs <= 0 ? void 0 : {
-			artifacts: deferred.artifacts,
-			waitMs: deferred.waitMs
-		};
-	}
-	function swapNotifyEvent(source, now) {
-		const pending = pendingSwapTarget(source);
-		if (!pending) return;
-		const ids = sortedIds(pending.artifacts.map((artifact) => artifact.instanceId));
-		const event = {
-			id: `swap:${ids.join(",")}`,
-			kind: "swap",
-			fireAt: now + pending.waitMs,
-			title: "Recommended swap ready",
-			body: `You can equip ${loadoutLabel(pending.artifacts)} now.`,
-			url: notifyUrlForKind("swap")
-		};
-		if (ids.length > 0) event.artifactIds = ids;
-		return event;
-	}
-	function notifyTypeKeyForKind(kind) {
-		return kind === "giveaway" ? "giveaways" : kind;
-	}
-	function isKindEnabled(source, kind) {
-		return isNotificationTypeEnabled(source.settings, notifyTypeKeyForKind(kind));
-	}
-	function vaultNotifyEvent(source, now) {
-		const cycleId = gameVaultCycleId(source.siteState);
-		const opensAt = gameVaultOpensAtMs(source.siteState);
-		if (!cycleId || opensAt === void 0 || opensAt <= now) return;
-		return {
-			id: `vault:${cycleId}`,
-			kind: "vault",
-			fireAt: opensAt,
-			title: "Game Vault is open",
-			body: "The monthly Game Vault window is live.",
-			url: notifyUrlForKind("vault"),
-			cycleId
-		};
-	}
-	function communityNotifyEvent(source, now) {
-		const community = source.siteState.communityEvent;
-		if (!community || !canEarnCommunityEventArp(community)) return;
-		const pending = breakDownCommunityEventPending(community);
-		const eta = estimateNextCommunityUnlock(community, now);
-		if (!eta || eta.etaMs <= 0 || pending.waitingCommunityArp <= 0) return;
-		return {
-			id: `community:${eta.targetHours}`,
-			kind: "community",
-			fireAt: now + eta.etaMs,
-			title: "Community Event unlock",
-			body: `${formatCommunityEventArp(pending.waitingCommunityArp)} should unlock around now.`,
-			url: community.url ? absoluteAwaUrl(community.url) : notifyUrlForKind("community"),
-			targetHours: eta.targetHours
-		};
-	}
-	function collectUpcomingEvents(source, now) {
-		const events = [];
-		if (shouldScheduleSwap(source)) events.push(swapNotifyEvent(source, now));
-		if (source.settings.browserNotifications && isKindEnabled(source, "vault")) events.push(vaultNotifyEvent(source, now));
-		if (source.settings.browserNotifications && isKindEnabled(source, "community")) events.push(communityNotifyEvent(source, now));
-		return events.filter((event) => event !== void 0);
-	}
-	function shouldShowNotifyForEvent(source, kind) {
-		return source.settings.browserNotifications && isKindEnabled(source, kind);
-	}
-	function triggerAutoEquipOnSwapDue(source) {
-		if (!isAutoEquipEnabled(source.settings)) return;
-		Promise.resolve().then(() => (init_autoEquip_BefnqxGN(), autoEquip_BefnqxGN_exports)).then((autoEquip) => {
-			autoEquip.onSwapScheduleDueForAutoEquip();
 		});
 	}
-	function vaultItemKey(game) {
-		return `${game.name}:${game.price}`;
-	}
-	function collectNewVaultItems(source, log, now) {
-		const games = source.siteState.gameVault.filter((game) => game.inStock && game.isAuction !== true);
-		if (games.length === 0) return [];
-		const keys = games.map((game) => vaultItemKey(game));
-		if (!log.hasSeededVaultItems) {
-			log.seenVaultKeys = [...new Set([...log.seenVaultKeys, ...keys])];
-			log.hasSeededVaultItems = true;
-			return [];
-		}
-		const seen = new Set(log.seenVaultKeys);
-		const events = [];
-		for (const game of games) {
-			const key = vaultItemKey(game);
-			if (seen.has(key)) continue;
-			seen.add(key);
-			events.push({
-				id: `vault-item:${key}`,
-				kind: "vault",
-				fireAt: now,
-				title: "New Game Vault item",
-				body: game.name,
-				url: notifyUrlForKind("vault")
-			});
-		}
-		log.seenVaultKeys = [...seen];
-		return events;
-	}
-	function pruneSeenIds(ids, keep, max) {
-		const keepSet = new Set(keep);
-		const extras = ids.filter((id) => !keepSet.has(id));
-		const extraBudget = Math.max(0, max - keep.length);
-		return [...keep, ...extras.slice(-extraBudget)];
-	}
-	function isGiveawayCheckDue(log, now) {
-		return notifyRuntime.shouldForceGiveawayCheck || !log.hasSeededGiveaways || log.lastGiveawayCheckAt === void 0 || now - log.lastGiveawayCheckAt >= GIVEAWAY_CHECK_MS;
-	}
-	async function collectNewGiveaways(log, now) {
-		const shouldCheck = isGiveawayCheckDue(log, now);
-		notifyRuntime.shouldForceGiveawayCheck = false;
-		if (!shouldCheck) return [];
-		const posts = await loadOfficialGiveaways();
-		log.lastGiveawayCheckAt = now;
-		if (posts.length === 0) return [];
-		const postIds = posts.map((post) => post.id);
-		if (!log.hasSeededGiveaways) {
-			log.seenGiveawayIds = [...new Set([...log.seenGiveawayIds, ...postIds])];
-			log.hasSeededGiveaways = true;
-			return [];
-		}
-		const seen = new Set(log.seenGiveawayIds);
-		const events = [];
-		for (const post of posts) {
-			if (seen.has(post.id)) continue;
-			seen.add(post.id);
-			if (post.isClaimed === true) continue;
-			events.push({
-				id: `giveaway:${post.id}`,
-				kind: "giveaway",
-				fireAt: now,
-				title: "New giveaway",
-				body: post.title,
-				url: post.url
-			});
-		}
-		log.seenGiveawayIds = pruneSeenIds([...seen], postIds, SEEN_GIVEAWAY_KEEP);
-		return events;
-	}
-	function isSwapStillRelevant(event, source) {
-		const best = source.result.best;
-		const current = source.result.current;
-		if (!best || isSameLoadout(best.artifacts, current?.artifacts)) return false;
-		if (!event.artifactIds || event.artifactIds.length === 0) return true;
-		const bestIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
-		return event.artifactIds.some((id) => bestIds.has(id));
-	}
-	function isCommunityStillRelevant(source) {
-		const community = source.siteState.communityEvent;
-		if (!community || !canEarnCommunityEventArp(community)) return false;
-		const pending = breakDownCommunityEventPending(community);
-		return pending.waitingCommunityArp > 0 || pending.imminentArp > 0;
-	}
-	function isVaultStillRelevant(event, source) {
-		return event.id.startsWith("vault-item:") || gameVaultOpensAtMs(source.siteState) !== void 0;
-	}
-	function shouldScheduleSwap(source) {
-		return isAutoEquipEnabled(source.settings) || source.settings.browserNotifications && isKindEnabled(source, "swap");
-	}
-	function isEventStillRelevant(event, source) {
-		if (event.kind === "swap") return shouldScheduleSwap(source) && isSwapStillRelevant(event, source);
-		if (!source.settings.browserNotifications || !isKindEnabled(source, event.kind)) return false;
-		return event.kind === "vault" ? isVaultStillRelevant(event, source) : event.kind !== "community" || isCommunityStillRelevant(source);
-	}
-	function mergeUpcomingIntoLog(log, upcoming, source, now) {
-		const upcomingIds = new Set(upcoming.map((event) => event.id));
-		for (const event of upcoming) log.scheduled[event.id] = event;
-		for (const [id, event] of Object.entries(log.scheduled)) {
-			if (upcomingIds.has(id)) continue;
-			if (isEventStillRelevant(event, source)) {
-				event.fireAt = Math.min(event.fireAt, now);
-				continue;
-			}
-			Reflect.deleteProperty(log.scheduled, id);
-		}
-	}
-	function didFireDueEvents(log, source, generation, now) {
-		for (const [id, event] of Object.entries(log.scheduled)) {
-			if (event.fireAt > now) continue;
-			if (log.fired[id] !== void 0 || !isEventStillRelevant(event, source)) {
-				Reflect.deleteProperty(log.scheduled, id);
-				continue;
-			}
-			if (generation !== notifyRuntime.syncGeneration) return false;
-			if (event.kind === "swap") triggerAutoEquipOnSwapDue(source);
-			if (shouldShowNotifyForEvent(source, event.kind)) {
-				if (didShowBrowserNotification({
-					title: event.title,
-					text: event.body,
-					tag: event.id,
-					url: event.url
-				})) log.fired[id] = Date.now();
-			} else if (event.kind === "swap") log.fired[id] = Date.now();
-			Reflect.deleteProperty(log.scheduled, id);
-		}
-		return true;
-	}
-	function armTimers(log) {
-		clearPendingTimers();
-		const now = Date.now();
-		for (const event of Object.values(log.scheduled)) {
-			const delay = Math.max(0, event.fireAt - now);
-			pendingTimers.set(event.id, setTimeout(() => {
-				pendingTimers.delete(event.id);
-				const source = notifyRuntime.lastSource;
-				if (!source) return;
-				syncBrowserNotifications(source);
-			}, delay));
-		}
-	}
-	function clearGiveawayPoll() {
-		if (notifyRuntime.giveawayPollId === void 0) return;
-		clearInterval(notifyRuntime.giveawayPollId);
-		delete notifyRuntime.giveawayPollId;
-	}
-	function armGiveawayPoll() {
-		if (notifyRuntime.giveawayPollId !== void 0) return;
-		notifyRuntime.giveawayPollId = setInterval(() => {
-			const source = notifyRuntime.lastSource;
-			if (!source?.settings.browserNotifications || !isNotificationTypeEnabled(source.settings, "giveaways")) return;
-			syncBrowserNotifications(source);
-		}, GIVEAWAY_CHECK_MS);
-	}
-	function wakeScheduledNotifications() {
-		const source = notifyRuntime.lastSource;
-		if (!source || !source.settings.browserNotifications && !isAutoEquipEnabled(source.settings)) return;
-		syncBrowserNotifications(source);
-	}
-	function bindWakeListeners() {
-		if (notifyRuntime.didBindWake) return;
-		notifyRuntime.didBindWake = true;
-		document.addEventListener("visibilitychange", () => {
-			if (document.visibilityState === "visible") wakeScheduledNotifications();
-		});
-		window.addEventListener("focus", wakeScheduledNotifications);
-	}
-	function sourceWithNotificationsOn(source) {
-		return {
-			...source,
-			settings: {
-				...source.settings,
-				browserNotifications: true
-			}
-		};
-	}
-	async function syncBrowserNotifications(source) {
-		notifyRuntime.syncGeneration += 1;
-		const isNotifyOn = source.settings.browserNotifications;
-		const isAutoEquipOn = isAutoEquipEnabled(source.settings);
-		if (!isNotifyOn && !isAutoEquipOn) {
-			clearPendingTimers();
-			clearGiveawayPoll();
-			return;
-		}
-		const generation = notifyRuntime.syncGeneration;
-		bindWakeListeners();
-		if (isNotifyOn) armGiveawayPoll();
-		else clearGiveawayPoll();
-		const now = Date.now();
-		const log = await loadNotifyLog();
-		if (generation !== notifyRuntime.syncGeneration) return;
-		const upcoming = collectUpcomingEvents(source, now);
-		if (isNotifyOn && isKindEnabled(source, "vault")) upcoming.push(...collectNewVaultItems(source, log, now));
-		if (isNotifyOn && isKindEnabled(source, "giveaway")) upcoming.push(...await collectNewGiveaways(log, now));
-		if (generation !== notifyRuntime.syncGeneration) return;
-		mergeUpcomingIntoLog(log, upcoming, source, now);
-		if (!didFireDueEvents(log, source, generation, now)) return;
-		pruneFired(log, Date.now());
-		await saveNotifyLog(log);
-		if (generation !== notifyRuntime.syncGeneration) return;
-		armTimers(log);
-	}
-	function scheduleBrowserNotifications(source) {
-		notifyRuntime.lastSource = source;
-		syncBrowserNotifications(source);
-	}
-	async function didGrantWebNotificationPermission() {
-		if (typeof Notification === "undefined") return typeof _GM.notification === "function";
-		if (Notification.permission === "granted") return true;
-		if (Notification.permission === "denied") return false;
-		return await Notification.requestPermission() === "granted";
-	}
-	async function didDisableBrowserNotifications() {
-		clearPendingTimers();
-		clearGiveawayPoll();
-		await saveArtifactSettings({ browserNotifications: false });
-		const previous = notifyRuntime.lastSource;
-		if (previous) notifyRuntime.lastSource = {
-			...previous,
-			settings: {
-				...previous.settings,
-				browserNotifications: false
-			}
-		};
-		return true;
-	}
-	async function didSetBrowserNotifications(isEnabled, source) {
-		if (!isEnabled) return didDisableBrowserNotifications();
-		if (!await didGrantWebNotificationPermission()) return false;
-		if (!didShowBrowserNotification({
-			title: NOTIFY_TITLE,
-			text: "Notifications are on. Use the switches below to choose recommended swap, community, Game Vault, and new giveaways.",
-			tag: "awa-toolkit-test",
-			url: notifyUrlForKind("community")
-		})) return false;
-		await saveArtifactSettings({ browserNotifications: true });
-		const nextSource = source ?? notifyRuntime.lastSource;
-		if (nextSource) {
-			notifyRuntime.lastSource = sourceWithNotificationsOn(nextSource);
-			if (isNotificationTypeEnabled(nextSource.settings, "giveaways")) notifyRuntime.shouldForceGiveawayCheck = true;
-			scheduleBrowserNotifications(notifyRuntime.lastSource);
-		}
-		return true;
-	}
-	async function saveNotificationType(key, isEnabled) {
-		const notificationTypes = {
-			...(await getArtifactSettings()).notificationTypes,
-			[key]: isEnabled
-		};
-		await saveArtifactSettings({ notificationTypes });
-		if (key === "giveaways" && isEnabled) notifyRuntime.shouldForceGiveawayCheck = true;
-		const previous = notifyRuntime.lastSource;
-		if (!previous) return;
-		notifyRuntime.lastSource = {
-			...previous,
-			settings: {
-				...previous.settings,
-				notificationTypes
-			}
-		};
-		scheduleBrowserNotifications(notifyRuntime.lastSource);
-	}
-	function resolveArpLogPath(event) {
-		const days = event?.isLive ? ARP_LOG_LIVE_EVENT_DAYS : ARP_LOG_DEFAULT_DAYS;
-		const now = new Date();
-		const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1e3);
-		const toExclusive = new Date(now.getTime() + 864e5);
-		return `${ARP_LOG_PATH}?from=${utcDateString$1(from)}&to=${utcDateString$1(toExclusive)}&max=${ARP_LOG_MAX_ROWS}`;
-	}
-	function pathnameFromUrl(url, fallback) {
+	async function loadAsceCache() {
+		const raw = await _GM.getValue(ASCE_CACHE_KEY, "");
+		if (typeof raw !== "string" || raw.length === 0) return { at: "" };
 		try {
-			return new URL(url, location.origin).pathname;
+			const parsed = JSON.parse(raw);
+			return isAsceCache(parsed) ? parsed : { at: "" };
 		} catch {
-			return fallback;
+			return { at: "" };
 		}
 	}
-	async function fetchDocument(path) {
-		try {
-			const response = await fetch(path, { headers: { Accept: "text/html" } });
-			if (!response.ok) {
-				console.warn("[Artifact Optimizer] Failed to fetch", path, response.status);
+	async function peekAsceLastUpdatedAt() {
+		const cache = await loadAsceCache();
+		if (cache.error || !cache.feed?.samples.length) return;
+		return cache.feed.updatedAt ?? cache.feed.samples.at(-1)?.at;
+	}
+	async function saveAsceCache(cache) {
+		await _GM.setValue(ASCE_CACHE_KEY, JSON.stringify(cache));
+	}
+	function cacheAgeMs(cache) {
+		const at = Date.parse(cache.at);
+		return Number.isNaN(at) ? Number.POSITIVE_INFINITY : Date.now() - at;
+	}
+	function isCacheFresh(cache) {
+		if (!cache.at) return false;
+		const ttl = cache.error ? ASCE_ERROR_TTL_MS : ASCE_CACHE_TTL_MS;
+		return cacheAgeMs(cache) < ttl;
+	}
+	function isAsceFeedForEvent(feed, eventUrl) {
+		const slug = communityEventSlug(eventUrl);
+		return slug !== void 0 && slug === feed.game;
+	}
+	function asceTimestampMs(timestamp) {
+		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
+		if (!match) return;
+		return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]));
+	}
+	function asceSlotMs(timestamp, hour) {
+		const match = ASCE_TIMESTAMP_RE.exec(timestamp);
+		if (!match || hour < 0 || hour > 23) return;
+		const year = Number(match[1]);
+		const month = Number(match[2]);
+		const day = Number(match[3]);
+		return Date.UTC(year, month - 1, day, hour, 0, 0);
+	}
+	function parseAsceHourPoint(value) {
+		if (!isRecord$5(value)) return;
+		const hours = value.value;
+		const hour = value.hour;
+		const timestamp = value.timestamp;
+		if (typeof hours !== "number" || typeof hour !== "number" || typeof timestamp !== "string" || !Number.isFinite(hours) || hours < 0) return;
+		const scrapedMs = asceTimestampMs(timestamp);
+		const slotMs = asceSlotMs(timestamp, hour);
+		return scrapedMs === void 0 || slotMs === void 0 ? void 0 : {
+			slotMs,
+			hours,
+			scrapedMs
+		};
+	}
+	function parseAsceHours(raw) {
+		if (!Array.isArray(raw)) return { samples: [] };
+		const bySlot = new Map();
+		let latestScrapedMs = Number.NEGATIVE_INFINITY;
+		for (const row of raw) {
+			const parsed = parseAsceHourPoint(row);
+			if (!parsed) continue;
+			bySlot.set(parsed.slotMs, parsed.hours);
+			if (parsed.scrapedMs >= latestScrapedMs) latestScrapedMs = parsed.scrapedMs;
+		}
+		const samples = bySlot.keys().toArray().toSorted((left, right) => left - right).map((slotMs) => ({
+			at: new Date(slotMs).toISOString(),
+			hours: bySlot.get(slotMs) ?? 0
+		}));
+		return {
+			samples: samples.length > ASCE_SAMPLE_MAX ? samples.slice(-96) : samples,
+			...Number.isFinite(latestScrapedMs) && latestScrapedMs > Number.NEGATIVE_INFINITY && { updatedAt: new Date(latestScrapedMs).toISOString() }
+		};
+	}
+	function parseAsceArpReward(message) {
+		const arpAt = message.toUpperCase().indexOf(" ARP");
+		if (arpAt === -1) return 0;
+		const token = message.slice(0, arpAt).trim().split(" ").at(-1);
+		const reward = Number(token);
+		return Number.isFinite(reward) && reward > 0 ? reward : 0;
+	}
+	function byHoursAscending(left, right) {
+		return left.hours - right.hours;
+	}
+	function parseAsceGates(rows) {
+		if (!Array.isArray(rows)) return [];
+		const byHours = new Map();
+		for (const row of rows) {
+			if (!isRecord$5(row)) continue;
+			const hours = row.current_hours;
+			if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0) continue;
+			const label = typeof row.milestone_message === "string" && row.milestone_message.trim().length > 0 ? row.milestone_message.trim() : `${hours.toLocaleString()}h`;
+			byHours.set(hours, {
+				hours,
+				arpReward: parseAsceArpReward(label),
+				label,
+				unlocked: row.unlocked === true
+			});
+		}
+		return byHours.values().toArray().toSorted(byHoursAscending);
+	}
+	function parseAsceConfig(raw) {
+		if (!isRecord$5(raw)) return {
+			gates: [],
+			unlockedHours: []
+		};
+		const game = typeof raw.game === "string" ? raw.game : void 0;
+		const goalHours = typeof raw.goal_hours === "number" && Number.isFinite(raw.goal_hours) ? raw.goal_hours : void 0;
+		const gates = [...parseAsceGates(raw.milestones), ...parseAsceGates(raw.stretch_goals)];
+		const uniqueGates = new Map(gates.map((gate) => [gate.hours, gate])).values().toArray().toSorted(byHoursAscending);
+		return {
+			...game && { game },
+			...goalHours !== void 0 && { goalHours },
+			gates: uniqueGates,
+			unlockedHours: uniqueGates.filter((gate) => gate.unlocked).map((gate) => gate.hours)
+		};
+	}
+	function requiresAsceGateRefresh(feed) {
+		return feed !== void 0 && (feed.gates === void 0 || feed.updatedAt === void 0);
+	}
+	async function fetchAsceFeed() {
+		const [hoursRaw, configRaw] = await Promise.all([gmGetJson(ASCE_HOURS_URL), gmGetJson(ASCE_CONFIG_URL)]);
+		const config = parseAsceConfig(configRaw);
+		const parsedHours = parseAsceHours(hoursRaw);
+		if (!config.game || parsedHours.samples.length === 0) return;
+		return {
+			game: config.game,
+			samples: parsedHours.samples,
+			unlockedHours: config.unlockedHours,
+			gates: config.gates,
+			...config.goalHours !== void 0 && { goalHours: config.goalHours },
+			...parsedHours.updatedAt !== void 0 && { updatedAt: parsedHours.updatedAt }
+		};
+	}
+	async function loadAsceCommunityFeed(options = {}) {
+		const cache = await loadAsceCache();
+		if (!options.force && isCacheFresh(cache) && (cache.error || !requiresAsceGateRefresh(cache.feed))) {
+			if (cache.error) return;
+			return cache.feed;
+		}
+		if (inflightLookup.promise !== void 0) return inflightLookup.promise;
+		const promise = (async () => {
+			const feed = await fetchAsceFeed();
+			const at = new Date().toISOString();
+			if (!feed) {
+				await saveAsceCache({
+					at,
+					error: true
+				});
 				return;
 			}
-			const html = await response.text();
-			return {
-				document: new DOMParser().parseFromString(html, "text/html"),
-				url: response.url || path
+			await saveAsceCache({
+				at,
+				feed
+			});
+			return feed;
+		})();
+		inflightLookup.promise = promise;
+		try {
+			return await promise;
+		} finally {
+			delete inflightLookup.promise;
+		}
+	}
+	function applyAsceUnlocks(milestones, unlockedHours) {
+		if (unlockedHours.length === 0) return milestones;
+		const unlocked = new Set(unlockedHours);
+		return milestones.map((milestone) => {
+			if (milestone.isCommunityUnlocked) return milestone;
+			const requiredHours = milestone.communityHoursRequired;
+			return requiredHours === void 0 || !unlocked.has(requiredHours) ? milestone : {
+				...milestone,
+				isCommunityUnlocked: true
 			};
-		} catch (error) {
-			console.warn("[Artifact Optimizer] Fetch error for", path, error);
+		});
+	}
+	function resolveCommunityHours(scraped, asceHours, goalHours) {
+		const liveScraped = scraped !== void 0 && (goalHours !== void 0 && scraped > goalHours || asceHours !== void 0 && scraped > asceHours && asceHours < scraped * .5) ? void 0 : scraped;
+		if (liveScraped === void 0) return asceHours;
+		return asceHours === void 0 ? liveScraped : Math.max(liveScraped, asceHours);
+	}
+	function withLiveHoursSample(samples, event) {
+		if (event.communityHours === void 0) return samples;
+		const last = samples.at(-1);
+		if (!last || event.communityHours <= last.hours) return samples;
+		return [...samples, {
+			at: event.scrapedAt,
+			hours: event.communityHours
+		}];
+	}
+	function applyAsceFeedToEvent(event, feed) {
+		if (!event.isLive || !isAsceFeedForEvent(feed, event.url)) return;
+		const lastAsceHours = feed.samples.at(-1)?.hours;
+		const communityHours = resolveCommunityHours(event.communityHours, lastAsceHours, feed.goalHours ?? event.communityHoursCap);
+		const samples = withLiveHoursSample(feed.samples, {
+			...event,
+			...communityHours !== void 0 && { communityHours }
+		});
+		if (samples.length === 0) return;
+		const feedHours = new Set((feed.gates ?? []).map((gate) => gate.hours));
+		const milestones = applySequentialCommunityAwards(applyCommunityHoursUnlocks(upsertCommunityEventMilestoneGates(applyAsceUnlocks(feedHours.size === 0 ? event.milestones : event.milestones.filter((milestone) => {
+			const required = milestone.communityHoursRequired;
+			return required === void 0 || feedHours.has(required);
+		}), feed.unlockedHours), feed.gates ?? []), communityHours));
+		const next = {
+			...event,
+			milestones,
+			pendingArp: computePendingCommunityEventArp(event.personalHours, milestones, communityHours),
+			communityHoursSamples: samples,
+			communityHoursSource: "asce"
+		};
+		if (communityHours !== void 0) next.communityHours = communityHours;
+		if (feed.goalHours !== void 0) next.communityHoursCap = feed.goalHours;
+		return next;
+	}
+	function asceEventSignature(event) {
+		const last = event.communityHoursSamples?.at(-1);
+		const waitingHours = event.milestones.filter((milestone) => !milestone.isAwarded && milestone.arpReward > 0).map((milestone) => milestone.communityHoursRequired ?? 0).join(",");
+		return [
+			event.communityHours ?? "",
+			event.pendingArp,
+			event.milestones.length,
+			waitingHours,
+			event.communityHoursSamples?.length ?? 0,
+			last?.hours ?? "",
+			last?.at ?? ""
+		].join("|");
+	}
+	function applyFeedIfLive(state, feed) {
+		const event = state.communityEvent;
+		if (!event?.isLive) return;
+		const next = applyAsceFeedToEvent(event, feed);
+		if (!next) return;
+		state.communityEvent = state.arpLog ? reconcileCommunityEventWithArpLog(next, state.arpLog) : next;
+	}
+	async function applyAsceCommunityHours(state) {
+		const event = state.communityEvent;
+		if (!event?.isLive) return;
+		const cache = await loadAsceCache();
+		const isFeedForEvent = cache.feed !== void 0 && isAsceFeedForEvent(cache.feed, event.url);
+		if (isFeedForEvent && !cache.error && cache.feed) applyFeedIfLive(state, cache.feed);
+		const isFeedMismatch = cache.feed !== void 0 && !isFeedForEvent;
+		if (isFeedMismatch || !isCacheFresh(cache)) {
+			loadAsceCommunityFeed({ force: isFeedMismatch });
+			return;
+		}
+		if (cache.error || !requiresAsceGateRefresh(cache.feed)) return;
+		const feed = await loadAsceCommunityFeed({ force: true });
+		if (feed) applyFeedIfLive(state, feed);
+	}
+	async function didRefreshAsceCommunityHours(state, options = {}) {
+		const event = state.communityEvent;
+		if (!event?.isLive) return false;
+		const before = asceEventSignature(event);
+		const cache = await loadAsceCache();
+		const isFeedMismatch = cache.feed !== void 0 && !isAsceFeedForEvent(cache.feed, event.url);
+		const feed = await loadAsceCommunityFeed({ force: options.force === true || isFeedMismatch });
+		if (!feed) return false;
+		applyFeedIfLive(state, feed);
+		const next = state.communityEvent;
+		return next !== void 0 && asceEventSignature(next) !== before;
+	}
+	function isArtifactSnapshot(value) {
+		if (typeof value !== "object" || !value) return false;
+		const v = value;
+		return Array.isArray(v.artifacts) && typeof v.fragments === "number";
+	}
+	async function loadSnapshot() {
+		const raw = await _GM.getValue(SNAPSHOT_KEY);
+		if (!raw) return;
+		try {
+			const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+			return isArtifactSnapshot(parsed) ? parsed : void 0;
+		} catch {
 			return;
 		}
 	}
-	function delay(ms) {
-		return new Promise((resolve) => {
-			setTimeout(resolve, ms);
-		});
+	async function saveSnapshot(snapshot) {
+		await _GM.setValue(SNAPSHOT_KEY, JSON.stringify(snapshot));
 	}
-	async function waitForCommunityEventHours(document_) {
-		const started = Date.now();
-		while (Date.now() - started < 4e3) {
-			if (document_.querySelector("#personal-hours")?.textContent.trim()) break;
-			await delay(250);
-		}
-	}
-	async function settleIframePage(iframe, path) {
-		const document_ = iframe.contentDocument ?? void 0;
-		if (!document_) return;
-		if (path.includes("/steam/community-event")) await waitForCommunityEventHours(document_);
-		else if (path.includes("/battle-pass")) await waitForBattlePassUi(document_);
-		else if (path.includes("/game-vault")) await waitForGameVaultUi(document_);
-		else if (path.includes("/marketplace") && !path.includes("/game-vault")) await waitForMarketplaceFragmentsUi(document_);
-		else await delay(400);
-		return {
-			document: document_,
-			url: iframe.contentWindow?.location.href ?? path
-		};
-	}
-	async function openPageDocument(path) {
-		return new Promise((resolve) => {
-			const iframe = document.createElement("iframe");
-			iframe.setAttribute("aria-hidden", "true");
-			iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0;pointer-events:none;border:0";
-			const cleanup = () => {
-				iframe.remove();
-			};
-			const timer = setTimeout(() => {
-				cleanup();
-				resolve(void 0);
-			}, 15e3);
-			iframe.addEventListener("load", () => {
-				clearTimeout(timer);
-				settleIframePage(iframe, path).then((page) => {
-					cleanup();
-					resolve(page);
-				});
-			});
-			iframe.addEventListener("error", () => {
-				clearTimeout(timer);
-				cleanup();
-				resolve(void 0);
-			});
-			document.body.append(iframe);
-			iframe.src = path;
-		});
-	}
-	async function waitForBattlePassUi(document_) {
-		const started = Date.now();
-		while (Date.now() - started < 5e3) {
-			if (isBattlePassDocumentReady(document_)) {
-				await waitForBattlePassClaimButtons(document_, {}, 4e3);
-				return;
-			}
-			await delay(250);
-		}
-	}
-	function hasPersonalHours(document_) {
-		const domHours = document_.querySelector("#personal-hours")?.textContent.trim();
-		if (domHours && /\d/.test(domHours)) return true;
-		if (/Your Total Hours:\s*[\d.]+/i.test(documentBody(document_)?.textContent ?? "")) return true;
-		const scripts = [...document_.querySelectorAll("script:not([src])")].map((script) => script.textContent).join("\n");
-		return /personalPlaytime\s*=\s*\d+/i.test(scripts);
-	}
-	async function waitForGameVaultUi(document_) {
-		const started = Date.now();
-		while (Date.now() - started < 5e3) {
-			if (isGameVaultDocumentReady(document_)) return;
-			await delay(250);
-		}
-	}
-	async function waitForMarketplaceFragmentsUi(document_) {
-		const started = Date.now();
-		while (Date.now() - started < 5e3) {
-			if (hasMarketplaceFragmentPurchaseAttributes(document_)) return;
-			await delay(250);
-		}
-	}
-	function requiresIframeFallback(path, fetched) {
-		if (path.includes("/artifacts") || path.includes("/user-artifacts-room")) return !documentBody(fetched)?.querySelector(":scope a.artifact-list-item.change-artifact-modal, :scope .slot img");
-		if (path.includes("/arp-log")) return !isArpLogDocumentReady(fetched);
-		if (path.includes("/battle-pass")) {
-			if (!isBattlePassDocumentReady(fetched)) return true;
-			return listBattlePassClaimButtons({ document: fetched }).length === 0;
-		}
-		if (path.includes("/game-vault")) return !isGameVaultMonthlyClaimUsedFromDocument(fetched);
-		if (path.includes("/marketplace") && !path.includes("/game-vault")) return scrapeMarketplaceFragmentsFromDocument(fetched).length > 0 && !hasMarketplaceFragmentPurchaseAttributes(fetched);
-		if (path.includes("/steam/community-event")) return !fetched.querySelector(".carousel-cell") || !hasPersonalHours(fetched);
-		return /\/steam\/quests\/.+/.test(path) && !hasSteamPlayEligibilitySignal(fetched);
-	}
-	function hasSteamPlayEligibilitySignal(document_) {
-		if (document_.querySelector(".btn-check-owned-games, .btn-start-quest, .alert-steam, a[href^='steam://']")) return true;
-		return [...document_.querySelectorAll("a, button")].map((element) => element.textContent.replaceAll(/\s+/g, " ").trim()).some((label) => /^(Check Game|Visit Steam|Sync Games|Launch Game)$/i.test(label)) || /completed this quest/i.test(documentBody(document_)?.textContent ?? "");
-	}
-	async function loadRemotePage(path) {
-		const fetched = await fetchDocument(path);
-		if (fetched?.document.querySelector("a.artifact-list-item, body")) return requiresIframeFallback(path, fetched.document) ? openPageDocument(path) : fetched;
-		return openPageDocument(path);
-	}
-	async function loadRemoteDocument(path) {
-		return (await loadRemotePage(path))?.document;
-	}
-	function isSnapshotFresh(snapshot) {
-		if (!snapshot || snapshot.artifacts.length === 0 || !snapshot.slotLocks) return false;
-		const scrapedAt = Date.parse(snapshot.scrapedAt);
-		return !Number.isNaN(scrapedAt) && Date.now() - scrapedAt < STALE_MS;
-	}
-	function areSlotLocksFresh(snapshot) {
-		if (!snapshot?.slotLocks) return false;
-		return isScrapedWithin(snapshot.scrapedAt, SLOT_LOCK_STALE_MS);
-	}
-	function isCapsFresh(state, now = new Date()) {
-		const capsAt = state?.capsScrapedAt;
-		if (!state || !capsAt || !isScrapedWithin(capsAt, STALE_MS) || !isScrapedSinceUtcMidnight(capsAt, now)) return false;
-		if (Object.values(state.caps).every((status) => status === "unknown")) return false;
-		if (state.caps.steamQuests === "available" && (state.steamQuests?.quests.length ?? 0) === 0) return false;
-		return true;
-	}
-	function shouldRescrapeBattlePass(state) {
-		const advertised = battlePassPathFromDocument(document);
-		const stored = battlePassControlCenterPath(state?.battlePass?.url);
-		if (advertised && advertised !== stored) return true;
-		const bp = state?.battlePass;
-		if (!bp || typeof bp.readyToClaimArp !== "number") return true;
-		if (bp.needsStart === true) return true;
-		const scrapedAt = Date.parse(bp.scrapedAt);
-		if (Number.isNaN(scrapedAt)) return true;
-		const ageMs = Date.now() - scrapedAt;
-		if (bp.readyToClaim > 0) return ageMs > BATTLE_PASS_PENDING_STALE_MS;
-		return ageMs > BATTLE_PASS_STALE_MS;
-	}
-	async function refreshBattlePassOnly(next, path) {
-		if (!path) return;
-		const battleDocument = await loadRemoteDocument(path);
-		if (!battleDocument) return;
-		const battlePass = scrapeBattlePassFromDocument(battleDocument, path);
-		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
-	}
-	async function refreshGameVaultOnly(next) {
-		const [vaultDocument, fragmentsDocument] = await Promise.all([loadRemoteDocument(GAME_VAULT_PATH), loadRemoteDocument(MARKETPLACE_FRAGMENTS_PATH)]);
-		if (vaultDocument) applyGameVaultDocument(next, vaultDocument);
-		if (fragmentsDocument) applyMarketplaceFragmentsDocument(next, fragmentsDocument);
-	}
-	async function refreshPartialSitePages(next, options) {
-		if (options.requiresBattlePassRefresh) await refreshBattlePassOnly(next, options.battlePassPath);
-		if (options.requiresEventRefresh) await refreshStaleLiveEvent(next);
-		if (options.requiresSteamEligibility) await enrichSteamQuestEligibility(next);
-		if (options.isForce) await refreshGameVaultOnly(next);
-	}
-	function isScrapedWithin(scrapedAt, maxAgeMs) {
-		if (!scrapedAt) return false;
-		const at = Date.parse(scrapedAt);
-		return !Number.isNaN(at) && Date.now() - at < maxAgeMs;
-	}
-	function utcDayStartMs(now = new Date()) {
-		return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-	}
-	function isScrapedSinceUtcMidnight(scrapedAt, now = new Date()) {
-		if (!scrapedAt) return false;
-		const at = Date.parse(scrapedAt);
-		return !Number.isNaN(at) && at >= utcDayStartMs(now);
-	}
-	function isArpLogFresh(state) {
-		const now = new Date();
-		const arpLog = state?.arpLog;
-		if (!arpLog || arpLog.recent.length === 0) return false;
-		const scrapedAt = arpLog.scrapedAt;
-		if (!isScrapedWithin(scrapedAt, ARP_LOG_STALE_MS) || !isScrapedSinceUtcMidnight(scrapedAt, now)) return false;
-		return Date.parse(scrapedAt) >= lastDiscordPollPostAt(now).getTime();
-	}
-	function isCommunityEventFresh(state) {
-		const now = new Date();
-		const event = state?.communityEvent;
-		if (!event?.isLive) return state?.caps.steamCommunityEvent !== "available" && isCapsFresh(state, now);
-		if (event.milestones.length === 0) return false;
-		const ttl = event.pendingArp > 0 ? COMMUNITY_EVENT_PENDING_STALE_MS : STALE_MS;
-		if (!isScrapedWithin(event.scrapedAt, ttl)) return false;
-		return isScrapedSinceUtcMidnight(event.scrapedAt, now);
-	}
-	async function persistShowroomSnapshot(loaded, showroomPath, existing) {
-		const snapshot = scrapeShowroomFromDocument(loaded.document, pathnameFromUrl(loaded.url, showroomPath));
-		if (snapshot.artifacts.length > 0) {
-			await saveSnapshot(snapshot);
-			await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
-			console.info("[Artifact Optimizer] Showroom locks", snapshot.slotLocks, "equipped", snapshot.artifacts.filter((artifact) => artifact.equippedPosition !== void 0).map((artifact) => ({
-				slot: artifact.equippedPosition,
-				name: artifact.displayName,
-				locked: artifact.slotLocked === true
-			})));
-			return snapshot;
-		}
-		if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
-		return existing;
-	}
-	async function scrapeShowroomAfterLockNudge(showroomPath, existing, options) {
-		let inventory = existing;
-		if (!inventory?.artifacts.length) {
-			const prelim = await loadRemotePage(showroomPath);
-			if (prelim) inventory = scrapeShowroomFromDocument(prelim.document, pathnameFromUrl(prelim.url, showroomPath));
-		}
-		const settings = await getArtifactSettings();
-		if (options?.shouldNudge !== false && areAccountActionsEnabled(settings) && areAllLockedSlotsElapsed(settings, inventory?.slotLocks ?? existing?.slotLocks) && Boolean(inventory?.artifacts.length) && inventory?.artifacts.length) {
-			const target = pickStuckLockNudgeTarget(inventory.artifacts);
-			const nudged = await nudgeStuckSlotLocks(inventory.artifacts);
-			if (target && nudged?.ok) showAoToast(`Auto-unstick: upgraded ${target.displayName}`);
-			else if (nudged && !nudged.ok) console.warn("[Artifact Optimizer] Auto-unstick failed", nudged);
-			else if (!target) console.info("[Artifact Optimizer] Auto-unstick skipped — no maxed 0-frag artifact");
-		}
-		const loaded = await loadRemotePage(showroomPath);
-		if (!loaded) {
-			if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
-			return existing;
-		}
-		return persistShowroomSnapshot(loaded, showroomPath, existing);
-	}
-	function hasSnapshotLoadout(snapshot, applied) {
-		return applied.every((target) => snapshot.artifacts.some((artifact) => artifact.instanceId === target.artifactId && artifact.equippedPosition === target.position));
-	}
-	async function fetchShowroomSnapshot() {
-		const showroomPath = resolveShowroomUrl((await loadSnapshot())?.username);
-		const loaded = await loadRemotePage(showroomPath);
-		if (!loaded) return;
-		const snapshot = scrapeShowroomFromDocument(loaded.document, pathnameFromUrl(loaded.url, showroomPath));
-		if (snapshot.artifacts.length === 0) return;
-		return snapshot;
-	}
-	async function persistConfirmedShowroomSnapshot(snapshot) {
-		await saveSnapshot(snapshot);
-		await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
-	}
-	async function invalidateSnapshotFreshness() {
+	async function applySnapshotUpgrade(instanceId) {
 		const snapshot = await loadSnapshot();
 		if (!snapshot) return;
-		await saveSnapshot({
+		const current = snapshot.artifacts.find((artifact) => artifact.instanceId === instanceId);
+		if (!current || current.tier >= ArtifactTier.Interstellar) return snapshot;
+		const toTier = artifactTierAt(current.tier + 1);
+		if (toTier === void 0) return snapshot;
+		const family = getArtifactById(current.familyId);
+		const cost = current.upgradeCost ?? fragmentCostToUpgradeFrom(current.tier) ?? 0;
+		const upgraded = {
+			...current,
+			tier: toTier,
+			displayName: family ? displayNameFor(family, toTier) : current.displayName,
+			maxLevel: toTier === ArtifactTier.Interstellar
+		};
+		const nextCost = fragmentCostToUpgradeFrom(toTier);
+		if (nextCost === void 0) delete upgraded.upgradeCost;
+		else upgraded.upgradeCost = nextCost;
+		const next = {
 			...snapshot,
-			scrapedAt: new Date(0).toISOString()
-		});
+			scrapedAt: new Date().toISOString(),
+			fragments: Math.max(0, snapshot.fragments - cost),
+			artifacts: snapshot.artifacts.map((artifact) => artifact.instanceId === instanceId ? upgraded : artifact)
+		};
+		await saveSnapshot(next);
+		return next;
 	}
-	function equippedSignature(snapshot) {
-		const equipped = snapshot.artifacts.filter((artifact) => artifact.equippedPosition !== void 0).map((artifact) => `${artifact.instanceId}:${artifact.equippedPosition}:${artifact.slotLocked === true ? "1" : "0"}`).toSorted((left, right) => left.localeCompare(right));
-		const locks = [
-			1,
-			2,
-			3
-		].map((position) => snapshot.slotLocks?.[position] === true ? "1" : "0").join("");
-		return `${equipped.join(",")}|${locks}`;
+	function readFragmentBalance(document_) {
+		const fromPage = readPageFragmentBalance(document_);
+		if (fromPage !== void 0) return fromPage;
+		const text = documentBody(document_)?.textContent ?? "";
+		const match = /Fragments:\s*([\d,]+)/i.exec(text);
+		return match?.[1] ? Number(match[1].replaceAll(",", "")) : 0;
 	}
-	async function resyncShowroomSnapshot() {
-		const previous = await loadSnapshot();
-		const previousSig = previous ? equippedSignature(previous) : "";
-		let snapshot = await fetchShowroomSnapshot();
-		if (snapshot && equippedSignature(snapshot) === previousSig) {
-			await delay(EQUIP_CONFIRM_RETRY_MS);
-			snapshot = await fetchShowroomSnapshot() ?? snapshot;
+	function readUsernameFrom(document_, pathHint) {
+		const pathMatch = /\/member\/([^/]+)\/artifacts/.exec(pathHint ?? location.pathname);
+		if (pathMatch?.[1]) return pathMatch[1];
+		const link = document_.querySelector("a[href*=\"/member/\"][href$=\"/artifacts\"]");
+		return (link ? /\/member\/([^/]+)\/artifacts/.exec(link.getAttribute("href") ?? "") : void 0)?.[1];
+	}
+	function readUsername() {
+		return readPageUsername() ?? readUsernameFrom(document);
+	}
+	function resolveShowroomUrl(username) {
+		const name = readUsername() ?? username;
+		if (name) return `/member/${encodeURIComponent(name)}/artifacts`;
+		return firstNonEmpty(document.querySelector("a[href*=\"/member/\"][href$=\"/artifacts\"]")?.pathname, USER_ARTIFACTS_ROOM_PATH);
+	}
+	function parseEquippedPosition(card) {
+		const unequip = card.parentElement?.querySelector("button[onclick*=\"unequipArtifact\"]");
+		if (!unequip) return;
+		const match = /unequipArtifact\s*\(\s*\d+\s*,\s*([123])\s*\)/.exec(unequip.getAttribute("onclick") ?? "");
+		return match?.[1] ? Number(match[1]) : void 0;
+	}
+	function normalizeName(value) {
+		return value.replaceAll(/\s+/g, " ").trim().toLowerCase();
+	}
+	function isShowcaseSlotLocked(slot) {
+		return !slot.querySelector(":scope i.fa-lock-open, :scope i.fa-unlock") && Boolean(slot.querySelector(":scope i.fa-lock"));
+	}
+	function scrapeShowcaseSlots(document_) {
+		const root = document_.querySelector(".slots");
+		const slots = root ? [...root.querySelectorAll(":scope > .slot")] : [...document_.querySelectorAll(".slot")];
+		const result = [];
+		let position = 1;
+		for (const slot of slots) {
+			if (position > 3) break;
+			const displayName = ((slot.querySelector(":scope .slot-front img") ?? slot.querySelector(":scope img"))?.alt ?? "").trim();
+			if (!displayName || /^artifact$/i.test(displayName)) {
+				position = position + 1;
+				continue;
+			}
+			result.push({
+				position,
+				displayName,
+				isLocked: isShowcaseSlotLocked(slot)
+			});
+			position = position + 1;
 		}
-		if (!snapshot) {
-			await invalidateSnapshotFreshness();
-			return {
-				snapshot: void 0,
-				didChange: false
+		return result;
+	}
+	function applyShowcaseEquips(artifacts, showcase) {
+		const slotLocks = {
+			1: false,
+			2: false,
+			3: false
+		};
+		for (const slot of showcase) {
+			slotLocks[slot.position] = slot.isLocked;
+			const match = artifacts.find((artifact) => normalizeName(artifact.displayName) === normalizeName(slot.displayName));
+			if (!match) continue;
+			match.equippedPosition = slot.position;
+			match.slotLocked = slot.isLocked;
+		}
+		return slotLocks;
+	}
+	function parseFooterTier(card) {
+		const tip = card.querySelector("img[data-original-title]")?.dataset.originalTitle ?? "";
+		const tierLabel = /(Weapon|Clothing|Power|Language|Precious Gems|Tech|Knowledge|Social|Architecture)\s*-\s*(Rust|Bronze|Silver|Gold|Platinum|Interstellar)/i.exec(tip)?.[2]?.toLowerCase();
+		if (!tierLabel) return;
+		return {
+			rust: ArtifactTier.Rust,
+			bronze: ArtifactTier.Bronze,
+			silver: ArtifactTier.Silver,
+			gold: ArtifactTier.Gold,
+			platinum: ArtifactTier.Platinum,
+			interstellar: ArtifactTier.Interstellar
+		}[tierLabel];
+	}
+	function scrapeShowroomFromDocument(document_, pathHint) {
+		const cards = document_.querySelectorAll("a.artifact-list-item.change-artifact-modal");
+		const artifacts = [];
+		for (const card of cards) {
+			const instanceId = Number(card.dataset.id);
+			if (Number.isNaN(instanceId)) continue;
+			const displayName = (card.dataset.title ?? "").trim();
+			if (!displayName) continue;
+			const resolved = resolveArtifactByDisplayName(displayName);
+			const footerTier = parseFooterTier(card);
+			const tier = resolved?.tier ?? footerTier;
+			if (tier === void 0 || !resolved) {
+				console.warn("[Artifact Optimizer] Unrecognized artifact:", displayName);
+				continue;
+			}
+			const upgradeCostRaw = card.dataset.upgradeCost;
+			const parsedUpgradeCost = upgradeCostRaw === void 0 || upgradeCostRaw === "" ? void 0 : Number(upgradeCostRaw);
+			const upgradeCost = parsedUpgradeCost === void 0 || Number.isNaN(parsedUpgradeCost) ? void 0 : parsedUpgradeCost;
+			const isMaxLevel = card.dataset.maxLevel === "true" || card.dataset.maxLevel === "1" || upgradeCost === 0;
+			const owned = {
+				instanceId,
+				familyId: resolved.definition.id,
+				displayName,
+				tier,
+				category: resolved.definition.category,
+				maxLevel: isMaxLevel,
+				perkDescription: card.dataset.descriptionPerk ?? ""
 			};
+			if (upgradeCost !== void 0) owned.upgradeCost = upgradeCost;
+			const equippedPosition = parseEquippedPosition(card);
+			if (equippedPosition !== void 0) owned.equippedPosition = equippedPosition;
+			artifacts.push(owned);
 		}
-		const didChange = equippedSignature(snapshot) !== previousSig;
-		if (didChange) await persistConfirmedShowroomSnapshot(snapshot);
-		else await invalidateSnapshotFreshness();
-		return {
-			snapshot,
-			didChange
-		};
-	}
-	async function confirmShowroomLoadout(applied) {
-		if (applied.length === 0) return;
-		const didConfirm = async () => {
-			const snapshot = await fetchShowroomSnapshot();
-			if (!snapshot || !hasSnapshotLoadout(snapshot, applied)) return false;
-			await persistConfirmedShowroomSnapshot(snapshot);
-			return true;
-		};
-		if (await didConfirm()) return;
-		await delay(EQUIP_CONFIRM_RETRY_MS);
-		if (await didConfirm()) return;
-		await invalidateSnapshotFreshness();
-	}
-	async function ensureArtifactSnapshot(options = {}) {
-		const existing = await loadSnapshot();
-		const isWantsForce = options.force === true;
-		const settings = await getArtifactSettings();
-		const isElapsedLock = hasElapsedShowroomLock(settings, existing?.slotLocks);
-		const shouldNudgeStuckLocks = areAllLockedSlotsElapsed(settings, existing?.slotLocks);
-		if (!isWantsForce && !isElapsedLock && isSnapshotFresh(existing) && areSlotLocksFresh(existing)) return existing;
-		const showroomPath = resolveShowroomUrl(existing?.username);
-		if (isWantsForce || isElapsedLock) return scrapeShowroomAfterLockNudge(showroomPath, existing, { shouldNudge: shouldNudgeStuckLocks });
-		const loaded = await loadRemotePage(showroomPath);
-		if (!loaded) {
-			if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
-			return existing;
-		}
-		const snapshot = await persistShowroomSnapshot(loaded, showroomPath, existing);
-		if (snapshot) return snapshot;
-		if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
-		return existing;
-	}
-	function markCommunityEventUnavailable(next) {
-		next.caps.steamCommunityEvent = "capped";
-		if (next.communityEvent) next.communityEvent = markCommunityEventEnded(next.communityEvent);
-	}
-	function cachedLiveCommunityEvent(next, banner) {
-		const previous = next.communityEvent;
+		const slotLocks = applyShowcaseEquips(artifacts, scrapeShowcaseSlots(document_));
 		return {
 			scrapedAt: new Date().toISOString(),
-			url: banner.url,
-			isLive: true,
-			personalHours: previous?.personalHours ?? 0,
-			milestones: previous?.milestones ?? [],
-			pendingArp: previous?.pendingArp ?? 0,
-			awardedArp: previous?.awardedArp ?? 0,
-			...previous?.communityHours !== void 0 && { communityHours: previous.communityHours },
-			...previous?.communityHoursCap !== void 0 && { communityHoursCap: previous.communityHoursCap },
-			...previous?.communityHoursSamples && { communityHoursSamples: previous.communityHoursSamples },
-			...previous?.communityHoursSource && { communityHoursSource: previous.communityHoursSource },
-			...banner.title && { title: banner.title },
-			...previous?.playEligibility && { playEligibility: previous.playEligibility }
+			username: readUsernameFrom(document_, pathHint),
+			fragments: readFragmentBalance(document_),
+			artifacts,
+			slotLocks
 		};
 	}
-	async function refreshLiveCommunityEvent(next, controlDocument) {
-		const banner = controlDocument ? scrapeLiveCommunityEventBanner(controlDocument) : void 0;
-		if (!banner) {
-			if (controlDocument === document && !isControlCenterDocumentReady(document)) return;
-			markCommunityEventUnavailable(next);
-			return;
-		}
-		const eventDocument = await loadRemoteDocument(banner.url);
-		if (!eventDocument) {
-			next.caps.steamCommunityEvent = "available";
-			next.communityEvent = cachedLiveCommunityEvent(next, banner);
-			return;
-		}
-		const scraped = scrapeCommunityEventFromDocument(eventDocument, banner.url);
-		if (banner.title && !scraped.title) {
-			const cleaned = banner.title.replaceAll(/\bLIVE\b/gi, "").replace(/Event:\s*[\d./\s-]+/i, "").replaceAll(/\s+/g, " ").trim();
-			if (cleaned) scraped.title = cleaned;
-		}
-		next.communityEvent = mergeCommunityEventScrape(scraped, next.communityEvent, { source: "remote" });
-		next.caps.steamCommunityEvent = next.communityEvent.isLive ? "available" : "capped";
+	function scrapeShowroom() {
+		return scrapeShowroomFromDocument(document, location.pathname);
 	}
-	function applyWatchTwitchProgress(next, document_) {
-		const twitch = scrapeWatchTwitchProgressFromDocument(document_, next.watchTwitch);
-		if (twitch) next.watchTwitch = twitch;
+	function isShowroomDocumentReady(document_) {
+		return Boolean(document_.querySelector("a.artifact-list-item.change-artifact-modal, #weapon-section"));
 	}
-	function shouldFetchSteamQuestEligibility(quest) {
-		return quest.status !== "complete" && Boolean(quest.href) && !isChooseYourOwnGameQuest(quest) && quest.eligibility !== "eligible" && quest.isFree !== false;
-	}
-	async function enrichSteamQuestRow(quest) {
-		if (!shouldFetchSteamQuestEligibility(quest) || !quest.href) return quest;
-		const questDocument = await loadRemoteDocument(quest.href);
-		if (!questDocument) return quest;
-		const eligibility = scrapeSteamPlayEligibilityFromDocument(questDocument, { href: quest.href });
-		const steamAppId = scrapeSteamAppIdFromDocument(questDocument) ?? quest.steamAppId;
-		const nextQuest = {
-			...quest,
-			eligibility
-		};
-		if (steamAppId !== void 0) nextQuest.steamAppId = steamAppId;
-		return nextQuest;
-	}
-	async function enrichSteamQuestEligibility(next) {
-		const quests = next.steamQuests?.quests;
-		if (!quests || quests.length === 0) return;
-		const updated = await Promise.all(quests.map((quest) => enrichSteamQuestRow(quest)));
-		next.steamQuests = {
-			scrapedAt: new Date().toISOString(),
-			quests: updated
-		};
-		const cap = steamQuestsCapFromRows(updated);
-		if (cap) next.caps.steamQuests = cap;
-	}
-	function isLiveControlCenterPage() {
-		let path = location.pathname;
-		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
-		return path.endsWith("/control-center");
-	}
-	async function loadControlCenterDocument() {
-		if (!isLiveControlCenterPage()) return loadRemoteDocument(CONTROL_CENTER_PATH);
-		if (isControlCenterActivityReady(document)) return document;
-		await waitForControlCenterDocument();
-		return isControlCenterDocumentReady(document) ? document : loadRemoteDocument(CONTROL_CENTER_PATH);
-	}
-	function applyControlCenterDocument(next, controlDocument) {
-		const userArpTier = scrapeUserArpTierFromDocument(controlDocument);
-		if (userArpTier !== void 0) next.userArpTier = userArpTier;
-		applyRedeemableArpFromDocument(next, controlDocument);
-		Object.assign(next.caps, scrapeControlCenterCapsFromDocument(controlDocument));
-		applySteamQuestsFromDocument(next, controlDocument);
-		applyDailyQuestsFromDocument(next, controlDocument);
-		applyWatchTwitchProgress(next, controlDocument);
-		applyBattlePassEndFromDocument(next, controlDocument);
-		applyBattlePassStartHintFromDocument(next, controlDocument);
-		next.capsScrapedAt = new Date().toISOString();
-	}
-	async function applyRemoteBattlePass(next, battlePassPath, controlDocument, battleDocument) {
-		const resolved = newerBattlePassPath(battlePassPath, controlDocument) ?? battlePassPath;
-		const document_ = resolved && resolved !== battlePassPath ? await loadRemoteDocument(resolved) : battleDocument;
-		if (!document_ || !resolved) return;
-		const battlePass = scrapeBattlePassFromDocument(document_, resolved);
-		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
-	}
-	async function refreshActivityPages(next, battlePassPath) {
-		const [controlDocument, questDocument, battleDocument, vaultDocument, fragmentsDocument] = await Promise.all([
-			loadControlCenterDocument(),
-			loadRemoteDocument(QUEST_SETUP_PATH),
-			battlePassPath ? loadRemoteDocument(battlePassPath) : Promise.resolve(void 0),
-			loadRemoteDocument(GAME_VAULT_PATH),
-			loadRemoteDocument(MARKETPLACE_FRAGMENTS_PATH)
-		]);
-		if (controlDocument) applyControlCenterDocument(next, controlDocument);
-		if (questDocument) applyWatchTwitchProgress(next, questDocument);
-		await applyRemoteBattlePass(next, battlePassPath, controlDocument, battleDocument);
-		if (vaultDocument) applyGameVaultDocument(next, vaultDocument);
-		if (fragmentsDocument) applyMarketplaceFragmentsDocument(next, fragmentsDocument);
-		await Promise.all([controlDocument ? refreshLiveCommunityEvent(next, controlDocument) : Promise.resolve(), enrichSteamQuestEligibility(next)]);
-	}
-	function applyArpLogReconciliation(next) {
-		next.caps = applyArpLogActivityCaps(next.caps, next.arpLog);
-		if (!next.communityEvent) return;
-		next.communityEvent = reconcileCommunityEventWithArpLog(next.communityEvent, next.arpLog);
-	}
-	function reconcileCachedSiteState(existing) {
-		const next = {
-			...existing,
-			caps: { ...existing.caps }
-		};
-		applyArpLogReconciliation(next);
-		return next;
-	}
-	async function refreshStaleLiveEvent(next) {
-		const event = next.communityEvent;
-		if (!event?.isLive) return;
-		const eventDocument = await loadRemoteDocument(event.url);
-		if (!eventDocument) return;
-		next.communityEvent = mergeCommunityEventScrape(scrapeCommunityEventFromDocument(eventDocument, event.url), event, { source: "remote" });
-		next.caps.steamCommunityEvent = next.communityEvent.isLive ? "available" : "capped";
-	}
-	async function refreshArpLog(next, existing, options) {
-		const arpDocument = await loadRemoteDocument(resolveArpLogPath(next.communityEvent ?? existing.communityEvent));
-		if (arpDocument) next.arpLog = mergeArpLogScrape(scrapeArpLogFromDocument(arpDocument), next.arpLog ?? existing.arpLog);
-		const communityEvent = next.communityEvent;
-		if (!options.refreshLiveEventAfter || !communityEvent?.isLive) return;
-		const eventDocument = await loadRemoteDocument(communityEvent.url);
-		if (!eventDocument) return;
-		next.communityEvent = mergeCommunityEventScrape(scrapeCommunityEventFromDocument(eventDocument, communityEvent.url), communityEvent, { source: "remote" });
-	}
-	function requiresRemoteSnapshotHydrate(snapshot) {
-		return !isSnapshotFresh(snapshot) || !areSlotLocksFresh(snapshot);
-	}
-	function requiresRemoteSiteHydrate(state, options = {}) {
-		return !state || options.force === true || !isCapsFresh(state) || shouldRescrapeBattlePass(state) || !isArpLogFresh(state) || shouldRefreshCommunityEventArpLog(state) || !isCommunityEventFresh(state) || requiresSteamQuestEligibilityFetch(state);
-	}
-	function shouldRefreshCommunityEventArpLog(state) {
-		const event = state.communityEvent;
-		if (!event?.isLive || event.pendingArp <= 0) return false;
-		const received = sumCommunityEventRewardsFromArpLog(state.arpLog);
-		if (received <= 0) return true;
-		return event.awardedArp > 0 && received < event.awardedArp;
-	}
-	async function ensureSiteState(options = {}) {
-		const existing = await loadSiteState() ?? emptySiteState();
-		const isForce = options.force === true;
-		const battlePassPath = await discoverBattlePassPath({
-			knownUrl: existing.battlePass?.url,
-			force: isForce
+	async function waitForShowroomDocument(timeoutMs = 12e3) {
+		if (isShowroomDocumentReady(document)) return;
+		await new Promise((resolve) => {
+			let isSettled = false;
+			const observer = new MutationObserver(() => {
+				if (isShowroomDocumentReady(document)) finish();
+			});
+			const timer = setTimeout(finish, timeoutMs);
+			function finish() {
+				if (isSettled) return;
+				isSettled = true;
+				observer.disconnect();
+				clearTimeout(timer);
+				resolve();
+			}
+			observer.observe(document.documentElement, {
+				childList: true,
+				subtree: true
+			});
 		});
-		const hasBattlePassSeasonChanged = battlePassPath !== void 0 && battlePassPath !== battlePassControlCenterPath(existing.battlePass?.url);
-		const isForceCaps = isForce && !isScrapedWithin(existing.capsScrapedAt, FORCE_REFRESH_COOLDOWN_MS);
-		const isForceArpLog = isForce;
-		const isForceEvent = isForce && !isScrapedWithin(existing.communityEvent?.scrapedAt, FORCE_REFRESH_COOLDOWN_MS);
-		const requiresCapsRefresh = isForceCaps || !isCapsFresh(existing);
-		const requiresBattlePassRefresh = isForce || requiresCapsRefresh || hasBattlePassSeasonChanged || shouldRescrapeBattlePass(existing);
-		const requiresArpLogRefresh = isForceArpLog || !isArpLogFresh(existing) || shouldRefreshCommunityEventArpLog(existing);
-		const requiresEventRefresh = isForceEvent || !isCommunityEventFresh(existing);
-		const requiresSteamEligibility = isForceCaps || requiresSteamQuestEligibilityFetch(existing);
-		if (!requiresCapsRefresh && !requiresBattlePassRefresh && !requiresArpLogRefresh && !requiresEventRefresh && !requiresSteamEligibility) {
-			const next = reconcileCachedSiteState(existing);
-			await applyAsceCommunityHours(next);
-			await applySteamFreeToPlayResolution(next);
-			await saveSiteState(next);
-			return next;
+	}
+	async function scrapeAndPersist() {
+		if (!isShowroomDocumentReady(document)) await waitForShowroomDocument();
+		if (!isShowroomDocumentReady(document)) {
+			const existing = await loadSnapshot();
+			if (existing) return existing;
 		}
-		const next = {
-			...existing,
-			caps: { ...existing.caps }
-		};
-		if (requiresCapsRefresh) await refreshActivityPages(next, battlePassPath);
-		else await refreshPartialSitePages(next, {
-			isForce,
-			battlePassPath,
-			requiresBattlePassRefresh,
-			requiresEventRefresh,
-			requiresSteamEligibility
-		});
-		if (requiresArpLogRefresh) await refreshArpLog(next, existing, { refreshLiveEventAfter: !requiresCapsRefresh && !requiresEventRefresh });
-		applyArpLogReconciliation(next);
-		await applySteamFreeToPlayResolution(next);
-		await applyAsceCommunityHours(next);
-		await saveSiteState(next);
-		return next;
+		const snapshot = scrapeShowroom();
+		if (snapshot.artifacts.length === 0) {
+			const existing = await loadSnapshot();
+			if (existing && existing.artifacts.length > 0) return existing;
+		}
+		await saveSnapshot(snapshot);
+		await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
+		return snapshot;
+	}
+	function isArtifactsShowroomPage() {
+		const pathname = location.pathname;
+		return /\/member\/[^/]+\/artifacts\/?$/.test(pathname) || /\/user-artifacts-room\/?$/.test(pathname);
+	}
+	function hasCategoryKnownUnearned(snapshot, category) {
+		return ACHIEVEMENTS.some((achievement) => achievement.category === category && snapshot.items[achievement.id]?.isEarned === false);
+	}
+	function unearnedTwitchAchievementGroups(snapshot) {
+		const groups = new Set();
+		if (!snapshot) return groups;
+		for (const [category, group] of Object.entries(CATEGORY_TO_GROUP)) if (hasCategoryKnownUnearned(snapshot, category)) groups.add(group);
+		return groups;
 	}
 	function isRecord$4(value) {
 		return typeof value === "object" && value !== null;
@@ -13892,281 +13201,6 @@
 			return "fresh";
 		}
 	}
-	async function saveTeamsCache(rosters) {
-		await _GM.setValue(TEAMS_CACHE_KEY, JSON.stringify(rosters));
-	}
-	function normalizeLogins(users) {
-		const members = users ?? [];
-		const logins = [];
-		const seen = new Set();
-		for (const user of members) {
-			const login = user.user_login.trim().toLowerCase();
-			if (!login || seen.has(login)) continue;
-			seen.add(login);
-			logins.push(login);
-		}
-		return logins.toSorted((left, right) => left.localeCompare(right));
-	}
-	async function fetchTeamLogins(accessToken, teamName) {
-		return normalizeLogins((await helixGetData(`/teams?name=${encodeURIComponent(teamName)}`, accessToken)).data[0]?.users);
-	}
-	async function refreshAwaTwitchTeamRosters() {
-		const accessToken = await getValidAccessToken();
-		if (!accessToken) return;
-		try {
-			const [hive, nexus] = await Promise.all([fetchTeamLogins(accessToken, TWITCH_HIVE_TEAM), fetchTeamLogins(accessToken, TWITCH_NEXUS_TEAM)]);
-			const rosters = {
-				fetchedAt: new Date().toISOString(),
-				hive,
-				nexus
-			};
-			await saveTeamsCache(rosters);
-			return rosters;
-		} catch (error) {
-			console.warn("[AWA Toolkit] Helix team rosters failed", error);
-			return;
-		}
-	}
-	function manualRefreshCooldownRemainingMs() {
-		return Math.max(0, manualRefreshGate.lastAt + TWITCH_MANUAL_REFRESH_COOLDOWN_MS - Date.now());
-	}
-	function refreshButtonTitle(isCoolingDown) {
-		if (isCoolingDown) return `Wait ${Math.ceil(manualRefreshCooldownRemainingMs() / 1e3)}s before refreshing again`;
-		return "Refresh follows & titles if older than 5 minutes (once per minute)";
-	}
-	function syncRefreshButtonCooldown(root) {
-		const refresh = root.querySelector("#ao-twitch-refresh");
-		if (!refresh || refresh.hidden) return;
-		const remaining = manualRefreshCooldownRemainingMs();
-		refresh.disabled = remaining > 0;
-		refresh.title = refreshButtonTitle(remaining > 0);
-		if (manualRefreshGate.timer !== void 0) {
-			clearTimeout(manualRefreshGate.timer);
-			manualRefreshGate.timer = void 0;
-		}
-		if (remaining > 0) manualRefreshGate.timer = setTimeout(() => {
-			manualRefreshGate.timer = void 0;
-			syncRefreshButtonCooldown(root);
-		}, Math.min(remaining, 1e3));
-	}
-	function authControls(root) {
-		const status = root.querySelector("#ao-twitch-auth-status") ?? void 0;
-		return {
-			status,
-			identity: status?.closest(".ao-twitch-auth-identity") ?? void 0,
-			connect: root.querySelector("#ao-twitch-connect") ?? void 0,
-			disconnect: root.querySelector("#ao-twitch-disconnect") ?? void 0,
-			refresh: root.querySelector("#ao-twitch-refresh") ?? void 0
-		};
-	}
-	function authRowElement(root) {
-		return root.querySelector("#ao-twitch-auth-row") ?? void 0;
-	}
-	function isCompactAuthRow(root) {
-		return authRowElement(root)?.classList.contains("ao-twitch-auth-compact") === true;
-	}
-	function isSettingsAuthRow(root) {
-		return authRowElement(root)?.classList.contains("ao-twitch-auth-settings") === true;
-	}
-	function connectedStatusLabel(login, isCompact, isSettings) {
-		if (isCompact) return `Twitch: ${login}`;
-		if (isSettings) return `Connected as: ${login}`;
-		return `Twitch account: ${login}`;
-	}
-	function paintConnectedAuth(root, login, controls) {
-		const { status, identity, connect, disconnect, refresh } = controls;
-		if (!status || !connect || !disconnect) return;
-		status.hidden = false;
-		if (identity) identity.hidden = false;
-		status.textContent = connectedStatusLabel(login, isCompactAuthRow(root), isSettingsAuthRow(root));
-		status.title = "Twitch login used for follows, titles, and Open stream — not your AWA username";
-		status.classList.remove("ao-muted", "ao-twitch-auth-disconnected");
-		status.classList.add("ao-twitch-auth-connected");
-		connect.hidden = true;
-		disconnect.hidden = false;
-		if (!refresh) return;
-		refresh.hidden = false;
-		syncRefreshButtonCooldown(root);
-	}
-	function paintDisconnectedAuth(root, controls) {
-		const { status, identity, connect, disconnect, refresh } = controls;
-		if (!status || !connect || !disconnect) return;
-		if (isCompactAuthRow(root)) {
-			status.textContent = "";
-			status.hidden = true;
-			if (identity) identity.hidden = true;
-		} else {
-			status.textContent = "Not connected";
-			status.hidden = false;
-			if (identity) identity.hidden = false;
-		}
-		status.removeAttribute("title");
-		status.classList.add("ao-muted", "ao-twitch-auth-disconnected");
-		status.classList.remove("ao-twitch-auth-connected");
-		connect.hidden = false;
-		disconnect.hidden = true;
-		if (!refresh) return;
-		refresh.hidden = true;
-		refresh.disabled = true;
-	}
-	async function paintTwitchAuthStatus(root) {
-		const controls = authControls(root);
-		if (!controls.status || !controls.connect || !controls.disconnect) return;
-		const auth = await getTwitchAuthStatus();
-		if (auth.connected) {
-			paintConnectedAuth(root, auth.login, controls);
-			return;
-		}
-		paintDisconnectedAuth(root, controls);
-	}
-	async function paintAllTwitchAuthStatuses() {
-		const rows = [...document.querySelectorAll(".ao-twitch-auth-mount")];
-		const roots = new Set();
-		for (const row of rows) {
-			const host = row.closest("#ao-twitch-page-auth, #ao-twitch-settings, details.ao-advanced") ?? row.parentElement ?? row;
-			roots.add(host);
-		}
-		await Promise.all([...roots].map((mount) => paintTwitchAuthStatus(mount)));
-	}
-	async function handleTwitchConnect(root, options = {}) {
-		const connect = root.querySelector("#ao-twitch-connect");
-		if (connect) {
-			connect.disabled = true;
-			connect.textContent = "Connecting…";
-		}
-		try {
-			const device = await startTwitchDeviceCode();
-			await _GM.openInTab(device.verificationUri, { active: true });
-			showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
-			const session = await pollTwitchDeviceToken(device);
-			refreshAwaTwitchTeamRosters();
-			showAoToast(`Connected as: ${session.login}`);
-			await paintAllTwitchAuthStatuses();
-			options.onConnected?.();
-		} catch (error) {
-			console.warn("[AWA Toolkit] Twitch connect failed", error);
-			await showAoAlert(error instanceof Error ? error.message : "Twitch connect failed. Try again.", "Twitch connect");
-			await paintAllTwitchAuthStatuses();
-		} finally {
-			if (connect) {
-				connect.disabled = false;
-				connect.textContent = isCompactAuthRow(root) ? "Connect" : "Connect Twitch";
-			}
-		}
-	}
-	async function handleTwitchDisconnect() {
-		if (!await didConfirmAoDialog("Disconnect Twitch? Stream titles and follow priority will stop until you connect again.", {
-			title: "Disconnect Twitch?",
-			confirmLabel: "Disconnect"
-		})) return;
-		await clearTwitchAuthSession();
-		await clearTwitchFollowsCache();
-		showAoToast("Twitch disconnected");
-		await paintAllTwitchAuthStatuses();
-	}
-	function minutesLabel(ms) {
-		const minutes = Math.round(ms / 6e4);
-		return minutes === 1 ? "1m" : `${minutes}m`;
-	}
-	async function handleTwitchCacheRefresh(root, options = {}) {
-		const cooldownRemaining = manualRefreshCooldownRemainingMs();
-		if (cooldownRemaining > 0) {
-			showAoToast(`Wait ${Math.ceil(cooldownRemaining / 1e3)}s before refreshing again`);
-			syncRefreshButtonCooldown(root);
-			return;
-		}
-		manualRefreshGate.lastAt = Date.now();
-		syncRefreshButtonCooldown(root);
-		try {
-			const logins = options.titleLogins?.() ?? [];
-			const [follows, titles] = await Promise.all([refreshFollowedTwitchLoginsIfOlderThan(TWITCH_MANUAL_REFRESH_MIN_AGE_MS), refreshTwitchStreamTitlesIfOlderThan(logins, TWITCH_MANUAL_REFRESH_MIN_AGE_MS)]);
-			if (follows === "disconnected" && titles === "disconnected") {
-				await showAoAlert("Connect Twitch first to refresh follows and titles.", "Twitch refresh");
-				await paintTwitchAuthStatus(root);
-				return;
-			}
-			if (!(follows === "refreshed" || titles === "refreshed")) {
-				showAoToast(`Follows & titles already fresh (<${minutesLabel(TWITCH_MANUAL_REFRESH_MIN_AGE_MS)})`);
-				return;
-			}
-			const parts = [];
-			if (follows === "refreshed") parts.push("follows");
-			if (titles === "refreshed") parts.push(logins.length > 0 ? "titles" : "title cache");
-			showAoToast(`Updated ${parts.join(" + ")}`);
-			options.onRefreshed?.();
-		} catch (error) {
-			console.warn("[AWA Toolkit] Twitch cache refresh failed", error);
-			await showAoAlert(error instanceof Error ? error.message : "Refresh failed. Try again.", "Twitch refresh");
-		} finally {
-			syncRefreshButtonCooldown(root);
-		}
-	}
-	function bindTwitchAuthControls(root, options = {}) {
-		if (!root.querySelector("#ao-twitch-auth-row")) return;
-		paintTwitchAuthStatus(root);
-		root.querySelector("#ao-twitch-connect")?.addEventListener("click", () => {
-			handleTwitchConnect(root, options);
-		});
-		root.querySelector("#ao-twitch-disconnect")?.addEventListener("click", () => {
-			handleTwitchDisconnect();
-		});
-		root.querySelector("#ao-twitch-refresh")?.addEventListener("click", () => {
-			handleTwitchCacheRefresh(root, options);
-		});
-		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
-			Promise.resolve().then(() => (init_settingsPopup_BfNZ12dP(), settingsPopup_BfNZ12dP_exports)).then(({ openTwitchSettingsPopup }) => {
-				openTwitchSettingsPopup();
-			});
-		});
-	}
-	function refreshButtonHtml() {
-		return `<button type="button" id="ao-twitch-refresh" class="ao-twitch-auth-icon" hidden title="Refresh follows &amp; titles older than 5 minutes (once per minute)" aria-label="Refresh Twitch caches">↻</button>`;
-	}
-	function settingsButtonHtml() {
-		return `<button type="button" id="ao-twitch-settings" class="ao-twitch-auth-icon" title="Twitch settings" aria-label="Twitch settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.57.23-1.11.54-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.77 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.89 14.52a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.4 1.05.71 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.57-.23 1.11-.54 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/></svg></button>`;
-	}
-	function renderTwitchAuthControlsHtml(options = {}) {
-		if (options.compact === true) return `
-      <span id="ao-twitch-auth-row" class="ao-twitch-auth-mount ao-twitch-auth-compact">
-        <span class="ao-twitch-auth-identity">
-          <span id="ao-twitch-auth-status" class="ao-muted">Twitch:…</span>
-          ${refreshButtonHtml()}
-        </span>
-        ${settingsButtonHtml()}
-        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect</button>
-        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
-      </span>
-    `;
-		if (options.settings === true) return `
-      <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row ao-twitch-auth-settings" id="ao-twitch-auth-row">
-        <span class="ao-twitch-auth-identity ao-twitch-auth-identity-wide">
-          <span id="ao-twitch-auth-status" class="ao-muted">Checking Twitch…</span>
-        </span>
-        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
-        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
-      </div>
-    `;
-		return `
-    <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row" id="ao-twitch-auth-row">
-      <span class="ao-twitch-auth-identity">
-        <span id="ao-twitch-auth-status" class="ao-muted">Checking…</span>
-        ${refreshButtonHtml()}
-      </span>
-      ${settingsButtonHtml()}
-      <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
-      <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
-    </div>
-  `;
-	}
-	function hasCategoryKnownUnearned(snapshot, category) {
-		return ACHIEVEMENTS.some((achievement) => achievement.category === category && snapshot.items[achievement.id]?.isEarned === false);
-	}
-	function unearnedTwitchAchievementGroups(snapshot) {
-		const groups = new Set();
-		if (!snapshot) return groups;
-		for (const [category, group] of Object.entries(CATEGORY_TO_GROUP)) if (hasCategoryKnownUnearned(snapshot, category)) groups.add(group);
-		return groups;
-	}
 	function twitchLoginFromHref(href) {
 		try {
 			const url = new URL(href, location.origin);
@@ -14448,6 +13482,272 @@
 			});
 		});
 	}
+	async function saveTeamsCache(rosters) {
+		await _GM.setValue(TEAMS_CACHE_KEY, JSON.stringify(rosters));
+	}
+	function normalizeLogins(users = []) {
+		const members = users;
+		const logins = [];
+		const seen = new Set();
+		for (const user of members) {
+			const login = user.user_login.trim().toLowerCase();
+			if (!login || seen.has(login)) continue;
+			seen.add(login);
+			logins.push(login);
+		}
+		return logins.toSorted((left, right) => left.localeCompare(right));
+	}
+	async function fetchTeamLogins(accessToken, teamName) {
+		return normalizeLogins((await helixGetData(`/teams?name=${encodeURIComponent(teamName)}`, accessToken)).data[0]?.users);
+	}
+	async function refreshAwaTwitchTeamRosters() {
+		const accessToken = await getValidAccessToken();
+		if (!accessToken) return;
+		try {
+			const [hive, nexus] = await Promise.all([fetchTeamLogins(accessToken, TWITCH_HIVE_TEAM), fetchTeamLogins(accessToken, TWITCH_NEXUS_TEAM)]);
+			const rosters = {
+				fetchedAt: new Date().toISOString(),
+				hive,
+				nexus
+			};
+			await saveTeamsCache(rosters);
+			return rosters;
+		} catch (error) {
+			console.warn("[AWA Toolkit] Helix team rosters failed", error);
+			return;
+		}
+	}
+	function manualRefreshCooldownRemainingMs() {
+		return Math.max(0, manualRefreshGate.lastAt + TWITCH_MANUAL_REFRESH_COOLDOWN_MS - Date.now());
+	}
+	function refreshButtonTitle(isCoolingDown) {
+		if (isCoolingDown) return `Wait ${Math.ceil(manualRefreshCooldownRemainingMs() / 1e3)}s before refreshing again`;
+		return "Refresh follows & titles if older than 5 minutes (once per minute)";
+	}
+	function syncRefreshButtonCooldown(root) {
+		const refresh = root.querySelector("#ao-twitch-refresh");
+		if (!refresh || refresh.hidden) return;
+		const remaining = manualRefreshCooldownRemainingMs();
+		refresh.disabled = remaining > 0;
+		refresh.title = refreshButtonTitle(remaining > 0);
+		if (manualRefreshGate.timer !== void 0) {
+			clearTimeout(manualRefreshGate.timer);
+			manualRefreshGate.timer = void 0;
+		}
+		if (remaining > 0) manualRefreshGate.timer = setTimeout(() => {
+			manualRefreshGate.timer = void 0;
+			syncRefreshButtonCooldown(root);
+		}, Math.min(remaining, 1e3));
+	}
+	function authControls(root) {
+		const status = root.querySelector("#ao-twitch-auth-status") ?? void 0;
+		return {
+			status,
+			identity: status?.closest(".ao-twitch-auth-identity") ?? void 0,
+			connect: root.querySelector("#ao-twitch-connect") ?? void 0,
+			disconnect: root.querySelector("#ao-twitch-disconnect") ?? void 0,
+			refresh: root.querySelector("#ao-twitch-refresh") ?? void 0
+		};
+	}
+	function authRowElement(root) {
+		return root.querySelector("#ao-twitch-auth-row") ?? void 0;
+	}
+	function isCompactAuthRow(root) {
+		return authRowElement(root)?.classList.contains("ao-twitch-auth-compact") === true;
+	}
+	function isSettingsAuthRow(root) {
+		return authRowElement(root)?.classList.contains("ao-twitch-auth-settings") === true;
+	}
+	function connectedStatusLabel(login, isCompact, isSettings) {
+		if (isCompact) return `Twitch: ${login}`;
+		if (isSettings) return `Connected as: ${login}`;
+		return `Twitch account: ${login}`;
+	}
+	function paintConnectedAuth(root, login, controls) {
+		const { status, identity, connect, disconnect, refresh } = controls;
+		if (!status || !connect || !disconnect) return;
+		status.hidden = false;
+		if (identity) identity.hidden = false;
+		status.textContent = connectedStatusLabel(login, isCompactAuthRow(root), isSettingsAuthRow(root));
+		status.title = "Twitch login used for follows, titles, and Open stream — not your AWA username";
+		status.classList.remove("ao-muted", "ao-twitch-auth-disconnected");
+		status.classList.add("ao-twitch-auth-connected");
+		connect.hidden = true;
+		disconnect.hidden = false;
+		if (!refresh) return;
+		refresh.hidden = false;
+		syncRefreshButtonCooldown(root);
+	}
+	function paintDisconnectedAuth(root, controls) {
+		const { status, identity, connect, disconnect, refresh } = controls;
+		if (!status || !connect || !disconnect) return;
+		if (isCompactAuthRow(root)) {
+			status.textContent = "";
+			status.hidden = true;
+			if (identity) identity.hidden = true;
+		} else {
+			status.textContent = "Not connected";
+			status.hidden = false;
+			if (identity) identity.hidden = false;
+		}
+		status.removeAttribute("title");
+		status.classList.add("ao-muted", "ao-twitch-auth-disconnected");
+		status.classList.remove("ao-twitch-auth-connected");
+		connect.hidden = false;
+		disconnect.hidden = true;
+		if (!refresh) return;
+		refresh.hidden = true;
+		refresh.disabled = true;
+	}
+	async function paintTwitchAuthStatus(root) {
+		const controls = authControls(root);
+		if (!controls.status || !controls.connect || !controls.disconnect) return;
+		const auth = await getTwitchAuthStatus();
+		if (auth.connected) {
+			paintConnectedAuth(root, auth.login, controls);
+			return;
+		}
+		paintDisconnectedAuth(root, controls);
+	}
+	async function paintAllTwitchAuthStatuses() {
+		const rows = [...document.querySelectorAll(".ao-twitch-auth-mount")];
+		const roots = new Set();
+		for (const row of rows) {
+			const host = row.closest("#ao-twitch-page-auth, #ao-twitch-settings, details.ao-advanced") ?? row.parentElement ?? row;
+			roots.add(host);
+		}
+		await Promise.all([...roots].map((mount) => paintTwitchAuthStatus(mount)));
+	}
+	async function handleTwitchConnect(root, options = {}) {
+		const connect = root.querySelector("#ao-twitch-connect");
+		if (connect) {
+			connect.disabled = true;
+			connect.textContent = "Connecting…";
+		}
+		try {
+			const device = await startTwitchDeviceCode();
+			await _GM.openInTab(device.verificationUri, { active: true });
+			showAoToast(`Enter ${device.userCode} on Twitch — waiting…`);
+			const session = await pollTwitchDeviceToken(device);
+			refreshAwaTwitchTeamRosters();
+			showAoToast(`Connected as: ${session.login}`);
+			await paintAllTwitchAuthStatuses();
+			options.onConnected?.();
+		} catch (error) {
+			console.warn("[AWA Toolkit] Twitch connect failed", error);
+			await showAoAlert(error instanceof Error ? error.message : "Twitch connect failed. Try again.", "Twitch connect");
+			await paintAllTwitchAuthStatuses();
+		} finally {
+			if (connect) {
+				connect.disabled = false;
+				connect.textContent = isCompactAuthRow(root) ? "Connect" : "Connect Twitch";
+			}
+		}
+	}
+	async function handleTwitchDisconnect() {
+		if (!await didConfirmAoDialog("Disconnect Twitch? Stream titles and follow priority will stop until you connect again.", {
+			title: "Disconnect Twitch?",
+			confirmLabel: "Disconnect"
+		})) return;
+		await clearTwitchAuthSession();
+		await clearTwitchFollowsCache();
+		showAoToast("Twitch disconnected");
+		await paintAllTwitchAuthStatuses();
+	}
+	function minutesLabel(ms) {
+		const minutes = Math.round(ms / 6e4);
+		return minutes === 1 ? "1m" : `${minutes}m`;
+	}
+	async function handleTwitchCacheRefresh(root, options = {}) {
+		const cooldownRemaining = manualRefreshCooldownRemainingMs();
+		if (cooldownRemaining > 0) {
+			showAoToast(`Wait ${Math.ceil(cooldownRemaining / 1e3)}s before refreshing again`);
+			syncRefreshButtonCooldown(root);
+			return;
+		}
+		manualRefreshGate.lastAt = Date.now();
+		syncRefreshButtonCooldown(root);
+		try {
+			const logins = options.titleLogins?.() ?? [];
+			const [follows, titles] = await Promise.all([refreshFollowedTwitchLoginsIfOlderThan(TWITCH_MANUAL_REFRESH_MIN_AGE_MS), refreshTwitchStreamTitlesIfOlderThan(logins, TWITCH_MANUAL_REFRESH_MIN_AGE_MS)]);
+			if (follows === "disconnected" && titles === "disconnected") {
+				await showAoAlert("Connect Twitch first to refresh follows and titles.", "Twitch refresh");
+				await paintTwitchAuthStatus(root);
+				return;
+			}
+			if (!(follows === "refreshed" || titles === "refreshed")) {
+				showAoToast(`Follows & titles already fresh (<${minutesLabel(TWITCH_MANUAL_REFRESH_MIN_AGE_MS)})`);
+				return;
+			}
+			const parts = [];
+			if (follows === "refreshed") parts.push("follows");
+			if (titles === "refreshed") parts.push(logins.length > 0 ? "titles" : "title cache");
+			showAoToast(`Updated ${parts.join(" + ")}`);
+			options.onRefreshed?.();
+		} catch (error) {
+			console.warn("[AWA Toolkit] Twitch cache refresh failed", error);
+			await showAoAlert(error instanceof Error ? error.message : "Refresh failed. Try again.", "Twitch refresh");
+		} finally {
+			syncRefreshButtonCooldown(root);
+		}
+	}
+	function bindTwitchAuthControls(root, options = {}) {
+		if (!root.querySelector("#ao-twitch-auth-row")) return;
+		paintTwitchAuthStatus(root);
+		root.querySelector("#ao-twitch-connect")?.addEventListener("click", () => {
+			handleTwitchConnect(root, options);
+		});
+		root.querySelector("#ao-twitch-disconnect")?.addEventListener("click", () => {
+			handleTwitchDisconnect();
+		});
+		root.querySelector("#ao-twitch-refresh")?.addEventListener("click", () => {
+			handleTwitchCacheRefresh(root, options);
+		});
+		root.querySelector("#ao-twitch-settings")?.addEventListener("click", () => {
+			Promise.resolve().then(() => (init_settingsPopup_DRD9jZMb(), settingsPopup_DRD9jZMb_exports)).then(({ openTwitchSettingsPopup }) => {
+				openTwitchSettingsPopup();
+			});
+		});
+	}
+	function refreshButtonHtml() {
+		return `<button type="button" id="ao-twitch-refresh" class="ao-twitch-auth-icon" hidden title="Refresh follows &amp; titles older than 5 minutes (once per minute)" aria-label="Refresh Twitch caches">↻</button>`;
+	}
+	function settingsButtonHtml() {
+		return `<button type="button" id="ao-twitch-settings" class="ao-twitch-auth-icon" title="Twitch settings" aria-label="Twitch settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.57.23-1.11.54-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.77 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.89 14.52a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.4 1.05.71 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.57-.23 1.11-.54 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/></svg></button>`;
+	}
+	function renderTwitchAuthControlsHtml(options = {}) {
+		if (options.compact === true) return `
+      <span id="ao-twitch-auth-row" class="ao-twitch-auth-mount ao-twitch-auth-compact">
+        <span class="ao-twitch-auth-identity">
+          <span id="ao-twitch-auth-status" class="ao-muted">Twitch:…</span>
+          ${refreshButtonHtml()}
+        </span>
+        ${settingsButtonHtml()}
+        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect</button>
+        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+      </span>
+    `;
+		if (options.settings === true) return `
+      <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row ao-twitch-auth-settings" id="ao-twitch-auth-row">
+        <span class="ao-twitch-auth-identity ao-twitch-auth-identity-wide">
+          <span id="ao-twitch-auth-status" class="ao-muted">Checking Twitch…</span>
+        </span>
+        <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
+        <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+      </div>
+    `;
+		return `
+    <div class="ao-row ao-twitch-auth-mount ao-twitch-auth-row" id="ao-twitch-auth-row">
+      <span class="ao-twitch-auth-identity">
+        <span id="ao-twitch-auth-status" class="ao-muted">Checking…</span>
+        ${refreshButtonHtml()}
+      </span>
+      ${settingsButtonHtml()}
+      <button type="button" id="ao-twitch-connect" class="ao-secondary ao-twitch-auth-btn">Connect Twitch</button>
+      <button type="button" id="ao-twitch-disconnect" class="ao-secondary ao-twitch-auth-btn" hidden>Disconnect</button>
+    </div>
+  `;
+	}
 	function normalizedPath() {
 		let path = location.pathname;
 		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
@@ -14509,7 +13809,7 @@
 	}
 	function doesHelixInfoNeedFill(parent) {
 		if (!parent) return true;
-		return doesMarkedSlotNeedFill(titleSlotCandidate(parent), TITLE_ATTR) || doesMarkedSlotNeedFill(parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`), GAME_ATTR);
+		return doesMarkedSlotNeedFill(titleSlotCandidate(parent), TITLE_ATTR) || doesMarkedSlotNeedFill(parent.querySelector(`[${CSS.escape(GAME_ATTR)}]`) ?? void 0, GAME_ATTR);
 	}
 	function ensureTitleSlot(parent) {
 		const marked = parent.querySelector(`[${CSS.escape(TITLE_ATTR)}]`);
@@ -14589,7 +13889,7 @@
 		for (const row of body.querySelectorAll(".card-table-row")) {
 			const login = loginFromHref(row.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
 			if (!login || seen.has(login)) continue;
-			if (!doesHelixInfoNeedFill(row.querySelector(".quest-list__quest-details"))) continue;
+			if (!doesHelixInfoNeedFill(row.querySelector(".quest-list__quest-details") ?? void 0)) continue;
 			seen.add(login);
 			logins.push(login);
 		}
@@ -14633,7 +13933,7 @@
 			break;
 		}
 		if (!isChanged) return false;
-		let reference = rows[0]?.previousElementSibling;
+		let reference = rows[0]?.previousElementSibling ?? void 0;
 		for (const item of ranked) {
 			if (reference) reference.after(item.row);
 			else item.row.parentElement?.append(item.row);
@@ -14702,7 +14002,7 @@
 		for (const media of root.querySelectorAll(".media")) {
 			const login = loginFromHref(media.querySelector("a[href*=\"twitch.tv\"]")?.getAttribute("href") ?? "");
 			if (!login || seen.has(login)) continue;
-			if (!doesHelixInfoNeedFill(media.querySelector(".media-body"))) continue;
+			if (!doesHelixInfoNeedFill(media.querySelector(".media-body") ?? void 0)) continue;
 			seen.add(login);
 			logins.push(login);
 		}
@@ -14820,6 +14120,1242 @@
 			childList: true,
 			subtree: true
 		});
+	}
+	function delay$1(ms) {
+		return new Promise((resolve) => {
+			setTimeout(resolve, ms);
+		});
+	}
+	function titleFromSlug(slug) {
+		const words = slug.replaceAll("-", " ").trim();
+		return words ? words.replaceAll(/\b\w/g, (letter) => letter.toUpperCase()) : "New giveaway";
+	}
+	function titleFromCard(element) {
+		const headingText = element.querySelector("h1, h2, h3, h4, .giveaways__listing-post-title, .post-title, .tile-title")?.textContent.replaceAll(/\s+/g, " ").trim();
+		if (headingText) return headingText;
+		return element.title.trim() || "";
+	}
+	function giveawayFromHref(href, title) {
+		const match = SHOW_GIVEAWAY_HREF.exec(href);
+		if (!match?.[1] || !match[2]) return;
+		const id = match[1];
+		const slug = match[2];
+		return {
+			id,
+			title: title || titleFromSlug(slug),
+			url: new URL(`/ucf/show/${id}/Giveaway/${slug}`, location.origin).href
+		};
+	}
+	function addGiveaway(found, href, title) {
+		const giveaway = giveawayFromHref(href, title);
+		if (!giveaway) return;
+		const existing = found.get(giveaway.id);
+		if (!existing || giveaway.title.length > existing.title.length) found.set(giveaway.id, giveaway);
+	}
+	function withClaimed(giveaway, isClaimed) {
+		return isClaimed === true ? {
+			...giveaway,
+			isClaimed: true
+		} : giveaway;
+	}
+	function mergeGiveaways(groups) {
+		const found = new Map();
+		for (const group of groups) for (const giveaway of group) {
+			const existing = found.get(giveaway.id);
+			const isClaimed = existing?.isClaimed === true || giveaway.isClaimed === true;
+			if (!existing || giveaway.title.length > existing.title.length) found.set(giveaway.id, withClaimed(giveaway, isClaimed));
+			else if (isClaimed) found.set(giveaway.id, withClaimed(existing, true));
+		}
+		return found.values().toArray();
+	}
+	function isOfficialGiveawayListingPath(path) {
+		return LISTING_PATH.test(path);
+	}
+	function scrapeGiveawayFromPath(pathOrUrl, title = "") {
+		return giveawayFromHref(pathOrUrl, title);
+	}
+	function scrapeOfficialGiveawaysFromDocument(document_) {
+		const found = new Map();
+		for (const post of document_.querySelectorAll(".giveaways__listing-post, [data-url-link*=\"/ucf/show/\"]")) addGiveaway(found, post.dataset.urlLink ?? "", titleFromCard(post));
+		for (const link of document_.querySelectorAll("a[href*=\"/ucf/show/\"][href*=\"/Giveaway/\"]")) addGiveaway(found, link.href, link.textContent.replaceAll(/\s+/g, " ").trim());
+		const hrefMatches = document_.documentElement.getHTML().matchAll(new RegExp(SHOW_GIVEAWAY_HREF.source, "gi"));
+		for (const match of hrefMatches) if (match[0]) addGiveaway(found, match[0], "");
+		return found.values().toArray();
+	}
+	function scrapeLiveGiveaways() {
+		const listing = isOfficialGiveawayListingPath(location.pathname) ? scrapeOfficialGiveawaysFromDocument(document) : [];
+		const pageTitle = document.querySelector("h1, .ucf-title, .content-title")?.textContent.replaceAll(/\s+/g, " ").trim() ?? document.title.split("|", 1)[0]?.trim() ?? "";
+		const current = scrapeGiveawayFromPath(location.pathname, pageTitle);
+		return mergeGiveaways([listing, current ? [current] : []]);
+	}
+	function esiItemsFromPayload(data) {
+		if (Array.isArray(data)) return data;
+		if (typeof data === "object" && data && "data" in data) {
+			const nested = data.data;
+			if (Array.isArray(nested)) return nested;
+		}
+		return [];
+	}
+	function officialGiveawayFromEsi(item) {
+		if (item.id === void 0) return;
+		const id = String(item.id);
+		const title = (item.title ?? item.name ?? "").trim() || titleFromSlug(item.slug ?? "");
+		let url;
+		if (item.url) url = new URL(item.url, location.origin).href;
+		else if (item.slug) url = new URL(`/ucf/show/${id}/Giveaway/${item.slug}`, location.origin).href;
+		else url = new URL(`/ucf/show/${id}/`, location.origin).href;
+		const giveaway = {
+			id,
+			title,
+			url
+		};
+		if (giveawayKeyStatus(id)?.status === "assigned") giveaway.isClaimed = true;
+		return giveaway;
+	}
+	async function fetchEsiGiveawayPage(page) {
+		const response = await fetch(`${ESI_GIVEAWAY_PATH}/${page}`, { headers: {
+			Accept: "*/*",
+			"X-Requested-With": "XMLHttpRequest"
+		} });
+		if (!response.ok) throw new Error(`ESI Giveaway page ${page} failed (${response.status})`);
+		return esiItemsFromPayload(await response.json());
+	}
+	async function loadGiveawaysFromEsi() {
+		const found = [];
+		for (let page = 1; page <= MAX_ESI_PAGES; page += 1) {
+			let items;
+			try {
+				items = await fetchEsiGiveawayPage(page);
+			} catch (error) {
+				if (page === 1) throw error;
+				break;
+			}
+			if (items.length === 0) break;
+			for (const item of items) {
+				const giveaway = officialGiveawayFromEsi(item);
+				if (giveaway) found.push(giveaway);
+			}
+		}
+		return mergeGiveaways([found]);
+	}
+	async function fetchGiveawayDocument(path) {
+		try {
+			const response = await fetch(path, { headers: { Accept: "text/html" } });
+			if (!response.ok) return;
+			const html = await response.text();
+			return new DOMParser().parseFromString(html, "text/html");
+		} catch (error) {
+			console.warn("[AWA Toolkit] Giveaway listing fetch failed:", error);
+			return;
+		}
+	}
+	async function openGiveawayListingFrame() {
+		return new Promise((resolve) => {
+			const iframe = document.createElement("iframe");
+			iframe.setAttribute("aria-hidden", "true");
+			iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0;pointer-events:none;border:0";
+			const cleanup = () => {
+				iframe.remove();
+			};
+			const timer = setTimeout(() => {
+				cleanup();
+				resolve(void 0);
+			}, IFRAME_WAIT_MS);
+			iframe.addEventListener("load", () => {
+				clearTimeout(timer);
+				delay$1(IFRAME_SETTLE_MS).then(() => {
+					const document_ = iframe.contentDocument ?? void 0;
+					cleanup();
+					resolve(document_);
+				});
+			});
+			iframe.addEventListener("error", () => {
+				clearTimeout(timer);
+				cleanup();
+				resolve(void 0);
+			});
+			document.body.append(iframe);
+			iframe.src = OFFICIAL_GIVEAWAYS_PATH;
+		});
+	}
+	async function loadOfficialGiveaways() {
+		const live = scrapeLiveGiveaways();
+		try {
+			const fromEsi = await loadGiveawaysFromEsi();
+			if (fromEsi.length > 0) return mergeGiveaways([fromEsi, live]);
+		} catch (error) {
+			console.warn("[AWA Toolkit] ESI giveaway list failed:", error);
+		}
+		if (isOfficialGiveawayListingPath(location.pathname) && live.length > 0) return live;
+		const fetched = await fetchGiveawayDocument(OFFICIAL_GIVEAWAYS_PATH);
+		const fromFetch = fetched ? scrapeOfficialGiveawaysFromDocument(fetched) : [];
+		if (fromFetch.length > 0) return mergeGiveaways([fromFetch, live]);
+		const framed = await openGiveawayListingFrame();
+		return mergeGiveaways([framed ? scrapeOfficialGiveawaysFromDocument(framed) : [], live]);
+	}
+	function absoluteAwaUrl(pathOrUrl) {
+		return new URL(pathOrUrl, location.origin).href;
+	}
+	function notifyUrlForKind(kind) {
+		if (kind === "swap") return absoluteAwaUrl(SHOWROOM_PATH);
+		if (kind === "vault") return absoluteAwaUrl(VAULT_PATH);
+		return absoluteAwaUrl(kind === "giveaway" ? OFFICIAL_GIVEAWAYS_PATH : CONTROL_CENTER_PATH$1);
+	}
+	function emptyLog() {
+		return {
+			scheduled: {},
+			fired: {},
+			seenGiveawayIds: [],
+			seenVaultKeys: [],
+			hasSeededGiveaways: false,
+			hasSeededVaultItems: false
+		};
+	}
+	function isRecord(value) {
+		return typeof value === "object" && value !== null;
+	}
+	function isNotifyKind(value) {
+		return typeof value === "string" && NOTIFY_KINDS.includes(value);
+	}
+	function optionalNumberIds(value) {
+		if (!Array.isArray(value)) return;
+		const ids = value.filter((id) => typeof id === "number");
+		return ids.length > 0 ? ids : void 0;
+	}
+	function parseScheduledNotify(value) {
+		if (!isRecord(value) || !isNotifyKind(value.kind) || typeof value.id !== "string" || typeof value.fireAt !== "number" || typeof value.title !== "string" || typeof value.body !== "string") return;
+		const event = {
+			id: value.id,
+			kind: value.kind,
+			fireAt: value.fireAt,
+			title: value.title,
+			body: value.body,
+			url: typeof value.url === "string" && value.url ? value.url : notifyUrlForKind(value.kind)
+		};
+		const artifactIds = optionalNumberIds(value.artifactIds);
+		if (artifactIds) event.artifactIds = artifactIds;
+		if (typeof value.cycleId === "string" && value.cycleId) event.cycleId = value.cycleId;
+		if (typeof value.targetHours === "number") event.targetHours = value.targetHours;
+		return event;
+	}
+	function scheduledFromUnknown(value) {
+		if (!isRecord(value)) return {};
+		const scheduled = {};
+		for (const [id, item] of Object.entries(value)) {
+			const event = parseScheduledNotify(item);
+			if (event) scheduled[id] = event;
+		}
+		return scheduled;
+	}
+	function stringListFromUnknown(value) {
+		return Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.length > 0) : [];
+	}
+	function notifyLogFromUnknown(value) {
+		const log = {
+			scheduled: scheduledFromUnknown(value.scheduled),
+			fired: firedFromUnknown(value.fired),
+			seenGiveawayIds: stringListFromUnknown(value.seenGiveawayIds),
+			seenVaultKeys: stringListFromUnknown(value.seenVaultKeys),
+			hasSeededGiveaways: value.hasSeededGiveaways === true,
+			hasSeededVaultItems: value.hasSeededVaultItems === true
+		};
+		if (typeof value.lastGiveawayCheckAt === "number") log.lastGiveawayCheckAt = value.lastGiveawayCheckAt;
+		return log;
+	}
+	function firedFromUnknown(value) {
+		if (!isRecord(value)) return {};
+		const fired = {};
+		for (const [id, at] of Object.entries(value)) if (typeof at === "number") fired[id] = at;
+		return fired;
+	}
+	async function loadNotifyLog() {
+		const raw = await _GM.getValue(NOTIFY_LOG_KEY);
+		if (!raw) return emptyLog();
+		try {
+			const parsedUnknown = typeof raw === "string" ? JSON.parse(raw) : raw;
+			return isRecord(parsedUnknown) ? notifyLogFromUnknown(parsedUnknown) : emptyLog();
+		} catch (error) {
+			console.error("[AWA Toolkit] Error parsing notification log:", error);
+			return emptyLog();
+		}
+	}
+	async function saveNotifyLog(log) {
+		await _GM.setValue(NOTIFY_LOG_KEY, JSON.stringify(log));
+	}
+	function pruneFired(log, now) {
+		for (const [id, at] of Object.entries(log.fired)) if (now - at > FIRED_KEEP_MS) Reflect.deleteProperty(log.fired, id);
+	}
+	function clearPendingTimers() {
+		for (const timer of pendingTimers.values()) clearTimeout(timer);
+		pendingTimers.clear();
+	}
+	function onNotifyClick(event, url) {
+		event?.preventDefault();
+		window.focus();
+		const path = new URL(url, location.origin).pathname;
+		if (location.pathname !== path) location.assign(path);
+	}
+	function isNotificationPermissionGranted() {
+		return typeof Notification !== "undefined" && Notification.permission === "granted";
+	}
+	function didShowWebNotification(options) {
+		if (!isNotificationPermissionGranted()) return false;
+		const notification = new Notification(options.title, {
+			body: options.text,
+			icon: NOTIFY_ICON,
+			tag: options.tag,
+			requireInteraction: true
+		});
+		notification.addEventListener("click", () => {
+			onNotifyClick(void 0, options.url);
+			notification.close();
+		});
+		return true;
+	}
+	function didShowGmNotification(options) {
+		if (typeof _GM.notification !== "function") return false;
+		try {
+			_GM.notification({
+				title: options.title,
+				text: options.text,
+				image: NOTIFY_ICON,
+				tag: options.tag,
+				url: options.url,
+				highlight: true,
+				zombieTimeout: ZOMBIE_MS,
+				zombieUrl: options.url,
+				onclick: (event) => {
+					onNotifyClick(event, options.url);
+				}
+			});
+			return true;
+		} catch (error) {
+			console.error("[AWA Toolkit] GM.notification failed:", error);
+			return false;
+		}
+	}
+	function didShowBrowserNotification(options) {
+		return didShowWebNotification(options) || didShowGmNotification(options);
+	}
+	function sortedIds(ids) {
+		return [...ids].toSorted((left, right) => left - right);
+	}
+	function pendingSwapTarget(source) {
+		const { result, settings } = source;
+		const best = result.best;
+		const current = result.current;
+		if (best && !isSameLoadout(best.artifacts, current?.artifacts)) {
+			const plan = planLoadoutChanges(best.artifacts, current, settings, result.slotLocks);
+			if (plan.waitMs <= 0) return;
+			const later = best.artifacts.filter((artifact) => plan.later.some((item) => item.artifactId === artifact.instanceId));
+			return {
+				artifacts: later.length > 0 ? later : best.artifacts,
+				waitMs: plan.waitMs
+			};
+		}
+		const deferred = result.deferredAllArp;
+		return !deferred || deferred.waitMs <= 0 ? void 0 : {
+			artifacts: deferred.artifacts,
+			waitMs: deferred.waitMs
+		};
+	}
+	function swapNotifyEvent(source, now) {
+		const pending = pendingSwapTarget(source);
+		if (!pending) return;
+		const ids = sortedIds(pending.artifacts.map((artifact) => artifact.instanceId));
+		const event = {
+			id: `swap:${ids.join(",")}`,
+			kind: "swap",
+			fireAt: now + pending.waitMs,
+			title: "Recommended swap ready",
+			body: `You can equip ${loadoutLabel(pending.artifacts)} now.`,
+			url: notifyUrlForKind("swap")
+		};
+		if (ids.length > 0) event.artifactIds = ids;
+		return event;
+	}
+	function notifyTypeKeyForKind(kind) {
+		return kind === "giveaway" ? "giveaways" : kind;
+	}
+	function isKindEnabled(source, kind) {
+		return isNotificationTypeEnabled(source.settings, notifyTypeKeyForKind(kind));
+	}
+	function vaultNotifyEvent(source, now) {
+		const cycleId = gameVaultCycleId(source.siteState);
+		const opensAt = gameVaultOpensAtMs(source.siteState);
+		if (!cycleId || opensAt === void 0 || opensAt <= now) return;
+		return {
+			id: `vault:${cycleId}`,
+			kind: "vault",
+			fireAt: opensAt,
+			title: "Game Vault is open",
+			body: "The monthly Game Vault window is live.",
+			url: notifyUrlForKind("vault"),
+			cycleId
+		};
+	}
+	function communityNotifyEvent(source, now) {
+		const community = source.siteState.communityEvent;
+		if (!community || !canEarnCommunityEventArp(community)) return;
+		const pending = breakDownCommunityEventPending(community);
+		const eta = estimateNextCommunityUnlock(community, now);
+		if (!eta || eta.etaMs <= 0 || pending.waitingCommunityArp <= 0) return;
+		return {
+			id: `community:${eta.targetHours}`,
+			kind: "community",
+			fireAt: now + eta.etaMs,
+			title: "Community Event unlock",
+			body: `${formatCommunityEventArp(pending.waitingCommunityArp)} should unlock around now.`,
+			url: community.url ? absoluteAwaUrl(community.url) : notifyUrlForKind("community"),
+			targetHours: eta.targetHours
+		};
+	}
+	function collectUpcomingEvents(source, now) {
+		const events = [];
+		if (shouldScheduleSwap(source)) events.push(swapNotifyEvent(source, now));
+		if (source.settings.browserNotifications && isKindEnabled(source, "vault")) events.push(vaultNotifyEvent(source, now));
+		if (source.settings.browserNotifications && isKindEnabled(source, "community")) events.push(communityNotifyEvent(source, now));
+		return events.filter((event) => event !== void 0);
+	}
+	function shouldShowNotifyForEvent(source, kind) {
+		return source.settings.browserNotifications && isKindEnabled(source, kind);
+	}
+	function triggerAutoEquipOnSwapDue(source) {
+		if (!isAutoEquipEnabled(source.settings)) return;
+		Promise.resolve().then(() => (init_autoEquip_B1hCYALD(), autoEquip_B1hCYALD_exports)).then((autoEquip) => {
+			autoEquip.onSwapScheduleDueForAutoEquip();
+		});
+	}
+	function vaultItemKey(game) {
+		return `${game.name}:${game.price}`;
+	}
+	function collectNewVaultItems(source, log, now) {
+		const games = source.siteState.gameVault.filter((game) => game.inStock && game.isAuction !== true);
+		if (games.length === 0) return [];
+		const keys = games.map((game) => vaultItemKey(game));
+		if (!log.hasSeededVaultItems) {
+			log.seenVaultKeys = [...new Set([...log.seenVaultKeys, ...keys])];
+			log.hasSeededVaultItems = true;
+			return [];
+		}
+		const seen = new Set(log.seenVaultKeys);
+		const events = [];
+		for (const game of games) {
+			const key = vaultItemKey(game);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			events.push({
+				id: `vault-item:${key}`,
+				kind: "vault",
+				fireAt: now,
+				title: "New Game Vault item",
+				body: game.name,
+				url: notifyUrlForKind("vault")
+			});
+		}
+		log.seenVaultKeys = [...seen];
+		return events;
+	}
+	function pruneSeenIds(ids, keep, max) {
+		const keepSet = new Set(keep);
+		const extras = ids.filter((id) => !keepSet.has(id));
+		const extraBudget = Math.max(0, max - keep.length);
+		return [...keep, ...extras.slice(-extraBudget)];
+	}
+	function isGiveawayCheckDue(log, now) {
+		return notifyRuntime.shouldForceGiveawayCheck || !log.hasSeededGiveaways || log.lastGiveawayCheckAt === void 0 || now - log.lastGiveawayCheckAt >= GIVEAWAY_CHECK_MS;
+	}
+	async function collectNewGiveaways(log, now) {
+		const shouldCheck = isGiveawayCheckDue(log, now);
+		notifyRuntime.shouldForceGiveawayCheck = false;
+		if (!shouldCheck) return [];
+		const posts = await loadOfficialGiveaways();
+		log.lastGiveawayCheckAt = now;
+		if (posts.length === 0) return [];
+		const postIds = posts.map((post) => post.id);
+		if (!log.hasSeededGiveaways) {
+			log.seenGiveawayIds = [...new Set([...log.seenGiveawayIds, ...postIds])];
+			log.hasSeededGiveaways = true;
+			return [];
+		}
+		const seen = new Set(log.seenGiveawayIds);
+		const events = [];
+		for (const post of posts) {
+			if (seen.has(post.id)) continue;
+			seen.add(post.id);
+			if (post.isClaimed === true) continue;
+			events.push({
+				id: `giveaway:${post.id}`,
+				kind: "giveaway",
+				fireAt: now,
+				title: "New giveaway",
+				body: post.title,
+				url: post.url
+			});
+		}
+		log.seenGiveawayIds = pruneSeenIds([...seen], postIds, SEEN_GIVEAWAY_KEEP);
+		return events;
+	}
+	function isSwapStillRelevant(event, source) {
+		const best = source.result.best;
+		const current = source.result.current;
+		if (!best || isSameLoadout(best.artifacts, current?.artifacts)) return false;
+		if (!event.artifactIds || event.artifactIds.length === 0) return true;
+		const bestIds = new Set(best.artifacts.map((artifact) => artifact.instanceId));
+		return event.artifactIds.some((id) => bestIds.has(id));
+	}
+	function isCommunityStillRelevant(source) {
+		const community = source.siteState.communityEvent;
+		if (!community || !canEarnCommunityEventArp(community)) return false;
+		const pending = breakDownCommunityEventPending(community);
+		return pending.waitingCommunityArp > 0 || pending.imminentArp > 0;
+	}
+	function isVaultStillRelevant(event, source) {
+		return event.id.startsWith("vault-item:") || gameVaultOpensAtMs(source.siteState) !== void 0;
+	}
+	function shouldScheduleSwap(source) {
+		return isAutoEquipEnabled(source.settings) || source.settings.browserNotifications && isKindEnabled(source, "swap");
+	}
+	function isEventStillRelevant(event, source) {
+		if (event.kind === "swap") return shouldScheduleSwap(source) && isSwapStillRelevant(event, source);
+		if (!source.settings.browserNotifications || !isKindEnabled(source, event.kind)) return false;
+		return event.kind === "vault" ? isVaultStillRelevant(event, source) : event.kind !== "community" || isCommunityStillRelevant(source);
+	}
+	function mergeUpcomingIntoLog(log, upcoming, source, now) {
+		const upcomingIds = new Set(upcoming.map((event) => event.id));
+		for (const event of upcoming) log.scheduled[event.id] = event;
+		for (const [id, event] of Object.entries(log.scheduled)) {
+			if (upcomingIds.has(id)) continue;
+			if (isEventStillRelevant(event, source)) {
+				event.fireAt = Math.min(event.fireAt, now);
+				continue;
+			}
+			Reflect.deleteProperty(log.scheduled, id);
+		}
+	}
+	function didFireDueEvents(log, source, generation, now) {
+		for (const [id, event] of Object.entries(log.scheduled)) {
+			if (event.fireAt > now) continue;
+			if (log.fired[id] !== void 0 || !isEventStillRelevant(event, source)) {
+				Reflect.deleteProperty(log.scheduled, id);
+				continue;
+			}
+			if (generation !== notifyRuntime.syncGeneration) return false;
+			if (event.kind === "swap") triggerAutoEquipOnSwapDue(source);
+			if (shouldShowNotifyForEvent(source, event.kind)) {
+				if (didShowBrowserNotification({
+					title: event.title,
+					text: event.body,
+					tag: event.id,
+					url: event.url
+				})) log.fired[id] = Date.now();
+			} else if (event.kind === "swap") log.fired[id] = Date.now();
+			Reflect.deleteProperty(log.scheduled, id);
+		}
+		return true;
+	}
+	function armTimers(log) {
+		clearPendingTimers();
+		const now = Date.now();
+		for (const event of Object.values(log.scheduled)) {
+			const delay = Math.max(0, event.fireAt - now);
+			pendingTimers.set(event.id, setTimeout(() => {
+				pendingTimers.delete(event.id);
+				const source = notifyRuntime.lastSource;
+				if (!source) return;
+				syncBrowserNotifications(source);
+			}, delay));
+		}
+	}
+	function clearGiveawayPoll() {
+		if (notifyRuntime.giveawayPollId === void 0) return;
+		clearInterval(notifyRuntime.giveawayPollId);
+		delete notifyRuntime.giveawayPollId;
+	}
+	function armGiveawayPoll() {
+		if (notifyRuntime.giveawayPollId !== void 0) return;
+		notifyRuntime.giveawayPollId = setInterval(() => {
+			const source = notifyRuntime.lastSource;
+			if (!source?.settings.browserNotifications || !isNotificationTypeEnabled(source.settings, "giveaways")) return;
+			syncBrowserNotifications(source);
+		}, GIVEAWAY_CHECK_MS);
+	}
+	function wakeScheduledNotifications() {
+		const source = notifyRuntime.lastSource;
+		if (!source || !source.settings.browserNotifications && !isAutoEquipEnabled(source.settings)) return;
+		syncBrowserNotifications(source);
+	}
+	function bindWakeListeners() {
+		if (notifyRuntime.didBindWake) return;
+		notifyRuntime.didBindWake = true;
+		document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "visible") wakeScheduledNotifications();
+		});
+		window.addEventListener("focus", wakeScheduledNotifications);
+	}
+	function sourceWithNotificationsOn(source) {
+		return {
+			...source,
+			settings: {
+				...source.settings,
+				browserNotifications: true
+			}
+		};
+	}
+	async function syncBrowserNotifications(source) {
+		notifyRuntime.syncGeneration += 1;
+		const isNotifyOn = source.settings.browserNotifications;
+		const isAutoEquipOn = isAutoEquipEnabled(source.settings);
+		if (!isNotifyOn && !isAutoEquipOn) {
+			clearPendingTimers();
+			clearGiveawayPoll();
+			return;
+		}
+		const generation = notifyRuntime.syncGeneration;
+		bindWakeListeners();
+		if (isNotifyOn) armGiveawayPoll();
+		else clearGiveawayPoll();
+		const now = Date.now();
+		const log = await loadNotifyLog();
+		if (generation !== notifyRuntime.syncGeneration) return;
+		const upcoming = collectUpcomingEvents(source, now);
+		if (isNotifyOn && isKindEnabled(source, "vault")) upcoming.push(...collectNewVaultItems(source, log, now));
+		if (isNotifyOn && isKindEnabled(source, "giveaway")) upcoming.push(...await collectNewGiveaways(log, now));
+		if (generation !== notifyRuntime.syncGeneration) return;
+		mergeUpcomingIntoLog(log, upcoming, source, now);
+		if (!didFireDueEvents(log, source, generation, now)) return;
+		pruneFired(log, Date.now());
+		await saveNotifyLog(log);
+		if (generation !== notifyRuntime.syncGeneration) return;
+		armTimers(log);
+	}
+	function scheduleBrowserNotifications(source) {
+		notifyRuntime.lastSource = source;
+		syncBrowserNotifications(source);
+	}
+	async function didGrantWebNotificationPermission() {
+		if (typeof Notification === "undefined") return typeof _GM.notification === "function";
+		if (Notification.permission === "granted") return true;
+		if (Notification.permission === "denied") return false;
+		return await Notification.requestPermission() === "granted";
+	}
+	async function didDisableBrowserNotifications() {
+		clearPendingTimers();
+		clearGiveawayPoll();
+		await saveArtifactSettings({ browserNotifications: false });
+		const previous = notifyRuntime.lastSource;
+		if (previous) notifyRuntime.lastSource = {
+			...previous,
+			settings: {
+				...previous.settings,
+				browserNotifications: false
+			}
+		};
+		return true;
+	}
+	async function didSetBrowserNotifications(isEnabled, source) {
+		if (!isEnabled) return didDisableBrowserNotifications();
+		if (!await didGrantWebNotificationPermission()) return false;
+		if (!didShowBrowserNotification({
+			title: NOTIFY_TITLE,
+			text: "Notifications are on. Use the switches below to choose recommended swap, community, Game Vault, and new giveaways.",
+			tag: "awa-toolkit-test",
+			url: notifyUrlForKind("community")
+		})) return false;
+		await saveArtifactSettings({ browserNotifications: true });
+		const nextSource = source ?? notifyRuntime.lastSource;
+		if (nextSource) {
+			notifyRuntime.lastSource = sourceWithNotificationsOn(nextSource);
+			if (isNotificationTypeEnabled(nextSource.settings, "giveaways")) notifyRuntime.shouldForceGiveawayCheck = true;
+			scheduleBrowserNotifications(notifyRuntime.lastSource);
+		}
+		return true;
+	}
+	async function saveNotificationType(key, isEnabled) {
+		const notificationTypes = {
+			...(await getArtifactSettings()).notificationTypes,
+			[key]: isEnabled
+		};
+		await saveArtifactSettings({ notificationTypes });
+		if (key === "giveaways" && isEnabled) notifyRuntime.shouldForceGiveawayCheck = true;
+		const previous = notifyRuntime.lastSource;
+		if (!previous) return;
+		notifyRuntime.lastSource = {
+			...previous,
+			settings: {
+				...previous.settings,
+				notificationTypes
+			}
+		};
+		scheduleBrowserNotifications(notifyRuntime.lastSource);
+	}
+	function resolveArpLogPath(event) {
+		const days = event?.isLive ? ARP_LOG_LIVE_EVENT_DAYS : ARP_LOG_DEFAULT_DAYS;
+		const now = new Date();
+		const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1e3);
+		const toExclusive = new Date(now.getTime() + 864e5);
+		return `${ARP_LOG_PATH}?from=${utcDateString$1(from)}&to=${utcDateString$1(toExclusive)}&max=${ARP_LOG_MAX_ROWS}`;
+	}
+	function pathnameFromUrl(url, fallback) {
+		try {
+			return new URL(url, location.origin).pathname;
+		} catch {
+			return fallback;
+		}
+	}
+	async function fetchDocument(path) {
+		try {
+			const response = await fetch(path, { headers: { Accept: "text/html" } });
+			if (!response.ok) {
+				console.warn("[Artifact Optimizer] Failed to fetch", path, response.status);
+				return;
+			}
+			const html = await response.text();
+			return {
+				document: new DOMParser().parseFromString(html, "text/html"),
+				url: response.url || path
+			};
+		} catch (error) {
+			console.warn("[Artifact Optimizer] Fetch error for", path, error);
+			return;
+		}
+	}
+	function delay(ms) {
+		return new Promise((resolve) => {
+			setTimeout(resolve, ms);
+		});
+	}
+	async function waitForCommunityEventHours(document_) {
+		const started = Date.now();
+		while (Date.now() - started < 4e3) {
+			if (document_.querySelector("#personal-hours")?.textContent.trim()) break;
+			await delay(250);
+		}
+	}
+	async function settleIframePage(iframe, path) {
+		const document_ = iframe.contentDocument ?? void 0;
+		if (!document_) return;
+		if (path.includes("/steam/community-event")) await waitForCommunityEventHours(document_);
+		else if (path.includes("/battle-pass")) await waitForBattlePassUi(document_);
+		else if (path.includes("/game-vault")) await waitForGameVaultUi(document_);
+		else if (path.includes("/marketplace") && !path.includes("/game-vault")) await waitForMarketplaceFragmentsUi(document_);
+		else await delay(400);
+		return {
+			document: document_,
+			url: iframe.contentWindow?.location.href ?? path
+		};
+	}
+	async function openPageDocument(path) {
+		return new Promise((resolve) => {
+			const iframe = document.createElement("iframe");
+			iframe.setAttribute("aria-hidden", "true");
+			iframe.style.cssText = "position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0;pointer-events:none;border:0";
+			const cleanup = () => {
+				iframe.remove();
+			};
+			const timer = setTimeout(() => {
+				cleanup();
+				resolve(void 0);
+			}, 15e3);
+			iframe.addEventListener("load", () => {
+				clearTimeout(timer);
+				settleIframePage(iframe, path).then((page) => {
+					cleanup();
+					resolve(page);
+				});
+			});
+			iframe.addEventListener("error", () => {
+				clearTimeout(timer);
+				cleanup();
+				resolve(void 0);
+			});
+			document.body.append(iframe);
+			iframe.src = path;
+		});
+	}
+	async function waitForBattlePassUi(document_) {
+		const started = Date.now();
+		while (Date.now() - started < 5e3) {
+			if (isBattlePassDocumentReady(document_)) {
+				await waitForBattlePassClaimButtons(document_, {}, 4e3);
+				return;
+			}
+			await delay(250);
+		}
+	}
+	function hasPersonalHours(document_) {
+		const domHours = document_.querySelector("#personal-hours")?.textContent.trim();
+		if (domHours && /\d/.test(domHours)) return true;
+		if (/Your Total Hours:\s*[\d.]+/i.test(documentBody(document_)?.textContent ?? "")) return true;
+		const scripts = [...document_.querySelectorAll("script:not([src])")].map((script) => script.textContent).join("\n");
+		return /personalPlaytime\s*=\s*\d+/i.test(scripts);
+	}
+	async function waitForGameVaultUi(document_) {
+		const started = Date.now();
+		while (Date.now() - started < 5e3) {
+			if (isGameVaultDocumentReady(document_)) return;
+			await delay(250);
+		}
+	}
+	async function waitForMarketplaceFragmentsUi(document_) {
+		const started = Date.now();
+		while (Date.now() - started < 5e3) {
+			if (hasMarketplaceFragmentPurchaseAttributes(document_)) return;
+			await delay(250);
+		}
+	}
+	function requiresIframeFallback(path, fetched) {
+		if (path.includes("/artifacts") || path.includes("/user-artifacts-room")) return !documentBody(fetched)?.querySelector(":scope a.artifact-list-item.change-artifact-modal, :scope .slot img");
+		if (path.includes("/arp-log")) return !isArpLogDocumentReady(fetched);
+		if (path.includes("/battle-pass")) {
+			if (!isBattlePassDocumentReady(fetched)) return true;
+			return listBattlePassClaimButtons({ document: fetched }).length === 0;
+		}
+		if (path.includes("/game-vault")) return !isGameVaultMonthlyClaimUsedFromDocument(fetched);
+		if (path.includes("/marketplace") && !path.includes("/game-vault")) return scrapeMarketplaceFragmentsFromDocument(fetched).length > 0 && !hasMarketplaceFragmentPurchaseAttributes(fetched);
+		if (path.includes("/steam/community-event")) return !fetched.querySelector(".carousel-cell") || !hasPersonalHours(fetched);
+		return /\/steam\/quests\/.+/.test(path) && !hasSteamPlayEligibilitySignal(fetched);
+	}
+	function pathPathname(path) {
+		try {
+			return new URL(path, "https://na.alienwarearena.com").pathname;
+		} catch {
+			return path.split("?", 1)[0] ?? path;
+		}
+	}
+	function isLiveTwitchCapPage(path, current) {
+		return path.includes("/steam/questsetup") && current.includes("/steam/questsetup") || path.includes("/rewards/terms") && current.includes("/rewards/terms") || path.includes("/faq-contact") && current.includes("/faq-contact");
+	}
+	async function loadLiveDocumentForPath(path) {
+		const target = pathPathname(path);
+		const current = location.pathname;
+		if (path.includes("/battle-pass") && current.includes("/battle-pass")) {
+			await waitForBattlePassDocument();
+			return document;
+		}
+		if (path.includes("/game-vault") && current.includes("/game-vault")) {
+			await waitForGameVaultDocument();
+			return document;
+		}
+		if (path.includes("/marketplace") && !path.includes("/game-vault") && current.includes("/marketplace") && !current.includes("/game-vault")) {
+			await waitForMarketplaceFragmentsDocument();
+			return document;
+		}
+		if (path.includes("/arp-log") && current.includes("/arp-log")) {
+			await waitForArpLogDocument();
+			return document;
+		}
+		if (path.includes("/steam/community-event") && current.includes("/steam/community-event")) {
+			await waitForCommunityEventDocument();
+			return document;
+		}
+		if (/\/steam\/quests\/.+/.test(target) && current.includes(target)) {
+			await waitForSteamQuestDetailDocument();
+			return document;
+		}
+		return isLiveTwitchCapPage(path, current) ? document : void 0;
+	}
+	async function loadRemotePage(path) {
+		const fetched = await fetchDocument(path);
+		if (fetched?.document.querySelector("a.artifact-list-item, body")) return requiresIframeFallback(path, fetched.document) ? openPageDocument(path) : fetched;
+		return openPageDocument(path);
+	}
+	async function loadRemoteDocument(path) {
+		const live = await loadLiveDocumentForPath(path);
+		if (live) return live;
+		return (await loadRemotePage(path))?.document;
+	}
+	function isSnapshotFresh(snapshot) {
+		if (!snapshot || snapshot.artifacts.length === 0 || !snapshot.slotLocks) return false;
+		const scrapedAt = Date.parse(snapshot.scrapedAt);
+		return !Number.isNaN(scrapedAt) && Date.now() - scrapedAt < STALE_MS;
+	}
+	function areSlotLocksFresh(snapshot) {
+		if (!snapshot?.slotLocks) return false;
+		return isScrapedWithin(snapshot.scrapedAt, SLOT_LOCK_STALE_MS);
+	}
+	function isCapsFresh(state, now = new Date()) {
+		const capsAt = state?.capsScrapedAt;
+		if (!state || !capsAt || !isScrapedWithin(capsAt, STALE_MS) || !isScrapedSinceUtcMidnight(capsAt, now)) return false;
+		if (Object.values(state.caps).every((status) => status === "unknown")) return false;
+		if (state.caps.steamQuests === "available" && (state.steamQuests?.quests.length ?? 0) === 0) return false;
+		return true;
+	}
+	function shouldRescrapeBattlePass(state) {
+		const advertised = battlePassPathFromDocument(document);
+		const stored = battlePassControlCenterPath(state?.battlePass?.url);
+		if (advertised && advertised !== stored) return true;
+		const bp = state?.battlePass;
+		if (!bp || typeof bp.readyToClaimArp !== "number") return true;
+		if (isBattlePassVisitNewerThanScrape(bp)) return true;
+		if (bp.needsStart === true) return true;
+		const scrapedAt = Date.parse(bp.scrapedAt);
+		if (Number.isNaN(scrapedAt)) return true;
+		const ageMs = Date.now() - scrapedAt;
+		if (bp.readyToClaim > 0) return ageMs > BATTLE_PASS_PENDING_STALE_MS;
+		return ageMs > BATTLE_PASS_STALE_MS;
+	}
+	async function refreshBattlePassOnly(next, path) {
+		if (!path) return;
+		const battleDocument = await loadRemoteDocument(path);
+		if (!battleDocument) return;
+		const battlePass = scrapeBattlePassFromDocument(battleDocument, path);
+		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
+	}
+	async function refreshGameVaultOnly(next) {
+		const [vaultDocument, fragmentsDocument] = await Promise.all([loadRemoteDocument(GAME_VAULT_PATH), loadRemoteDocument(MARKETPLACE_FRAGMENTS_PATH)]);
+		if (vaultDocument) applyGameVaultDocument(next, vaultDocument);
+		if (fragmentsDocument) applyMarketplaceFragmentsDocument(next, fragmentsDocument);
+	}
+	async function refreshPartialSitePages(next, options) {
+		if (options.requiresBattlePassRefresh) await refreshBattlePassOnly(next, options.battlePassPath);
+		if (options.requiresEventRefresh) await refreshStaleLiveEvent(next);
+		if (options.requiresSteamEligibility) await enrichSteamQuestEligibility(next, { force: options.isForce });
+		if (options.isForce) await refreshGameVaultOnly(next);
+	}
+	function isScrapedWithin(scrapedAt, maxAgeMs) {
+		if (!scrapedAt) return false;
+		const at = Date.parse(scrapedAt);
+		return !Number.isNaN(at) && Date.now() - at < maxAgeMs;
+	}
+	function utcDayStartMs(now = new Date()) {
+		return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+	}
+	function isScrapedSinceUtcMidnight(scrapedAt, now = new Date()) {
+		if (!scrapedAt) return false;
+		const at = Date.parse(scrapedAt);
+		return !Number.isNaN(at) && at >= utcDayStartMs(now);
+	}
+	function isArpLogFresh(state) {
+		const now = new Date();
+		const arpLog = state?.arpLog;
+		if (!arpLog || arpLog.recent.length === 0) return false;
+		const scrapedAt = arpLog.scrapedAt;
+		if (!isScrapedWithin(scrapedAt, ARP_LOG_STALE_MS) || !isScrapedSinceUtcMidnight(scrapedAt, now)) return false;
+		return Date.parse(scrapedAt) >= lastDiscordPollPostAt(now).getTime();
+	}
+	function isCommunityEventFresh(state) {
+		const now = new Date();
+		const event = state?.communityEvent;
+		if (!event?.isLive) return state?.caps.steamCommunityEvent !== "available" && isCapsFresh(state, now);
+		if (event.milestones.length === 0) return false;
+		const ttl = event.pendingArp > 0 ? COMMUNITY_EVENT_PENDING_STALE_MS : STALE_MS;
+		if (!isScrapedWithin(event.scrapedAt, ttl)) return false;
+		return isScrapedSinceUtcMidnight(event.scrapedAt, now);
+	}
+	async function persistShowroomSnapshot(loaded, showroomPath, existing) {
+		const snapshot = scrapeShowroomFromDocument(loaded.document, pathnameFromUrl(loaded.url, showroomPath));
+		if (snapshot.artifacts.length > 0) {
+			await saveSnapshot(snapshot);
+			await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
+			console.info("[Artifact Optimizer] Showroom locks", snapshot.slotLocks, "equipped", snapshot.artifacts.filter((artifact) => artifact.equippedPosition !== void 0).map((artifact) => ({
+				slot: artifact.equippedPosition,
+				name: artifact.displayName,
+				locked: artifact.slotLocked === true
+			})));
+			return snapshot;
+		}
+		if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
+		return existing;
+	}
+	async function scrapeShowroomAfterLockNudge(showroomPath, existing, options) {
+		let inventory = existing;
+		if (!inventory?.artifacts.length) {
+			const prelim = await loadRemotePage(showroomPath);
+			if (prelim) inventory = scrapeShowroomFromDocument(prelim.document, pathnameFromUrl(prelim.url, showroomPath));
+		}
+		const settings = await getArtifactSettings();
+		if (options?.shouldNudge !== false && areAccountActionsEnabled(settings) && areAllLockedSlotsElapsed(settings, inventory?.slotLocks ?? existing?.slotLocks) && Boolean(inventory?.artifacts.length) && inventory?.artifacts.length) {
+			const target = pickStuckLockNudgeTarget(inventory.artifacts);
+			const nudged = await nudgeStuckSlotLocks(inventory.artifacts);
+			if (target && nudged?.ok) showAoToast(`Auto-unstick: upgraded ${target.displayName}`);
+			else if (nudged && !nudged.ok) console.warn("[Artifact Optimizer] Auto-unstick failed", nudged);
+			else if (!target) console.info("[Artifact Optimizer] Auto-unstick skipped — no maxed 0-frag artifact");
+		}
+		const loaded = await loadRemotePage(showroomPath);
+		if (!loaded) {
+			if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
+			return existing;
+		}
+		return persistShowroomSnapshot(loaded, showroomPath, existing);
+	}
+	function hasSnapshotLoadout(snapshot, applied) {
+		return applied.every((target) => snapshot.artifacts.some((artifact) => artifact.instanceId === target.artifactId && artifact.equippedPosition === target.position));
+	}
+	async function fetchShowroomSnapshot() {
+		const showroomPath = resolveShowroomUrl((await loadSnapshot())?.username);
+		const loaded = await loadRemotePage(showroomPath);
+		if (!loaded) return;
+		const snapshot = scrapeShowroomFromDocument(loaded.document, pathnameFromUrl(loaded.url, showroomPath));
+		if (snapshot.artifacts.length === 0) return;
+		return snapshot;
+	}
+	async function persistConfirmedShowroomSnapshot(snapshot) {
+		await saveSnapshot(snapshot);
+		await syncSlotLocksFromScrape(snapshot.slotLocks ?? {});
+	}
+	async function invalidateSnapshotFreshness() {
+		const snapshot = await loadSnapshot();
+		if (!snapshot) return;
+		await saveSnapshot({
+			...snapshot,
+			scrapedAt: new Date(0).toISOString()
+		});
+	}
+	function equippedSignature(snapshot) {
+		const equipped = snapshot.artifacts.filter((artifact) => artifact.equippedPosition !== void 0).map((artifact) => `${artifact.instanceId}:${artifact.equippedPosition}:${artifact.slotLocked === true ? "1" : "0"}`).toSorted((left, right) => left.localeCompare(right));
+		const locks = [
+			1,
+			2,
+			3
+		].map((position) => snapshot.slotLocks?.[position] === true ? "1" : "0").join("");
+		return `${equipped.join(",")}|${locks}`;
+	}
+	async function resyncShowroomSnapshot() {
+		const previous = await loadSnapshot();
+		const previousSig = previous ? equippedSignature(previous) : "";
+		let snapshot = await fetchShowroomSnapshot();
+		if (snapshot && equippedSignature(snapshot) === previousSig) {
+			await delay(EQUIP_CONFIRM_RETRY_MS);
+			snapshot = await fetchShowroomSnapshot() ?? snapshot;
+		}
+		if (!snapshot) {
+			await invalidateSnapshotFreshness();
+			return {
+				snapshot: void 0,
+				didChange: false
+			};
+		}
+		const didChange = equippedSignature(snapshot) !== previousSig;
+		if (didChange) await persistConfirmedShowroomSnapshot(snapshot);
+		else await invalidateSnapshotFreshness();
+		return {
+			snapshot,
+			didChange
+		};
+	}
+	async function confirmShowroomLoadout(applied) {
+		if (applied.length === 0) return;
+		const didConfirm = async () => {
+			const snapshot = await fetchShowroomSnapshot();
+			if (!snapshot || !hasSnapshotLoadout(snapshot, applied)) return false;
+			await persistConfirmedShowroomSnapshot(snapshot);
+			return true;
+		};
+		if (await didConfirm()) return;
+		await delay(EQUIP_CONFIRM_RETRY_MS);
+		if (await didConfirm()) return;
+		await invalidateSnapshotFreshness();
+	}
+	async function ensureArtifactSnapshot(options = {}) {
+		const existing = await loadSnapshot();
+		const isWantsForce = options.force === true;
+		const settings = await getArtifactSettings();
+		const isElapsedLock = hasElapsedShowroomLock(settings, existing?.slotLocks);
+		const shouldNudgeStuckLocks = areAllLockedSlotsElapsed(settings, existing?.slotLocks);
+		if (!isWantsForce && !isElapsedLock && isSnapshotFresh(existing) && areSlotLocksFresh(existing)) return existing;
+		const showroomPath = resolveShowroomUrl(existing?.username);
+		if (isWantsForce || isElapsedLock) return scrapeShowroomAfterLockNudge(showroomPath, existing, { shouldNudge: shouldNudgeStuckLocks });
+		const loaded = await loadRemotePage(showroomPath);
+		if (!loaded) {
+			if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
+			return existing;
+		}
+		const snapshot = await persistShowroomSnapshot(loaded, showroomPath, existing);
+		if (snapshot) return snapshot;
+		if (existing?.slotLocks) await syncSlotLocksFromScrape(existing.slotLocks);
+		return existing;
+	}
+	function markCommunityEventUnavailable(next) {
+		next.caps.steamCommunityEvent = "capped";
+		if (next.communityEvent) next.communityEvent = markCommunityEventEnded(next.communityEvent);
+	}
+	function cachedLiveCommunityEvent(next, banner) {
+		return {
+			...adoptLiveCommunityEventBanner(next.communityEvent, banner),
+			scrapedAt: new Date().toISOString(),
+			...banner.title && { title: banner.title }
+		};
+	}
+	async function refreshLiveCommunityEvent(next, controlDocument) {
+		const banner = controlDocument ? scrapeLiveCommunityEventBanner(controlDocument) : void 0;
+		if (!banner) {
+			if (controlDocument === document && !isControlCenterDocumentReady(document)) return;
+			markCommunityEventUnavailable(next);
+			return;
+		}
+		const eventDocument = await loadRemoteDocument(banner.url);
+		if (!eventDocument) {
+			next.caps.steamCommunityEvent = "available";
+			next.communityEvent = cachedLiveCommunityEvent(next, banner);
+			return;
+		}
+		const scraped = scrapeCommunityEventFromDocument(eventDocument, banner.url);
+		if (banner.title && !scraped.title) {
+			const cleaned = banner.title.replaceAll(/\bLIVE\b/gi, "").replace(/Event:\s*[\d./\s-]+/i, "").replaceAll(/\s+/g, " ").trim();
+			if (cleaned) scraped.title = cleaned;
+		}
+		next.communityEvent = mergeCommunityEventScrape(scraped, next.communityEvent, { source: "remote" });
+		next.caps.steamCommunityEvent = next.communityEvent.isLive ? "available" : "capped";
+	}
+	function applyWatchTwitchProgress(next, document_) {
+		const twitch = scrapeWatchTwitchProgressFromDocument(document_, next.watchTwitch);
+		if (twitch) next.watchTwitch = twitch;
+	}
+	async function enrichSteamQuestRow(quest, options = {}) {
+		if (!shouldFetchSteamQuestEligibility(quest, options) || !quest.href) return quest;
+		const questDocument = await loadRemoteDocument(quest.href);
+		if (!questDocument) return quest;
+		const eligibility = scrapeSteamPlayEligibilityFromDocument(questDocument, { href: quest.href });
+		const steamAppId = scrapeSteamAppIdFromDocument(questDocument) ?? quest.steamAppId;
+		const nextQuest = {
+			...quest,
+			eligibility: eligibility === "unknown" ? quest.eligibility : eligibility
+		};
+		if (eligibility !== "unknown") nextQuest.eligibilityCheckedAt = new Date().toISOString();
+		if (steamAppId !== void 0) nextQuest.steamAppId = steamAppId;
+		return nextQuest;
+	}
+	async function enrichSteamQuestEligibility(next, options = {}) {
+		const quests = next.steamQuests?.quests;
+		if (!quests || quests.length === 0) return;
+		const updated = await Promise.all(quests.map((quest) => enrichSteamQuestRow(quest, options)));
+		next.steamQuests = {
+			scrapedAt: new Date().toISOString(),
+			quests: updated
+		};
+		const cap = steamQuestsCapFromRows(updated);
+		if (cap) next.caps.steamQuests = cap;
+	}
+	function isLiveControlCenterPage() {
+		let path = location.pathname;
+		while (path.endsWith("/") && path.length > 1) path = path.slice(0, -1);
+		return path.endsWith("/control-center");
+	}
+	async function loadControlCenterDocument() {
+		if (!isLiveControlCenterPage()) return loadRemoteDocument(CONTROL_CENTER_PATH);
+		if (isControlCenterActivityReady(document)) return document;
+		await waitForControlCenterDocument();
+		return isControlCenterDocumentReady(document) ? document : loadRemoteDocument(CONTROL_CENTER_PATH);
+	}
+	function applyControlCenterDocument(next, controlDocument) {
+		const userArpTier = scrapeUserArpTierFromDocument(controlDocument);
+		if (userArpTier !== void 0) next.userArpTier = userArpTier;
+		applyRedeemableArpFromDocument(next, controlDocument);
+		Object.assign(next.caps, scrapeControlCenterCapsFromDocument(controlDocument));
+		applySteamQuestsFromDocument(next, controlDocument);
+		applyDailyQuestsFromDocument(next, controlDocument);
+		applyWatchTwitchProgress(next, controlDocument);
+		applyBattlePassEndFromDocument(next, controlDocument);
+		applyBattlePassStartHintFromDocument(next, controlDocument);
+		next.capsScrapedAt = new Date().toISOString();
+	}
+	async function applyRemoteBattlePass(next, battlePassPath, controlDocument, battleDocument) {
+		const resolved = newerBattlePassPath(battlePassPath, controlDocument) ?? battlePassPath;
+		const document_ = resolved && resolved !== battlePassPath ? await loadRemoteDocument(resolved) : battleDocument;
+		if (!document_ || !resolved) return;
+		const battlePass = scrapeBattlePassFromDocument(document_, resolved);
+		if (battlePass) next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
+	}
+	async function refreshActivityPages(next, battlePassPath, options = {}) {
+		const [controlDocument, questDocument, battleDocument, vaultDocument, fragmentsDocument] = await Promise.all([
+			loadControlCenterDocument(),
+			loadRemoteDocument(QUEST_SETUP_PATH),
+			battlePassPath ? loadRemoteDocument(battlePassPath) : Promise.resolve(void 0),
+			loadRemoteDocument(GAME_VAULT_PATH),
+			loadRemoteDocument(MARKETPLACE_FRAGMENTS_PATH)
+		]);
+		if (controlDocument) applyControlCenterDocument(next, controlDocument);
+		if (questDocument) applyWatchTwitchProgress(next, questDocument);
+		await applyRemoteBattlePass(next, battlePassPath, controlDocument, battleDocument);
+		if (vaultDocument) applyGameVaultDocument(next, vaultDocument);
+		if (fragmentsDocument) applyMarketplaceFragmentsDocument(next, fragmentsDocument);
+		await Promise.all([controlDocument ? refreshLiveCommunityEvent(next, controlDocument) : Promise.resolve(), enrichSteamQuestEligibility(next, { force: options.force === true })]);
+	}
+	function applyArpLogReconciliation(next) {
+		next.caps = applyArpLogActivityCaps(next.caps, next.arpLog);
+		if (!next.communityEvent) return;
+		next.communityEvent = reconcileCommunityEventWithArpLog(next.communityEvent, next.arpLog);
+	}
+	function reconcileCachedSiteState(existing) {
+		const next = {
+			...existing,
+			caps: { ...existing.caps }
+		};
+		applyArpLogReconciliation(next);
+		return next;
+	}
+	async function refreshStaleLiveEvent(next) {
+		const event = next.communityEvent;
+		if (!event?.isLive) return;
+		const eventDocument = await loadRemoteDocument(event.url);
+		if (!eventDocument) return;
+		next.communityEvent = mergeCommunityEventScrape(scrapeCommunityEventFromDocument(eventDocument, event.url), event, { source: "remote" });
+		next.caps.steamCommunityEvent = next.communityEvent.isLive ? "available" : "capped";
+	}
+	async function refreshArpLog(next, existing, options) {
+		const arpDocument = await loadRemoteDocument(resolveArpLogPath(next.communityEvent ?? existing.communityEvent));
+		if (arpDocument) next.arpLog = mergeArpLogScrape(scrapeArpLogFromDocument(arpDocument), next.arpLog ?? existing.arpLog);
+		const communityEvent = next.communityEvent;
+		if (!options.refreshLiveEventAfter || !communityEvent?.isLive) return;
+		const eventDocument = await loadRemoteDocument(communityEvent.url);
+		if (!eventDocument) return;
+		next.communityEvent = mergeCommunityEventScrape(scrapeCommunityEventFromDocument(eventDocument, communityEvent.url), communityEvent, { source: "remote" });
+	}
+	function requiresRemoteSnapshotHydrate(snapshot) {
+		return !isSnapshotFresh(snapshot) || !areSlotLocksFresh(snapshot);
+	}
+	function requiresRemoteSiteHydrate(state, options = {}) {
+		return !state || options.force === true || !isCapsFresh(state) || shouldRescrapeBattlePass(state) || !isArpLogFresh(state) || shouldRefreshCommunityEventArpLog(state) || !isCommunityEventFresh(state) || requiresSteamQuestEligibilityFetch(state);
+	}
+	function shouldRefreshCommunityEventArpLog(state) {
+		const event = state.communityEvent;
+		if (!event?.isLive || event.pendingArp <= 0) return false;
+		const received = sumCommunityEventRewardsFromArpLog(state.arpLog);
+		if (received <= 0) return true;
+		return event.awardedArp > 0 && received < event.awardedArp;
+	}
+	async function ensureSiteState(options = {}) {
+		const existing = await loadSiteState() ?? emptySiteState();
+		const isForce = options.force === true;
+		const battlePassPath = await discoverBattlePassPath({
+			knownUrl: existing.battlePass?.url,
+			force: isForce
+		});
+		const hasBattlePassSeasonChanged = battlePassPath !== void 0 && battlePassPath !== battlePassControlCenterPath(existing.battlePass?.url);
+		const isForceCaps = isForce && !isScrapedWithin(existing.capsScrapedAt, FORCE_REFRESH_COOLDOWN_MS);
+		const isForceArpLog = isForce;
+		const isForceEvent = isForce && !isScrapedWithin(existing.communityEvent?.scrapedAt, FORCE_REFRESH_COOLDOWN_MS);
+		const requiresCapsRefresh = isForceCaps || !isCapsFresh(existing);
+		const requiresBattlePassRefresh = isForce || requiresCapsRefresh || hasBattlePassSeasonChanged || shouldRescrapeBattlePass(existing);
+		const requiresArpLogRefresh = isForceArpLog || !isArpLogFresh(existing) || shouldRefreshCommunityEventArpLog(existing);
+		const requiresEventRefresh = isForceEvent || !isCommunityEventFresh(existing);
+		const requiresSteamEligibility = isForceCaps || requiresSteamQuestEligibilityFetch(existing, { force: isForceCaps });
+		if (!requiresCapsRefresh && !requiresBattlePassRefresh && !requiresArpLogRefresh && !requiresEventRefresh && !requiresSteamEligibility) {
+			const next = reconcileCachedSiteState(existing);
+			await applyAsceCommunityHours(next);
+			await applySteamFreeToPlayResolution(next);
+			await saveSiteState(next);
+			return next;
+		}
+		const next = {
+			...existing,
+			caps: { ...existing.caps }
+		};
+		if (requiresCapsRefresh) await refreshActivityPages(next, battlePassPath, { force: isForceCaps });
+		else await refreshPartialSitePages(next, {
+			isForce,
+			battlePassPath,
+			requiresBattlePassRefresh,
+			requiresEventRefresh,
+			requiresSteamEligibility
+		});
+		if (requiresArpLogRefresh) await refreshArpLog(next, existing, { refreshLiveEventAfter: !requiresCapsRefresh && !requiresEventRefresh });
+		applyArpLogReconciliation(next);
+		await applySteamFreeToPlayResolution(next);
+		await applyAsceCommunityHours(next);
+		await saveSiteState(next);
+		return next;
 	}
 	async function persistBattlePassAfterClaim(options) {
 		const state = await refreshSiteStateFromPage();
@@ -14977,7 +15513,7 @@
 	}
 	function isSiteStatePage() {
 		const path = location.pathname;
-		return path.includes("/control-center") || path.includes("/marketplace") || path.includes("/game-vault") || path.includes("/battle-pass") || path.includes("/arp-log") || path.includes("/steam/community-event");
+		return path.includes("/control-center") || path.includes("/marketplace") || path.includes("/game-vault") || path.includes("/battle-pass") || path.includes("/arp-log") || path.includes("/steam/community-event") || /\/steam\/quests\/.+/.test(path) || path.includes("/steam/questsetup") || path.includes("/rewards/terms") || path.includes("/faq-contact");
 	}
 	async function snapshotAfterElapsedShowroomLock(snapshot, settings, options) {
 		if (options.shouldForceSite || !options.isRemote || !isArtifactsShowroomPage() || !hasElapsedShowroomLock(settings, snapshot?.slotLocks)) return {
@@ -15049,7 +15585,7 @@
 		let siteState = loadedState ?? emptySiteState();
 		if (isSiteStatePage()) {
 			if (isRemote) siteState = await refreshSiteStateFromPage();
-			else applyLiveDocumentToSiteState(siteState);
+			else applyLiveDocumentToSiteState(siteState, { skipUnsettledBattlePass: location.pathname.includes("/battle-pass") });
 		}
 		await applyAsceCommunityHours(siteState);
 		if (isSiteStatePage()) await saveSiteState(siteState);
@@ -15085,7 +15621,7 @@
 				allArpPct: data.result.allArpLoadout?.allArpPct
 			});
 		});
-		Promise.resolve().then(() => (init_autoEquip_BefnqxGN(), autoEquip_BefnqxGN_exports)).then((autoEquip) => {
+		Promise.resolve().then(() => (init_autoEquip_B1hCYALD(), autoEquip_B1hCYALD_exports)).then((autoEquip) => {
 			autoEquip.scheduleAutoEquip(data);
 		});
 	}
@@ -15120,7 +15656,10 @@
 		};
 	}
 	function requiresAsceHydrate(state) {
-		return state.communityEvent?.isLive === true && (state.communityEvent.communityHoursSource !== "asce" || hasPendingAsceRefresh());
+		const event = state.communityEvent;
+		if (event?.isLive !== true) return false;
+		const isHoursPastCap = event.communityHours !== void 0 && event.communityHoursCap !== void 0 && event.communityHours > event.communityHoursCap;
+		return event.communityHoursSource !== "asce" || hasPendingAsceRefresh() || isHoursPastCap;
 	}
 	function requiresBackgroundHydrate(data, options = {}) {
 		if (options.force || hasElapsedShowroomLock(data.settings, data.snapshot?.slotLocks)) return true;
@@ -16153,325 +16692,6 @@
 			handleUpgradeClick(Number(button.dataset.id), onChanged);
 		});
 	}
-	function isFilterMode(value) {
-		return typeof value === "string" && FILTER_MODES.has(value);
-	}
-	function isSettingsRecord(value) {
-		return typeof value === "object" && value !== null;
-	}
-	function filterModeFromSaved(parsed, modeKey, legacyHideKey, fallback) {
-		if (isFilterMode(parsed[modeKey])) return parsed[modeKey];
-		const legacyHide = parsed[legacyHideKey];
-		if (typeof legacyHide === "boolean") return legacyHide ? "hide" : "off";
-		return fallback;
-	}
-	async function getSettings() {
-		const savedSettings = await _GM.getValue("filterSettings");
-		const settings = { ...defaultSettings };
-		if (!savedSettings) return settings;
-		try {
-			const parsedUnknown = typeof savedSettings === "string" ? JSON.parse(savedSettings) : savedSettings;
-			if (!isSettingsRecord(parsedUnknown)) return settings;
-			const parsed = parsedUnknown;
-			settings.higherTier = filterModeFromSaved(parsed, "higherTier", "hideTierRestricted", defaultSettings.higherTier);
-			settings.outOfStock = filterModeFromSaved(parsed, "outOfStock", "hideOutOfStock", defaultSettings.outOfStock);
-			settings.claimed = filterModeFromSaved(parsed, "claimed", "hideClaimed", defaultSettings.claimed);
-			settings.closedGiveaways = filterModeFromSaved(parsed, "closedGiveaways", "hideClosedGiveaways", defaultSettings.closedGiveaways);
-			settings.enteredGiveaways = isFilterMode(parsed.enteredGiveaways) ? parsed.enteredGiveaways : defaultSettings.enteredGiveaways;
-			if (typeof parsed.autoSyncTier === "boolean") settings.autoSyncTier = parsed.autoSyncTier;
-			if (parsed.userTier !== void 0) {
-				const tierValue = Number(parsed.userTier);
-				if (!Number.isNaN(tierValue)) settings.userTier = tierValue;
-			}
-		} catch (error) {
-			console.error("Error parsing saved settings:", error);
-			return defaultSettings;
-		}
-		return settings;
-	}
-	async function saveSettings(settings) {
-		const newSettings = {
-			...await getSettings(),
-			...settings
-		};
-		await _GM.setValue("filterSettings", JSON.stringify(newSettings));
-	}
-	function extractTier(text) {
-		const match = /Tier\s*(\d+)/i.exec(text);
-		return match?.[1] ? Number(match[1]) : void 0;
-	}
-	function readPageUserTier() {
-		return readPageArpTier();
-	}
-	async function checkAndStoreTier() {
-		let userTier = readPageUserTier();
-		if (userTier === void 0 && document.readyState !== "complete") {
-			await new Promise((resolve) => {
-				window.addEventListener("load", () => {
-					resolve();
-				}, { once: true });
-			});
-			userTier = readPageUserTier();
-		}
-		if (userTier === void 0) return;
-		await saveSettings({ userTier });
-		console.log("Stored user tier:", userTier);
-	}
-	function isRecord(value) {
-		return typeof value === "object" && value !== null;
-	}
-	function resolveAppVersion(override) {
-		if (override !== void 0 && override.length > 0) return override;
-		try {
-			const version = GM_info.script.version;
-			if (typeof version === "string" && version.length > 0) return version;
-		} catch {}
-		return "unknown";
-	}
-	function changedAtMs(iso) {
-		const ms = Date.parse(iso);
-		return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
-	}
-	function cloneSlotCooldown(entry) {
-		const next = {
-			position: entry.position,
-			changedAt: entry.changedAt
-		};
-		if (entry.artifactInstanceId !== void 0) next.artifactInstanceId = entry.artifactInstanceId;
-		if (entry.estimated === true) next.estimated = true;
-		return next;
-	}
-	function pickSlotCooldown(local, imported) {
-		if (!local) return imported ? cloneSlotCooldown(imported) : void 0;
-		if (!imported) return cloneSlotCooldown(local);
-		const isLocalEstimated = local.estimated === true;
-		const isImportedEstimated = imported.estimated === true;
-		if (!isLocalEstimated && isImportedEstimated) return cloneSlotCooldown(local);
-		if (isLocalEstimated && !isImportedEstimated) return cloneSlotCooldown(imported);
-		return cloneSlotCooldown(changedAtMs(local.changedAt) <= changedAtMs(imported.changedAt) ? local : imported);
-	}
-	function mergeSlotCooldowns(local, imported) {
-		const result = [];
-		for (const position of SLOT_POSITIONS) {
-			const picked = pickSlotCooldown(local.find((entry) => entry.position === position), imported.find((entry) => entry.position === position));
-			if (picked) result.push(picked);
-		}
-		return result;
-	}
-	function laterString(a, b) {
-		if (a === void 0 || a.length === 0) return b !== void 0 && b.length > 0 ? b : void 0;
-		if (b === void 0 || b.length === 0) return a;
-		return a >= b ? a : b;
-	}
-	function maxFiniteNumber(a, b) {
-		if (a === void 0) return b;
-		if (b === void 0) return a;
-		return Math.max(a, b);
-	}
-	function firstNonEmptyString(preferred, fallback) {
-		if (preferred !== void 0 && preferred.length > 0) return preferred;
-		if (fallback !== void 0 && fallback.length > 0) return fallback;
-	}
-	function galleryIdForWinningDate(options) {
-		const { winningDate, localDate, localId, importedDate, importedId } = options;
-		if (winningDate !== void 0 && winningDate === localDate && localId !== void 0) return localId;
-		if (winningDate !== void 0 && winningDate === importedDate && importedId !== void 0) return importedId;
-		return maxFiniteNumber(localId, importedId);
-	}
-	function mergeCosmeticRotation(next, options) {
-		const localDate = options.local[options.dateKey];
-		const importedDate = options.imported[options.dateKey];
-		const winningDate = laterString(localDate, importedDate);
-		if (winningDate !== void 0) next[options.dateKey] = winningDate;
-		const galleryId = galleryIdForWinningDate({
-			winningDate,
-			localDate,
-			localId: options.local[options.galleryKey],
-			importedDate,
-			importedId: options.imported[options.galleryKey]
-		});
-		if (galleryId !== void 0) next[options.galleryKey] = galleryId;
-	}
-	function mergeRelayAbortFields(next, local, imported) {
-		const abortAt = laterString(local.relayPostsAbortedAt, imported.relayPostsAbortedAt);
-		if (abortAt === void 0) return;
-		next.relayPostsAbortedAt = abortAt;
-		let reason;
-		if (abortAt === local.relayPostsAbortedAt && local.relayPostsAbortReason !== void 0) reason = local.relayPostsAbortReason;
-		else if (abortAt === imported.relayPostsAbortedAt && imported.relayPostsAbortReason !== void 0) reason = imported.relayPostsAbortReason;
-		else reason = local.relayPostsAbortReason ?? imported.relayPostsAbortReason;
-		if (reason !== void 0 && reason.length > 0) next.relayPostsAbortReason = reason;
-	}
-	function assignLaterDates(next, local, imported) {
-		for (const key of ACHIEVEMENT_DATE_KEYS) {
-			const value = laterString(local[key], imported[key]);
-			if (value !== void 0) next[key] = value;
-		}
-	}
-	function assignMaxNumbers(next, local, imported) {
-		for (const key of ACHIEVEMENT_MAX_NUMBER_KEYS) {
-			const value = maxFiniteNumber(local[key], imported[key]);
-			if (value !== void 0) next[key] = value;
-		}
-	}
-	function assignPathUnions(next, local, imported) {
-		for (const key of ACHIEVEMENT_PATH_KEYS) {
-			const merged = appendVisitedPaths(local[key], imported[key] ?? []);
-			if (merged.length > 0) next[key] = merged;
-		}
-	}
-	function mergeAchievementCooldowns(local, imported) {
-		const next = {};
-		assignLaterDates(next, local, imported);
-		assignMaxNumbers(next, local, imported);
-		assignPathUnions(next, local, imported);
-		mergeCosmeticRotation(next, {
-			dateKey: "borderRotatedDate",
-			galleryKey: "borderGalleryId",
-			local,
-			imported
-		});
-		mergeCosmeticRotation(next, {
-			dateKey: "avatarRotatedDate",
-			galleryKey: "avatarGalleryId",
-			local,
-			imported
-		});
-		const pending = firstNonEmptyString(local.relayPendingDeleteId, imported.relayPendingDeleteId);
-		if (pending !== void 0) next.relayPendingDeleteId = pending;
-		mergeRelayAbortFields(next, local, imported);
-		return next;
-	}
-	function isSlotCooldownEntry(value) {
-		if (!isRecord(value)) return false;
-		const position = value.position;
-		return SLOT_POSITIONS.has(position) && typeof value.changedAt === "string" && value.changedAt.length > 0;
-	}
-	function slotCooldownsFromUnknown(value) {
-		if (!Array.isArray(value)) return [];
-		return value.filter((entry) => isSlotCooldownEntry(entry)).map((entry) => cloneSlotCooldown(entry));
-	}
-	function parseBackupPayload(raw) {
-		if (!isRecord(raw)) throw new Error("Backup must be a JSON object.");
-		const schemaVersion = raw.schemaVersion;
-		if (schemaVersion !== 1) throw new Error(`Unsupported backup schemaVersion ${String(schemaVersion)} (expected ${String(1)}).`);
-		const valuesRaw = raw.values;
-		if (!isRecord(valuesRaw)) throw new Error("Backup values must be an object.");
-		const values = {};
-		for (const key of BACKUP_VALUE_KEYS) if (Object.hasOwn(valuesRaw, key)) values[key] = valuesRaw[key];
-		return {
-			schemaVersion: 1,
-			appVersion: typeof raw.appVersion === "string" && raw.appVersion.length > 0 ? raw.appVersion : "unknown",
-			exportedAt: typeof raw.exportedAt === "string" && raw.exportedAt.length > 0 ? raw.exportedAt : new Date().toISOString(),
-			values
-		};
-	}
-	async function readUcfFlag(key) {
-		const raw = await _GM.getValue(key);
-		if (raw === void 0 || raw === "") return;
-		if (typeof raw === "boolean") return raw;
-		if (raw === "true" || raw === "1") return true;
-		if (raw === "false" || raw === "0") return false;
-	}
-	async function exportBackup(options) {
-		const [artifactSettings, achievementSettings, achievementCooldowns, filterSettings, ucfReadingMode, ucfClassicTables] = await Promise.all([
-			getArtifactSettings(),
-			getAchievementSettings(),
-			loadAutomationCooldowns(),
-			getSettings(),
-			readUcfFlag(UCF_READING_KEY),
-			readUcfFlag(UCF_TABLES_KEY)
-		]);
-		const values = {
-			artifactOptimizerSettings: artifactSettings,
-			achievementSettings,
-			achievementCooldowns,
-			filterSettings
-		};
-		if (ucfReadingMode !== void 0) values.ucfReadingMode = ucfReadingMode;
-		if (ucfClassicTables !== void 0) values.ucfClassicTables = ucfClassicTables;
-		return {
-			schemaVersion: 1,
-			appVersion: resolveAppVersion(options?.appVersion),
-			exportedAt: (options?.now ?? new Date()).toISOString(),
-			values
-		};
-	}
-	function downloadFileName(backup) {
-		const day = backup.exportedAt.slice(0, ISO_DATE_PREFIX_LENGTH);
-		return day.length === ISO_DATE_PREFIX_LENGTH ? `awa-toolkit-backup-${day}.json` : "awa-toolkit-backup.json";
-	}
-	function downloadBackupJson(backup) {
-		const blob = new Blob([`${JSON.stringify(backup, void 0, JSON_INDENT_SPACES)}\n`], { type: "application/json" });
-		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = downloadFileName(backup);
-		document.body.append(anchor);
-		anchor.click();
-		anchor.remove();
-		URL.revokeObjectURL(url);
-	}
-	async function importArtifactSettings(raw) {
-		if (!isRecord(raw)) return;
-		const local = await getArtifactSettings();
-		const importedCooldowns = slotCooldownsFromUnknown(raw.slotCooldowns);
-		await saveArtifactSettings({
-			...raw,
-			slotCooldowns: mergeSlotCooldowns(local.slotCooldowns, importedCooldowns)
-		});
-	}
-	async function importAchievementSettings(raw) {
-		if (!isRecord(raw)) return;
-		const patch = {};
-		if (typeof raw.runAutomatically === "boolean") patch.runAutomatically = raw.runAutomatically;
-		if (isRecord(raw.automations)) patch.automations = raw.automations;
-		if (patch.runAutomatically === void 0 && patch.automations === void 0) return;
-		await saveAchievementSettings(patch);
-	}
-	async function importAchievementCooldowns(raw) {
-		if (!isRecord(raw)) return;
-		const merged = mergeAchievementCooldowns(await loadAutomationCooldowns(), raw);
-		await _GM.setValue(ACHIEVEMENT_COOLDOWNS_KEY, JSON.stringify(merged));
-	}
-	async function importFilterSettings(raw) {
-		if (!isRecord(raw)) return;
-		await saveSettings(raw);
-	}
-	async function importUcfFlag(key, raw) {
-		if (typeof raw !== "boolean") return;
-		await _GM.setValue(key, raw);
-	}
-	async function importBackup(payload) {
-		const backup = parseBackupPayload(payload);
-		const appliedKeys = [];
-		const { values } = backup;
-		if (values.artifactOptimizerSettings !== void 0) {
-			await importArtifactSettings(values.artifactOptimizerSettings);
-			appliedKeys.push("artifactOptimizerSettings");
-		}
-		if (values.achievementSettings !== void 0) {
-			await importAchievementSettings(values.achievementSettings);
-			appliedKeys.push("achievementSettings");
-		}
-		if (values.achievementCooldowns !== void 0) {
-			await importAchievementCooldowns(values.achievementCooldowns);
-			appliedKeys.push("achievementCooldowns");
-		}
-		if (values.filterSettings !== void 0) {
-			await importFilterSettings(values.filterSettings);
-			appliedKeys.push("filterSettings");
-		}
-		if (values.ucfReadingMode !== void 0) {
-			await importUcfFlag(UCF_READING_KEY, values.ucfReadingMode);
-			appliedKeys.push("ucfReadingMode");
-		}
-		if (values.ucfClassicTables !== void 0) {
-			await importUcfFlag(UCF_TABLES_KEY, values.ucfClassicTables);
-			appliedKeys.push("ucfClassicTables");
-		}
-		return { appliedKeys };
-	}
 	function ensureOptimizerBackdrop() {
 		let backdrop = document.querySelector(`#${BACKDROP_ID}`);
 		if (!backdrop) {
@@ -16519,7 +16739,7 @@
 		const parent = target.parentElement;
 		return parent ? {
 			parent,
-			before: target.nextSibling
+			before: target.nextSibling ?? void 0
 		} : void 0;
 	}
 	async function pickAndImportBackup(afterImport) {
@@ -16814,7 +17034,10 @@
 			parkElement(panel);
 			return;
 		}
-		if (panel.parentNode !== insert.parent) insert.parent.insertBefore(panel, insert.before);
+		if (panel.parentNode !== insert.parent) {
+			if (insert.before) insert.parent.insertBefore(panel, insert.before);
+			else insert.parent.append(panel);
+		}
 	}
 	function watchShowroomHost(panel) {
 		insertShowroomHost(panel);
@@ -17449,6 +17672,18 @@
 				await applyAsceCommunityHours(state);
 				await saveSiteState(state);
 			});
+			else if (location.pathname.includes("/game-vault") || location.pathname.includes("/marketplace/game-vault")) watchGameVaultPage(async (state) => {
+				await applyAsceCommunityHours(state);
+				await saveSiteState(state);
+			});
+			else if (location.pathname.includes("/marketplace") && !location.pathname.includes("/game-vault")) watchMarketplaceFragmentsPage(async (state) => {
+				await applyAsceCommunityHours(state);
+				await saveSiteState(state);
+			});
+			else if (/\/steam\/quests\/.+/.test(location.pathname)) watchSteamQuestDetailPage(async (state) => {
+				await applyAsceCommunityHours(state);
+				await saveSiteState(state);
+			});
 			else (async () => {
 				const state = await refreshSiteStateFromPage();
 				await applyAsceCommunityHours(state);
@@ -17458,19 +17693,113 @@
 		createOptimizerModal();
 		warmNotificationSchedule();
 	}
-	var MS_PER_MINUTE, MS_PER_HOUR$1, MS_PER_DAY$1, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, SNAPSHOT_KEY$1, USER_ARTIFACTS_ROOM_PATH, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, LIVE_SCRAPE_CLAIM_RESURRECT_MS, CLAIM_QUEUE_GAP_MS, claimEndpointCache, BP_LIVE_SCRAPE_KEY, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, UTC_DAILY_END_BUFFER_MS, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, timeOnSite, dailyCalendar, discordPoll, ACTIVITIES, BOOST_THEN_FLATS_LUMP_KEYS, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, boundTipRoots, DECIDED_BY_PHRASE, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_POST_THRESHOLDS, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, BATTLE_PASS_PENDING_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, TEAMS_CACHE_KEY, manualRefreshGate, CATEGORY_TO_GROUP, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, DEFAULT_INLINE_PANEL_IDS;
-	var init_panels_QdxMPJib = __esmMin((() => {
+	var SETTINGS_KEY$1, HOURS_PER_DAY, MS_PER_HOUR$1, COOLDOWN_MS, DEFAULT_TWITCH_TITLE_PREFER_PATTERN, TWITCH_PICK_RULES, DEFAULT_TWITCH_PICK_RULE_ORDER, TWITCH_PICK_RULE_LABELS, NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPE_COPY, DEFAULT_NOTIFICATION_TYPES, DEFAULT_ACTIVITIES, defaultArtifactSettings, STUCK_SLOT_LOCK_HINT, SLOT_POSITIONS$1, CREDIT_SOURCES, ArtifactTier, ARTIFACT_TIERS, TIER_LABELS, FRAGMENT_COST_TO_TIER, ArtifactEffectType, ARTIFACTS, TIER_NAME_ALIASES, ARTIFACT_SETS, BASE_ACTIVITY, MONTHLY_CATEGORY_USES, MONTHLY_ARP_FOR_PCT, END_GAME_HPC_UPGRADE_ORDER, END_GAME_NO_HPC_UPGRADE_ORDER, NEW_GAME_UPGRADE_ORDER, END_GAME_HPC_STANDING, END_GAME_NO_HPC_STANDING, NEW_GAME_STANDING, MS_PER_DAY$1, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, TWITCH_MS_PER_ARP, STEAM_FREE_CACHE_KEY, STEAM_FREE_TTL_PERMANENT_MS, STEAM_FREE_TTL_PRICE_MS, STEAM_FREE_TTL_ERROR_MS, STEAM_LIBRARY_PENDING_HINT, inflightLookup$1, ARP_LOG_ROW_SELECTOR, ARP_LOG_AFTER_ROWS_SELECTOR, ARP_LOG_DATE_RE, ARP_LOG_AMOUNT_RE, ARP_LOG_TOGGLE_RE, ARP_LOG_UNSEEN_SCRAPED_AT, BATTLE_PASS_SEASON_RE, BATTLE_PASS_SEASON_LOOKAHEAD, BATTLE_PASS_PATH_CACHE_MS, battlePassPathCache, BATTLE_PASS_ENDS_RE, LIVE_SCRAPE_CLAIM_RESURRECT_MS, CLAIM_QUEUE_GAP_MS, claimEndpointCache, battlePassLiveWait, BP_VISIT_AT_KEY, BP_LIVE_SCRAPE_KEY, STEAM_QUEST_ELIGIBILITY_RECHECK_MS, STEAM_QUEST_STATUS_ID_PREFIX, STEAM_LIBRARY_SYNC_LABEL, STEAM_OWNERSHIP_DENIAL, COMMUNITY_SAMPLE_MAX, COMMUNITY_SAMPLE_VISIT_MIN_GAP_MS, COMMUNITY_HOURS_REMOTE_SAMPLE_MIN_MS, COMMUNITY_RATE_MIN_SPAN_MS, COMMUNITY_RATE_WINDOW_MS, COMMUNITY_TREND_WINDOW_MS, COMMUNITY_TREND_HALF_MIN_MS, COMMUNITY_RATIO_MIN, COMMUNITY_RATIO_MAX, COMMUNITY_DECAY_TRUST, COMMUNITY_RATIO_FLAT_EPS, COMMUNITY_MAX_HOURS_PER_DAY, CHECK_ICON_SELECTOR, LOCK_ICON_SELECTOR, DAILY_QUEST_STATUS_SELECTORS, HEADER_NAME, CONTROL_CENTER_WIDGET, MONTHLY_VAULT_CLAIM_USED_RE, VAULT_CLAIMED_BADGE_RE, VAULT_CLAIM_ACTION_RE, VAULT_CARD_SELECTORS, FRAGMENT_CARD_SELECTORS, CLAIMED_RE, OUT_OF_STOCK_RE, SITE_STATE_KEY, DEFAULT_CAPS, UTC_DAILY_END_BUFFER_MS, MODAL_ID, INLINE_ID, CC_PANEL_ID, ACH_PANEL_ID, BP_CLAIM_BAR_ID, STYLE_ID$1, BACKDROP_ID, DIALOG_ID, TWITCH_SETTINGS_ID, TOAST_ID, WORKING_TOAST_ID, ARTIFACT_TIP_ID, TOAST_MS, MODAL_LAYOUT, BACKDROP_LAYOUT, dialogState, ACCOUNT_ACTIONS_OFF_MESSAGE, ACHIEVEMENT_AUTOMATION_KEYS, ACHIEVEMENT_AUTOMATION_COPY, FAQ_PATH, HIVE_PATH, NEWS_PATH, VIDEOS_PATH, RELAY_PATH, GAME_VAULT_PATH$1, PROFILE_PATH, ACHIEVEMENTS, ACHIEVEMENT_BY_TITLE, RELAY_CREATE_PATH, RELAY_POST_CONTENT, RELAY_STEP_DELAY_MS, RELAY_CREATE_COOLDOWN_MS, RelayCreateRateLimitedError, RELAY_POST_UUID, RELAY_POST_THRESHOLDS, VISIT_BATCH_BUDGET_MS, VISIT_PATH_HISTORY_CAP, RELAY_REACT_CREATE_PATH, RELAY_REACT_EMOJI, RELAY_REACT_TAG, RELAY_REACT_DELAY_MS, RELAY_REACT_RATE_LIMIT_BACKOFF_MS, RELAY_REACT_THRESHOLDS, SETTINGS_KEY, COOLDOWNS_KEY, DEFAULT_AUTOMATIONS, defaultAchievementSettings, SNAPSHOT_KEY$1, FORCE_REFRESH_COOLDOWN_MS$1, IFRAME_TIMEOUT_MS, IFRAME_SETTLE_MS$1, PERSONALIZATION_PATH, AUTOMATION_VISIT_TIMEOUT_MS, AUTOMATION_BATCH_BUDGET_MS, NOT_EARNED_PATTERN, COUNT_MARKER, CARD_SELECTOR, MIN_FRESH_ITEM_COUNT, profileCosmeticsLock, relayPostsLock, RELAY_REACT_WORKING_KIND, relayReactionsLock, deferredHeavyAutomationsLock, KIND_RANK, CHAIN_RANK, lifetimeArpPolicy, TIME_ON_SITE_DURATION_MS$2, BP_CLAIM_BUFFER_MS, deferBattlePassCache, steamQuests, dailyQuests, watchTwitch, TIME_ON_SITE_DURATION_MS$1, ACTIVITIES, BOOST_THEN_FLATS_LUMP_KEYS, UPGRADE_PATH_MAX, VAULT_PRIORITY_DISCOUNT_PCT, lifetimeArpArtifactPolicy, marketplaceDiscountArtifactPolicy, gameVaultDiscountArtifactPolicy, BREAKDOWN_LABELS$1, ACTIVITY_TODO_RULES, UTC_DAILY_KEYS, TIME_ON_SITE_DURATION_MS, STEAM_WEEK_MS, PLAN_PROVIDERS, EMPTY_TODO, boundTipRoots, DECIDED_BY_PHRASE, MAX_ACTION_TODOS, MAX_INFORM_TODOS, BORDER_GROUPS, AVATAR_GROUPS, ABOUT_ME_ID, defaultSettings, FILTER_MODES, BACKUP_VALUE_KEYS, UCF_READING_KEY, UCF_TABLES_KEY, ACHIEVEMENT_COOLDOWNS_KEY, SLOT_POSITIONS, ISO_DATE_PREFIX_LENGTH, JSON_INDENT_SPACES, ACHIEVEMENT_DATE_KEYS, ACHIEVEMENT_MAX_NUMBER_KEYS, ACHIEVEMENT_PATH_KEYS, ASCE_CACHE_KEY, ASCE_HOURS_URL, ASCE_CONFIG_URL, ASCE_CACHE_TTL_MS, ASCE_ERROR_TTL_MS, ASCE_SAMPLE_MAX, FETCH_TIMEOUT_MS, inflightLookup, ASCE_TIMESTAMP_RE, SNAPSHOT_KEY, USER_ARTIFACTS_ROOM_PATH, CATEGORY_TO_GROUP, TWITCH_CLIENT_ID, TWITCH_SCOPES, TWITCH_ID_BASE, TWITCH_API_BASE, TWITCH_HIVE_TEAM, TWITCH_NEXUS_TEAM, TWITCH_FETCH_TIMEOUT_MS, TWITCH_MANUAL_REFRESH_MIN_AGE_MS, TWITCH_MANUAL_REFRESH_COOLDOWN_MS, HelixHttpError, AUTH_KEY, REFRESH_SKEW_MS, FOLLOWS_CACHE_KEY, FOLLOWS_TTL_MS, BATCH_SIZE, TITLE_CACHE_KEY, TITLE_CACHE_TTL_MS, titleCache, QUESTS_PATH, TWITCH_HOST$1, DOUBLE_ARP_GROUPS, TEAMS_CACHE_KEY, manualRefreshGate, TITLE_ATTR, GAME_ATTR, FOLLOWING_ATTR, AUTH_HOST_ID, TWITCH_HOST, MISSING_HELIX_RETRY_MS, domWriteGate, missingInfoRetry, OFFICIAL_GIVEAWAYS_PATH, ESI_GIVEAWAY_PATH, MAX_ESI_PAGES, SHOW_GIVEAWAY_HREF, LISTING_PATH, IFRAME_WAIT_MS, IFRAME_SETTLE_MS, NOTIFY_LOG_KEY, NOTIFY_ICON, NOTIFY_TITLE, FIRED_KEEP_MS, ZOMBIE_MS, SHOWROOM_PATH, VAULT_PATH, CONTROL_CENTER_PATH$1, pendingTimers, notifyRuntime, NOTIFY_KINDS, GIVEAWAY_CHECK_MS, SEEN_GIVEAWAY_KEEP, STALE_MS, SLOT_LOCK_STALE_MS, ARP_LOG_STALE_MS, FORCE_REFRESH_COOLDOWN_MS, EQUIP_CONFIRM_RETRY_MS, BATTLE_PASS_STALE_MS, BATTLE_PASS_PENDING_STALE_MS, COMMUNITY_EVENT_PENDING_STALE_MS, CONTROL_CENTER_PATH, GAME_VAULT_PATH, MARKETPLACE_FRAGMENTS_PATH, ARP_LOG_PATH, QUEST_SETUP_PATH, ARP_LOG_MAX_ROWS, ARP_LOG_DEFAULT_DAYS, ARP_LOG_LIVE_EVENT_DAYS, BP_CLAIM_ALL_PENDING_KEY, BP_CLAIM_SKIP_ARP_VALUE, gatheredCache, SKELETON_BAR_WIDTHS, ACTIVITY_LABELS, BREAKDOWN_LABELS, DEFAULT_INLINE_PANEL_IDS;
+	var init_panels_D96hZtRD = __esmMin((() => {
 		init_client_D04v0D9J();
-		MS_PER_MINUTE = 6e4;
+		SETTINGS_KEY$1 = "artifactOptimizerSettings";
+		HOURS_PER_DAY = 24;
 		MS_PER_HOUR$1 = 36e5;
-		MS_PER_DAY$1 = 864e5;
-		TWITCH_MS_PER_ARP = MS_PER_MINUTE;
-		STEAM_FREE_CACHE_KEY = "steamAppFreeCache";
-		STEAM_FREE_TTL_PERMANENT_MS = 6048e5;
-		STEAM_FREE_TTL_PRICE_MS = 864e5;
-		STEAM_FREE_TTL_ERROR_MS = 36e5;
-		STEAM_LIBRARY_PENDING_HINT = `Free on Steam — add it and play ~${String(10)} min so it shows as owned`;
-		inflightLookup$1 = {};
+		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR$1;
+		DEFAULT_TWITCH_TITLE_PREFER_PATTERN = "drops";
+		TWITCH_PICK_RULES = [
+			"preferred",
+			"followed",
+			"doubleArpTitle",
+			"doubleArp",
+			"title"
+		];
+		DEFAULT_TWITCH_PICK_RULE_ORDER = [...TWITCH_PICK_RULES];
+		TWITCH_PICK_RULE_LABELS = {
+			preferred: "Preferred list (top to bottom)",
+			followed: "Followed (needs Connect)",
+			doubleArpTitle: "2× ARP + title match",
+			doubleArp: "2× ARP (Featured / Hive / Nexus)",
+			title: "Title match"
+		};
+		NOTIFICATION_TYPE_KEYS = [
+			"swap",
+			"community",
+			"vault",
+			"giveaways"
+		];
+		NOTIFICATION_TYPE_COPY = {
+			swap: {
+				title: "Recommended swap",
+				hint: "When a better loadout is waiting on a 24h lock — not every unlock."
+			},
+			community: {
+				title: "Community Event",
+				hint: "When community hours unlock pending ARP."
+			},
+			vault: {
+				title: "Game Vault",
+				hint: "When the vault opens or new games appear."
+			},
+			giveaways: {
+				title: "New giveaways",
+				hint: "Official Alienware key giveaways — not community giveaways."
+			}
+		};
+		DEFAULT_NOTIFICATION_TYPES = {
+			swap: true,
+			community: true,
+			vault: true,
+			giveaways: true
+		};
+		DEFAULT_ACTIVITIES = {
+			timeOnSite: {
+				enabled: true,
+				frequency: 1
+			},
+			steamQuests: {
+				enabled: true,
+				frequency: 1
+			},
+			watchTwitch: {
+				enabled: true,
+				frequency: 1
+			},
+			dailyCalendar: {
+				enabled: true,
+				frequency: 1
+			},
+			discordPoll: {
+				enabled: true,
+				frequency: 1
+			},
+			dailyQuests: {
+				enabled: true,
+				frequency: 1
+			},
+			steamCommunityEvent: {
+				enabled: true,
+				frequency: 1
+			}
+		};
+		defaultArtifactSettings = {
+			activities: { ...DEFAULT_ACTIVITIES },
+			pendingVaultPurchaseArp: 0,
+			manualArtifacts: [],
+			preferScraped: true,
+			slotCooldowns: [],
+			preferredTwitchStreamers: [],
+			blockedTwitchStreamers: [],
+			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
+			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
+			utcDailyEndBufferHours: 1,
+			browserNotifications: false,
+			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
+			allowAccountActions: false,
+			autoEquipArtifacts: false,
+			achievementsEnabled: false,
+			marketplaceDiscountPriorityPending: false
+		};
+		STUCK_SLOT_LOCK_HINT = "Still stuck after Refresh? Upgrade a maxed artifact manually (Warrior Script) — 0 fragments";
+		SLOT_POSITIONS$1 = [
+			1,
+			2,
+			3
+		];
 		CREDIT_SOURCES = [
 			{
 				id: "megumin-tools",
@@ -18134,7 +18463,35 @@
 			"zorathian-cosmotheque",
 			"flux"
 		];
+		MS_PER_DAY$1 = 864e5;
+		MS_PER_MINUTE = 6e4;
+		MS_PER_HOUR = 36e5;
 		MS_PER_DAY = 864e5;
+		TWITCH_MS_PER_ARP = MS_PER_MINUTE;
+		STEAM_FREE_CACHE_KEY = "steamAppFreeCache";
+		STEAM_FREE_TTL_PERMANENT_MS = 6048e5;
+		STEAM_FREE_TTL_PRICE_MS = 864e5;
+		STEAM_FREE_TTL_ERROR_MS = 36e5;
+		STEAM_LIBRARY_PENDING_HINT = `Free on Steam — add it and play ~${String(10)} min so it shows as owned`;
+		inflightLookup$1 = {};
+		ARP_LOG_ROW_SELECTOR = ".card-table-row";
+		ARP_LOG_AFTER_ROWS_SELECTOR = "#arp-logs-per-page, #arp-log-chart";
+		ARP_LOG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+		ARP_LOG_AMOUNT_RE = /^[+]?\d[\d,]*$/;
+		ARP_LOG_TOGGLE_RE = /^[▼▲^▾▴]$/;
+		ARP_LOG_UNSEEN_SCRAPED_AT = new Date(0).toISOString();
+		BATTLE_PASS_SEASON_RE = /\/battle-pass\/(\d+)/;
+		BATTLE_PASS_SEASON_LOOKAHEAD = 6;
+		BATTLE_PASS_PATH_CACHE_MS = 9e5;
+		battlePassPathCache = { at: 0 };
+		BATTLE_PASS_ENDS_RE = /battle\s*pass\s*ends?\s*in\s*(\d{1,3}(?:\s*:\s*\d{1,2}){2,3})/i;
+		LIVE_SCRAPE_CLAIM_RESURRECT_MS = 5e3;
+		CLAIM_QUEUE_GAP_MS = 1500;
+		claimEndpointCache = {};
+		battlePassLiveWait = { claimButtonsSettled: false };
+		BP_VISIT_AT_KEY = "ao-bp-visit-at";
+		BP_LIVE_SCRAPE_KEY = "ao-bp-live-scrape";
+		STEAM_QUEST_ELIGIBILITY_RECHECK_MS = 6 * MS_PER_HOUR;
 		STEAM_QUEST_STATUS_ID_PREFIX = "control-center__steam-quest-status-";
 		STEAM_LIBRARY_SYNC_LABEL = /^(Check Game|Visit Steam|Sync Games)$/i;
 		STEAM_OWNERSHIP_DENIAL = /do not own|don['’]t own|not in your steam library|not in your library|must own this game/i;
@@ -18152,136 +18509,6 @@
 		COMMUNITY_MAX_HOURS_PER_DAY = 8e4;
 		CHECK_ICON_SELECTOR = ".fa-check, .fa-check-circle, .fa-square-check, .bi-check, .bi-check-lg";
 		LOCK_ICON_SELECTOR = ".fa-lock, .fa-lock-alt, .fa-padlock, .bi-lock, .bi-lock-fill, .bi-padlock";
-		ASCE_CACHE_KEY = "asceCommunityHours";
-		ASCE_HOURS_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/stored_hours.json";
-		ASCE_CONFIG_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/configAWA.json";
-		ASCE_CACHE_TTL_MS = 15e5;
-		ASCE_ERROR_TTL_MS = 18e5;
-		ASCE_SAMPLE_MAX = 96;
-		FETCH_TIMEOUT_MS = 8e3;
-		inflightLookup = {};
-		ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
-		SETTINGS_KEY$1 = "artifactOptimizerSettings";
-		HOURS_PER_DAY = 24;
-		MS_PER_HOUR = 36e5;
-		COOLDOWN_MS = HOURS_PER_DAY * MS_PER_HOUR;
-		DEFAULT_TWITCH_TITLE_PREFER_PATTERN = "drops";
-		TWITCH_PICK_RULES = [
-			"preferred",
-			"followed",
-			"doubleArpTitle",
-			"doubleArp",
-			"title"
-		];
-		DEFAULT_TWITCH_PICK_RULE_ORDER = [...TWITCH_PICK_RULES];
-		TWITCH_PICK_RULE_LABELS = {
-			preferred: "Preferred list (top to bottom)",
-			followed: "Followed (needs Connect)",
-			doubleArpTitle: "2× ARP + title match",
-			doubleArp: "2× ARP (Featured / Hive / Nexus)",
-			title: "Title match"
-		};
-		NOTIFICATION_TYPE_KEYS = [
-			"swap",
-			"community",
-			"vault",
-			"giveaways"
-		];
-		NOTIFICATION_TYPE_COPY = {
-			swap: {
-				title: "Recommended swap",
-				hint: "When a better loadout is waiting on a 24h lock — not every unlock."
-			},
-			community: {
-				title: "Community Event",
-				hint: "When community hours unlock pending ARP."
-			},
-			vault: {
-				title: "Game Vault",
-				hint: "When the vault opens or new games appear."
-			},
-			giveaways: {
-				title: "New giveaways",
-				hint: "Official Alienware key giveaways — not community giveaways."
-			}
-		};
-		DEFAULT_NOTIFICATION_TYPES = {
-			swap: true,
-			community: true,
-			vault: true,
-			giveaways: true
-		};
-		DEFAULT_ACTIVITIES = {
-			timeOnSite: {
-				enabled: true,
-				frequency: 1
-			},
-			steamQuests: {
-				enabled: true,
-				frequency: 1
-			},
-			watchTwitch: {
-				enabled: true,
-				frequency: 1
-			},
-			dailyCalendar: {
-				enabled: true,
-				frequency: 1
-			},
-			discordPoll: {
-				enabled: true,
-				frequency: 1
-			},
-			dailyQuests: {
-				enabled: true,
-				frequency: 1
-			},
-			steamCommunityEvent: {
-				enabled: true,
-				frequency: 1
-			}
-		};
-		defaultArtifactSettings = {
-			activities: { ...DEFAULT_ACTIVITIES },
-			pendingVaultPurchaseArp: 0,
-			manualArtifacts: [],
-			preferScraped: true,
-			slotCooldowns: [],
-			preferredTwitchStreamers: [],
-			blockedTwitchStreamers: [],
-			twitchTitlePreferPattern: DEFAULT_TWITCH_TITLE_PREFER_PATTERN,
-			twitchPickRuleOrder: [...DEFAULT_TWITCH_PICK_RULE_ORDER],
-			utcDailyEndBufferHours: 1,
-			browserNotifications: false,
-			notificationTypes: { ...DEFAULT_NOTIFICATION_TYPES },
-			allowAccountActions: false,
-			autoEquipArtifacts: false,
-			achievementsEnabled: false,
-			marketplaceDiscountPriorityPending: false
-		};
-		STUCK_SLOT_LOCK_HINT = "Still stuck after Refresh? Upgrade a maxed artifact manually (Warrior Script) — 0 fragments";
-		SLOT_POSITIONS$1 = [
-			1,
-			2,
-			3
-		];
-		SNAPSHOT_KEY$1 = "artifactSnapshot";
-		USER_ARTIFACTS_ROOM_PATH = "/user-artifacts-room";
-		ARP_LOG_ROW_SELECTOR = ".card-table-row";
-		ARP_LOG_AFTER_ROWS_SELECTOR = "#arp-logs-per-page, #arp-log-chart";
-		ARP_LOG_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-		ARP_LOG_AMOUNT_RE = /^[+]?\d[\d,]*$/;
-		ARP_LOG_TOGGLE_RE = /^[▼▲^▾▴]$/;
-		ARP_LOG_UNSEEN_SCRAPED_AT = new Date(0).toISOString();
-		BATTLE_PASS_SEASON_RE = /\/battle-pass\/(\d+)/;
-		BATTLE_PASS_SEASON_LOOKAHEAD = 6;
-		BATTLE_PASS_PATH_CACHE_MS = 9e5;
-		battlePassPathCache = { at: 0 };
-		BATTLE_PASS_ENDS_RE = /battle\s*pass\s*ends?\s*in\s*(\d{1,3}(?:\s*:\s*\d{1,2}){2,3})/i;
-		LIVE_SCRAPE_CLAIM_RESURRECT_MS = 5e3;
-		CLAIM_QUEUE_GAP_MS = 1500;
-		claimEndpointCache = {};
-		BP_LIVE_SCRAPE_KEY = "ao-bp-live-scrape";
 		DAILY_QUEST_STATUS_SELECTORS = [
 			"[id^=\"control-center__daily-quest-status-\"]",
 			"[id^=\"control-center__daily-quests-status-\"]",
@@ -18312,325 +18539,7 @@
 			dailyQuests: "unknown",
 			steamCommunityEvent: "unknown"
 		};
-		KIND_RANK = {
-			action: 0,
-			schedule: 1,
-			info: 2
-		};
-		CHAIN_RANK = {
-			before: 0,
-			equip: 1,
-			after: 2
-		};
-		lifetimeArpPolicy = {
-			id: "lifetimeArp",
-			comparators: [
-				{
-					id: "kind",
-					compare(a, b) {
-						return (KIND_RANK[a.kind] ?? 2) - (KIND_RANK[b.kind] ?? 2);
-					}
-				},
-				{
-					id: "readyAt",
-					compare(a, b) {
-						return a.timing.readyAtMs - b.timing.readyAtMs;
-					}
-				},
-				{
-					id: "chain",
-					compare(a, b) {
-						return (CHAIN_RANK[a.constraints.chain ?? "before"] ?? 0) - (CHAIN_RANK[b.constraints.chain ?? "before"] ?? 0);
-					}
-				},
-				{
-					id: "duration",
-					compare(a, b) {
-						return a.timing.durationMs - b.timing.durationMs;
-					}
-				},
-				{
-					id: "slack",
-					compare(a, b) {
-						return taskDeadlineMs(a) - a.timing.durationMs - (taskDeadlineMs(b) - b.timing.durationMs);
-					}
-				},
-				{
-					id: "arp",
-					compare(a, b) {
-						return (b.value.arp ?? 0) - (a.value.arp ?? 0);
-					}
-				}
-			]
-		};
-		TIME_ON_SITE_DURATION_MS$2 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-		UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR$1;
-		BP_CLAIM_BUFFER_MS = 6e5;
-		deferBattlePassCache = new WeakMap();
-		steamQuests = {
-			key: "steamQuests",
-			cadence: "weekly",
-			completion: "instant",
-			bonusBucket: "steamQuests",
-			isDue(state) {
-				return isActivityPending(state.caps, "steamQuests");
-			},
-			opportunities(input) {
-				const freq = input.frequency ?? 1;
-				const bases = steamBasesInWearWindow(input);
-				if (bases.length === 0) return [];
-				return bases.map((base) => ({
-					baseArp: base * freq,
-					categoryBonus: input.bonuses.steamQuests * freq,
-					availableFromMs: 0,
-					breakdownKey: "steamQuests"
-				}));
-			}
-		};
-		dailyQuests = {
-			key: "dailyQuests",
-			cadence: "utcDaily",
-			completion: "instant",
-			isDue(state) {
-				return isActivityPending(state.caps, "dailyQuests");
-			},
-			opportunities(input) {
-				const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-				const freq = input.frequency ?? 1;
-				const dayStartsMs = completableUtcDayStarts(waitMs, 0, {
-					todayAvailable: isActivityPending(state.caps, "dailyQuests"),
-					horizonMs,
-					now: nowMs
-				});
-				if (dayStartsMs.length === 0) return [];
-				const opps = [];
-				for (const startMs of dayStartsMs) {
-					const onDay = new Date(nowMs + startMs);
-					opps.push({
-						baseArp: BASE_ACTIVITY.dailyQuestBase * freq,
-						availableFromMs: startMs,
-						breakdownKey: "dailyQuests"
-					});
-					if (onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6) opps.push({
-						baseArp: BASE_ACTIVITY.weekendQuestBase * freq,
-						availableFromMs: startMs,
-						breakdownKey: "weekendQuests"
-					});
-				}
-				return opps;
-			}
-		};
-		watchTwitch = {
-			key: "watchTwitch",
-			cadence: "utcDaily",
-			completion: "timed",
-			bonusBucket: "watchTwitch",
-			isDue(state) {
-				return isActivityAvailable(state.caps, "watchTwitch");
-			},
-			opportunities(input) {
-				const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-				const twitchFlat = bonuses.watchTwitch;
-				const midnight = msUntilNextUtcMidnight(nowMs);
-				const todayRemaining = twitchWatchRemainingMs(state, twitchFlat) / 6e4;
-				const fullDay = (state.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat;
-				const opps = [];
-				if (todayRemaining > 0 && canCompleteInWearWindow(0, midnight, waitMs, todayRemaining * 6e4, horizonMs)) opps.push({
-					baseArp: todayRemaining,
-					availableFromMs: 0,
-					durationMs: todayRemaining * TWITCH_MS_PER_ARP,
-					breakdownKey: "watchTwitch"
-				});
-				const laterDays = completableUtcDayStarts(waitMs, fullDay * TWITCH_MS_PER_ARP, {
-					todayAvailable: false,
-					now: nowMs,
-					horizonMs
-				});
-				for (const dayStart of laterDays) if (dayStart > 0) opps.push({
-					baseArp: fullDay,
-					availableFromMs: dayStart,
-					durationMs: fullDay * TWITCH_MS_PER_ARP,
-					breakdownKey: "watchTwitch"
-				});
-				return opps;
-			}
-		};
-		TIME_ON_SITE_DURATION_MS$1 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-		timeOnSite = {
-			key: "timeOnSite",
-			cadence: "utcDaily",
-			completion: "timed",
-			bonusBucket: "timeOnSite",
-			isDue(state) {
-				return isActivityAvailable(state.caps, "timeOnSite");
-			},
-			opportunities(input) {
-				const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-				const freq = input.frequency ?? 1;
-				const tosDays = completableUtcDayStarts(waitMs, TIME_ON_SITE_DURATION_MS$1, {
-					todayAvailable: isActivityAvailable(state.caps, "timeOnSite"),
-					horizonMs,
-					now: nowMs
-				});
-				if (tosDays.length === 0) return [];
-				return tosDays.map((dayStart) => ({
-					baseArp: BASE_ACTIVITY.timeOnSiteBasePerDay * freq,
-					categoryBonus: bonuses.timeOnSite * freq,
-					availableFromMs: dayStart,
-					durationMs: TIME_ON_SITE_DURATION_MS$1,
-					breakdownKey: "timeOnSite"
-				}));
-			}
-		};
-		dailyCalendar = {
-			key: "dailyCalendar",
-			cadence: "utcDaily",
-			completion: "autoClaim",
-			bonusBucket: "dailyCalendar",
-			isDue() {
-				return true;
-			},
-			opportunities(input) {
-				const { bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
-				const freq = input.frequency ?? 1;
-				const calendarDays = completableUtcDayStarts(waitMs, 0, {
-					todayAvailable: false,
-					horizonMs,
-					now: nowMs
-				});
-				if (calendarDays.length === 0) return [];
-				return calendarDays.map((dayStart) => ({
-					baseArp: BASE_ACTIVITY.dailyCalendarBasePerDay * freq,
-					categoryBonus: bonuses.dailyCalendar * freq,
-					availableFromMs: dayStart,
-					breakdownKey: "dailyCalendar"
-				}));
-			}
-		};
-		discordPoll = {
-			key: "discordPoll",
-			cadence: "weekdayPoll",
-			completion: "instant",
-			bonusBucket: "discordPoll",
-			isDue(state) {
-				return isActivityPending(state.caps, "discordPoll");
-			},
-			opportunities(input) {
-				const { state, bonuses } = input;
-				if (!isActivityPending(state.caps, "discordPoll")) return [];
-				const freq = input.frequency ?? 1;
-				const polls = BASE_ACTIVITY.discordPollsWhenPending * freq;
-				return [{
-					baseArp: BASE_ACTIVITY.discordPollBase * polls,
-					categoryBonus: bonuses.discordPoll * polls,
-					availableFromMs: 0,
-					breakdownKey: "discordPoll"
-				}];
-			}
-		};
-		ACTIVITIES = {
-			steamQuests,
-			dailyQuests,
-			watchTwitch,
-			timeOnSite,
-			dailyCalendar,
-			discordPoll,
-			steamCommunityEvent: {
-				key: "steamCommunityEvent",
-				cadence: "event",
-				completion: "autoClaim",
-				isDue(state) {
-					const event = state.communityEvent;
-					return Boolean(event?.isLive && canEarnCommunityEventArp(event));
-				},
-				opportunities(input) {
-					const freq = input.frequency ?? 1;
-					const arp = communityEventArp(input);
-					if (arp <= 0) return [];
-					return [{
-						baseArp: arp * freq,
-						availableFromMs: 0,
-						breakdownKey: "steamCommunityEvent"
-					}];
-				}
-			}
-		};
-		BOOST_THEN_FLATS_LUMP_KEYS = ["steamCommunityEvent", "battlePassClaims"];
-		UPGRADE_PATH_MAX = 5;
-		VAULT_PRIORITY_DISCOUNT_PCT = .1;
-		lifetimeArpArtifactPolicy = {
-			id: "lifetimeArp",
-			comparators: [],
-			loadoutObjective: (c) => c.weeklyArp
-		};
-		marketplaceDiscountArtifactPolicy = {
-			id: "marketplaceDiscount",
-			comparators: [],
-			loadoutObjective: (c) => {
-				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
-				return c.weeklyArp;
-			}
-		};
-		gameVaultDiscountArtifactPolicy = {
-			id: "gameVaultDiscount",
-			comparators: [],
-			loadoutObjective: (c) => {
-				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
-				return c.weeklyArp;
-			}
-		};
-		BREAKDOWN_LABELS$1 = {
-			timeOnSite: "Time on Site",
-			steamQuests: "Steam Quests",
-			watchTwitch: "Watch Twitch",
-			dailyCalendar: "Daily Calendar",
-			discordPoll: "Discord Poll",
-			dailyQuests: "Daily quests",
-			weekendQuests: "Weekend quests",
-			battlePassClaims: "Battle Pass claims",
-			steamCommunityEvent: "Steam Community Event"
-		};
-		ACTIVITY_TODO_RULES = [
-			{
-				key: "steamQuests",
-				isDue: (caps) => isActivityPending(caps, "steamQuests")
-			},
-			{
-				key: "dailyQuests",
-				isDue: (caps) => isActivityPending(caps, "dailyQuests")
-			},
-			{
-				key: "watchTwitch",
-				isDue: (caps) => isActivityAvailable(caps, "watchTwitch")
-			},
-			{
-				key: "timeOnSite",
-				isDue: (caps) => isActivityAvailable(caps, "timeOnSite")
-			}
-		];
-		UTC_DAILY_KEYS = new Set([
-			"watchTwitch",
-			"dailyQuests",
-			"timeOnSite"
-		]);
-		TIME_ON_SITE_DURATION_MS = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
-		STEAM_WEEK_MS = 7 * MS_PER_DAY$1;
-		PLAN_PROVIDERS = [
-			provideCautions,
-			provideBattlePass,
-			provideActivities,
-			provideDiscordPoll,
-			provideEquip
-		];
-		EMPTY_TODO = {
-			tone: "muted",
-			text: "Nothing urgent — check back after activities refresh",
-			urgency: {
-				kind: "info",
-				readyAtMs: 0,
-				durationMs: 0
-			}
-		};
+		UTC_DAILY_END_BUFFER_MS = 1 * MS_PER_HOUR;
 		MODAL_ID = "alienware-artifact-optimizer";
 		INLINE_ID = "alienware-artifact-optimizer-inline";
 		CC_PANEL_ID = "alienware-artifact-optimizer-cc";
@@ -18660,15 +18569,6 @@
 			["background", "rgba(0, 0, 0, 0.85)"],
 			["z-index", "10000"]
 		];
-		boundTipRoots = new WeakSet();
-		DECIDED_BY_PHRASE = {
-			kind: "Ordered ahead of later/scheduled work",
-			readyAt: "Sooner unlock than the next step",
-			chain: "Swap sequencing",
-			duration: "Shorter step first",
-			slack: "Tighter deadline",
-			arp: "Higher ARP than the next step"
-		};
 		dialogState = {};
 		ACCOUNT_ACTIONS_OFF_MESSAGE = "Account actions are off. Enable them in the full panel.";
 		ACHIEVEMENT_AUTOMATION_KEYS = [
@@ -19550,6 +19450,17 @@
 			const aliases = achievement.aliases ?? [];
 			for (const alias of aliases) ACHIEVEMENT_BY_TITLE.set(normalizeAchievementTitle(alias), achievement);
 		}
+		RELAY_CREATE_PATH = "/relay/posts/create";
+		RELAY_POST_CONTENT = "Relay post";
+		RELAY_STEP_DELAY_MS = 7e3;
+		RELAY_CREATE_COOLDOWN_MS = 65e3;
+		RelayCreateRateLimitedError = class extends Error {
+			constructor(message = "relay create rate-limited (response was my-feed, no post id)") {
+				super(message);
+				this.name = "RelayCreateRateLimitedError";
+			}
+		};
+		RELAY_POST_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 		RELAY_POST_THRESHOLDS = [
 			{
 				id: "post-a-relay",
@@ -19567,17 +19478,6 @@
 				count: 50
 			}
 		];
-		RELAY_CREATE_PATH = "/relay/posts/create";
-		RELAY_POST_CONTENT = "Relay post";
-		RELAY_STEP_DELAY_MS = 7e3;
-		RELAY_CREATE_COOLDOWN_MS = 65e3;
-		RelayCreateRateLimitedError = class extends Error {
-			constructor(message = "relay create rate-limited (response was my-feed, no post id)") {
-				super(message);
-				this.name = "RelayCreateRateLimitedError";
-			}
-		};
-		RELAY_POST_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 		VISIT_BATCH_BUDGET_MS = 45e3;
 		VISIT_PATH_HISTORY_CAP = 1200;
 		RELAY_REACT_CREATE_PATH = "/relay/reactions/create";
@@ -19622,7 +19522,7 @@
 			runAutomatically: false,
 			automations: { ...DEFAULT_AUTOMATIONS }
 		};
-		SNAPSHOT_KEY = "achievementSnapshot";
+		SNAPSHOT_KEY$1 = "achievementSnapshot";
 		FORCE_REFRESH_COOLDOWN_MS$1 = 5e3;
 		IFRAME_TIMEOUT_MS = 8e3;
 		IFRAME_SETTLE_MS$1 = 400;
@@ -19644,6 +19544,330 @@
 		RELAY_REACT_WORKING_KIND = "react";
 		relayReactionsLock = { isRunning: false };
 		deferredHeavyAutomationsLock = { isRunning: false };
+		KIND_RANK = {
+			action: 0,
+			schedule: 1,
+			info: 2
+		};
+		CHAIN_RANK = {
+			before: 0,
+			equip: 1,
+			after: 2
+		};
+		lifetimeArpPolicy = {
+			id: "lifetimeArp",
+			comparators: [
+				{
+					id: "kind",
+					compare(a, b) {
+						return (KIND_RANK[a.kind] ?? 2) - (KIND_RANK[b.kind] ?? 2);
+					}
+				},
+				{
+					id: "readyAt",
+					compare(a, b) {
+						return a.timing.readyAtMs - b.timing.readyAtMs;
+					}
+				},
+				{
+					id: "chain",
+					compare(a, b) {
+						return (CHAIN_RANK[a.constraints.chain ?? "before"] ?? 0) - (CHAIN_RANK[b.constraints.chain ?? "before"] ?? 0);
+					}
+				},
+				{
+					id: "duration",
+					compare(a, b) {
+						return a.timing.durationMs - b.timing.durationMs;
+					}
+				},
+				{
+					id: "slack",
+					compare(a, b) {
+						return taskDeadlineMs(a) - a.timing.durationMs - (taskDeadlineMs(b) - b.timing.durationMs);
+					}
+				},
+				{
+					id: "arp",
+					compare(a, b) {
+						return (b.value.arp ?? 0) - (a.value.arp ?? 0);
+					}
+				}
+			]
+		};
+		TIME_ON_SITE_DURATION_MS$2 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		BP_CLAIM_BUFFER_MS = 6e5;
+		deferBattlePassCache = new WeakMap();
+		steamQuests = {
+			key: "steamQuests",
+			cadence: "weekly",
+			completion: "instant",
+			bonusBucket: "steamQuests",
+			isDue(state) {
+				return isActivityPending(state.caps, "steamQuests");
+			},
+			opportunities(input) {
+				const freq = input.frequency ?? 1;
+				const bases = steamBasesInWearWindow(input);
+				if (bases.length === 0) return [];
+				return bases.map((base) => ({
+					baseArp: base * freq,
+					categoryBonus: input.bonuses.steamQuests * freq,
+					availableFromMs: 0,
+					breakdownKey: "steamQuests"
+				}));
+			}
+		};
+		dailyQuests = {
+			key: "dailyQuests",
+			cadence: "utcDaily",
+			completion: "instant",
+			isDue(state) {
+				return isActivityPending(state.caps, "dailyQuests");
+			},
+			opportunities(input) {
+				const { state, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const freq = input.frequency ?? 1;
+				const dayStartsMs = completableUtcDayStarts(waitMs, 0, {
+					todayAvailable: isActivityPending(state.caps, "dailyQuests"),
+					horizonMs,
+					now: nowMs
+				});
+				if (dayStartsMs.length === 0) return [];
+				const opps = [];
+				for (const startMs of dayStartsMs) {
+					const onDay = new Date(nowMs + startMs);
+					opps.push({
+						baseArp: BASE_ACTIVITY.dailyQuestBase * freq,
+						availableFromMs: startMs,
+						breakdownKey: "dailyQuests"
+					});
+					if (onDay.getUTCDay() === 0 || onDay.getUTCDay() === 6) opps.push({
+						baseArp: BASE_ACTIVITY.weekendQuestBase * freq,
+						availableFromMs: startMs,
+						breakdownKey: "weekendQuests"
+					});
+				}
+				return opps;
+			}
+		};
+		watchTwitch = {
+			key: "watchTwitch",
+			cadence: "utcDaily",
+			completion: "timed",
+			bonusBucket: "watchTwitch",
+			isDue(state) {
+				return isActivityAvailable(state.caps, "watchTwitch");
+			},
+			opportunities(input) {
+				const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+				const twitchFlat = bonuses.watchTwitch;
+				const midnight = msUntilNextUtcMidnight(nowMs);
+				const todayRemaining = twitchWatchRemainingMs(state, twitchFlat) / 6e4;
+				const fullDay = (state.watchTwitch?.capArp ?? BASE_ACTIVITY.watchTwitchBasePerDay) + twitchFlat;
+				const opps = [];
+				if (todayRemaining > 0 && canCompleteInWearWindow(0, midnight, waitMs, todayRemaining * 6e4, horizonMs)) opps.push({
+					baseArp: todayRemaining,
+					availableFromMs: 0,
+					durationMs: todayRemaining * TWITCH_MS_PER_ARP,
+					breakdownKey: "watchTwitch"
+				});
+				const laterDays = completableUtcDayStarts(waitMs, fullDay * TWITCH_MS_PER_ARP, {
+					todayAvailable: false,
+					now: nowMs,
+					horizonMs
+				});
+				for (const dayStart of laterDays) if (dayStart > 0) opps.push({
+					baseArp: fullDay,
+					availableFromMs: dayStart,
+					durationMs: fullDay * TWITCH_MS_PER_ARP,
+					breakdownKey: "watchTwitch"
+				});
+				return opps;
+			}
+		};
+		TIME_ON_SITE_DURATION_MS$1 = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		ACTIVITIES = {
+			steamQuests,
+			dailyQuests,
+			watchTwitch,
+			timeOnSite: {
+				key: "timeOnSite",
+				cadence: "utcDaily",
+				completion: "timed",
+				bonusBucket: "timeOnSite",
+				isDue(state) {
+					return isActivityAvailable(state.caps, "timeOnSite");
+				},
+				opportunities(input) {
+					const { state, bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+					const freq = input.frequency ?? 1;
+					const tosDays = completableUtcDayStarts(waitMs, TIME_ON_SITE_DURATION_MS$1, {
+						todayAvailable: isActivityAvailable(state.caps, "timeOnSite"),
+						horizonMs,
+						now: nowMs
+					});
+					if (tosDays.length === 0) return [];
+					return tosDays.map((dayStart) => ({
+						baseArp: BASE_ACTIVITY.timeOnSiteBasePerDay * freq,
+						categoryBonus: bonuses.timeOnSite * freq,
+						availableFromMs: dayStart,
+						durationMs: TIME_ON_SITE_DURATION_MS$1,
+						breakdownKey: "timeOnSite"
+					}));
+				}
+			},
+			dailyCalendar: {
+				key: "dailyCalendar",
+				cadence: "utcDaily",
+				completion: "autoClaim",
+				bonusBucket: "dailyCalendar",
+				isDue() {
+					return true;
+				},
+				opportunities(input) {
+					const { bonuses, waitMs, nowMs, horizonMs = COOLDOWN_MS } = input;
+					const freq = input.frequency ?? 1;
+					const calendarDays = completableUtcDayStarts(waitMs, 0, {
+						todayAvailable: false,
+						horizonMs,
+						now: nowMs
+					});
+					if (calendarDays.length === 0) return [];
+					return calendarDays.map((dayStart) => ({
+						baseArp: BASE_ACTIVITY.dailyCalendarBasePerDay * freq,
+						categoryBonus: bonuses.dailyCalendar * freq,
+						availableFromMs: dayStart,
+						breakdownKey: "dailyCalendar"
+					}));
+				}
+			},
+			discordPoll: {
+				key: "discordPoll",
+				cadence: "weekdayPoll",
+				completion: "instant",
+				bonusBucket: "discordPoll",
+				isDue(state) {
+					return isActivityPending(state.caps, "discordPoll");
+				},
+				opportunities(input) {
+					const { state, bonuses } = input;
+					if (!isActivityPending(state.caps, "discordPoll")) return [];
+					const freq = input.frequency ?? 1;
+					const polls = BASE_ACTIVITY.discordPollsWhenPending * freq;
+					return [{
+						baseArp: BASE_ACTIVITY.discordPollBase * polls,
+						categoryBonus: bonuses.discordPoll * polls,
+						availableFromMs: 0,
+						breakdownKey: "discordPoll"
+					}];
+				}
+			},
+			steamCommunityEvent: {
+				key: "steamCommunityEvent",
+				cadence: "event",
+				completion: "autoClaim",
+				isDue(state) {
+					const event = state.communityEvent;
+					return Boolean(event?.isLive && canEarnCommunityEventArp(event));
+				},
+				opportunities(input) {
+					const freq = input.frequency ?? 1;
+					const arp = communityEventArp(input);
+					if (arp <= 0) return [];
+					return [{
+						baseArp: arp * freq,
+						availableFromMs: 0,
+						breakdownKey: "steamCommunityEvent"
+					}];
+				}
+			}
+		};
+		BOOST_THEN_FLATS_LUMP_KEYS = ["steamCommunityEvent", "battlePassClaims"];
+		UPGRADE_PATH_MAX = 5;
+		VAULT_PRIORITY_DISCOUNT_PCT = .1;
+		lifetimeArpArtifactPolicy = {
+			id: "lifetimeArp",
+			comparators: [],
+			loadoutObjective: (c) => c.weeklyArp
+		};
+		marketplaceDiscountArtifactPolicy = {
+			id: "marketplaceDiscount",
+			comparators: [],
+			loadoutObjective: (c) => {
+				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
+				return c.weeklyArp;
+			}
+		};
+		gameVaultDiscountArtifactPolicy = {
+			id: "gameVaultDiscount",
+			comparators: [],
+			loadoutObjective: (c) => {
+				if (c.marketDiscountPct >= .1) return Math.round(c.marketDiscountPct * 1e4) * 1e6 + c.weeklyArp;
+				return c.weeklyArp;
+			}
+		};
+		BREAKDOWN_LABELS$1 = {
+			timeOnSite: "Time on Site",
+			steamQuests: "Steam Quests",
+			watchTwitch: "Watch Twitch",
+			dailyCalendar: "Daily Calendar",
+			discordPoll: "Discord Poll",
+			dailyQuests: "Daily quests",
+			weekendQuests: "Weekend quests",
+			battlePassClaims: "Battle Pass claims",
+			steamCommunityEvent: "Steam Community Event"
+		};
+		ACTIVITY_TODO_RULES = [
+			{
+				key: "steamQuests",
+				isDue: (caps) => isActivityPending(caps, "steamQuests")
+			},
+			{
+				key: "dailyQuests",
+				isDue: (caps) => isActivityPending(caps, "dailyQuests")
+			},
+			{
+				key: "watchTwitch",
+				isDue: (caps) => isActivityAvailable(caps, "watchTwitch")
+			},
+			{
+				key: "timeOnSite",
+				isDue: (caps) => isActivityAvailable(caps, "timeOnSite")
+			}
+		];
+		UTC_DAILY_KEYS = new Set([
+			"watchTwitch",
+			"dailyQuests",
+			"timeOnSite"
+		]);
+		TIME_ON_SITE_DURATION_MS = BASE_ACTIVITY.timeOnSiteBasePerDay * MS_PER_MINUTE;
+		STEAM_WEEK_MS = 7 * MS_PER_DAY;
+		PLAN_PROVIDERS = [
+			provideCautions,
+			provideBattlePass,
+			provideActivities,
+			provideDiscordPoll,
+			provideEquip
+		];
+		EMPTY_TODO = {
+			tone: "muted",
+			text: "Nothing urgent — check back after activities refresh",
+			urgency: {
+				kind: "info",
+				readyAtMs: 0,
+				durationMs: 0
+			}
+		};
+		boundTipRoots = new WeakSet();
+		DECIDED_BY_PHRASE = {
+			kind: "Ordered ahead of later/scheduled work",
+			readyAt: "Sooner unlock than the next step",
+			chain: "Swap sequencing",
+			duration: "Shorter step first",
+			slack: "Tighter deadline",
+			arp: "Higher ARP than the next step"
+		};
 		MAX_ACTION_TODOS = 8;
 		MAX_INFORM_TODOS = 3;
 		BORDER_GROUPS = new Set([
@@ -19654,132 +19878,6 @@
 		]);
 		AVATAR_GROUPS = new Set(["avatar-daily", "avatar-monthly"]);
 		ABOUT_ME_ID = "add-about-me";
-		OFFICIAL_GIVEAWAYS_PATH = "/ucf/Giveaway";
-		ESI_GIVEAWAY_PATH = "/esi/featured-tile-data/Giveaway";
-		MAX_ESI_PAGES = 10;
-		SHOW_GIVEAWAY_HREF = /\/ucf\/show\/(\d+)\/(?:[\w.-]+\/)*Giveaway\/([\w.-]+)/i;
-		LISTING_PATH = /\/ucf\/Giveaway\/?$/i;
-		IFRAME_WAIT_MS = 15e3;
-		IFRAME_SETTLE_MS = 600;
-		NOTIFY_LOG_KEY = "artifactOptimizerNotifyLog";
-		NOTIFY_ICON = "https://raw.githubusercontent.com/UpDownLeftDie/AWA-Toolkit/main/icon.png";
-		NOTIFY_TITLE = "AWA Toolkit";
-		FIRED_KEEP_MS = 1728e5;
-		ZOMBIE_MS = 864e5;
-		SHOWROOM_PATH = "/user-artifacts-room";
-		VAULT_PATH = "/game-vault";
-		CONTROL_CENTER_PATH$1 = "/control-center";
-		pendingTimers = new Map();
-		notifyRuntime = {
-			syncGeneration: 0,
-			didBindWake: false,
-			shouldForceGiveawayCheck: false
-		};
-		NOTIFY_KINDS = [
-			"swap",
-			"vault",
-			"community",
-			"giveaway"
-		];
-		GIVEAWAY_CHECK_MS = 9e5;
-		SEEN_GIVEAWAY_KEEP = 300;
-		STALE_MS = 216e5;
-		SLOT_LOCK_STALE_MS = 3e5;
-		ARP_LOG_STALE_MS = 216e5;
-		FORCE_REFRESH_COOLDOWN_MS = 5e3;
-		EQUIP_CONFIRM_RETRY_MS = 750;
-		BATTLE_PASS_STALE_MS = 36e5;
-		BATTLE_PASS_PENDING_STALE_MS = 12e4;
-		COMMUNITY_EVENT_PENDING_STALE_MS = STALE_MS;
-		CONTROL_CENTER_PATH = "/control-center";
-		GAME_VAULT_PATH = "/marketplace/game-vault";
-		MARKETPLACE_FRAGMENTS_PATH = "/marketplace/?type=fragment";
-		ARP_LOG_PATH = "/account/arp-log";
-		QUEST_SETUP_PATH = "/steam/questsetup";
-		ARP_LOG_MAX_ROWS = 300;
-		ARP_LOG_DEFAULT_DAYS = 7;
-		ARP_LOG_LIVE_EVENT_DAYS = 14;
-		TWITCH_CLIENT_ID = "szzptip0rj2y93u9c4dxw51o5zqi12";
-		TWITCH_SCOPES = ["user:read:follows"];
-		TWITCH_ID_BASE = "https://id.twitch.tv";
-		TWITCH_API_BASE = "https://api.twitch.tv/helix";
-		TWITCH_HIVE_TEAM = "alienwarehive";
-		TWITCH_NEXUS_TEAM = "alienwarenexus";
-		TWITCH_FETCH_TIMEOUT_MS = 12e3;
-		TWITCH_MANUAL_REFRESH_MIN_AGE_MS = 3e5;
-		TWITCH_MANUAL_REFRESH_COOLDOWN_MS = 6e4;
-		HelixHttpError = class extends Error {
-			status;
-			body;
-			constructor(message, status, body) {
-				super(message);
-				this.status = status;
-				this.body = body;
-				this.name = "HelixHttpError";
-			}
-		};
-		AUTH_KEY = "twitchHelixAuth";
-		REFRESH_SKEW_MS = 6e4;
-		FOLLOWS_CACHE_KEY = "twitchFollowedLogins";
-		FOLLOWS_TTL_MS = 12e5;
-		BATCH_SIZE = 100;
-		TITLE_CACHE_KEY = "twitchStreamTitles";
-		TITLE_CACHE_TTL_MS = 9e5;
-		titleCache = {
-			hydrated: false,
-			entries: new Map(),
-			persistTimer: void 0,
-			inFlight: void 0,
-			inFlightKey: ""
-		};
-		TEAMS_CACHE_KEY = "awaTwitchTeamRosters";
-		manualRefreshGate = {
-			lastAt: 0,
-			timer: void 0
-		};
-		CATEGORY_TO_GROUP = {
-			twitchHive: "hive",
-			twitchNexus: "nexus"
-		};
-		QUESTS_PATH = "/quests";
-		TWITCH_HOST$1 = /(^|\.)twitch\.tv$/i;
-		DOUBLE_ARP_GROUPS = new Set([
-			"featured",
-			"hive",
-			"nexus"
-		]);
-		TITLE_ATTR = "data-ao-twitch-title";
-		GAME_ATTR = "data-ao-twitch-game";
-		FOLLOWING_ATTR = "data-ao-twitch-following";
-		AUTH_HOST_ID = "ao-twitch-page-auth";
-		TWITCH_HOST = /(^|\.)twitch\.tv$/i;
-		MISSING_HELIX_RETRY_MS = 3e3;
-		domWriteGate = { quiet: false };
-		missingInfoRetry = { timer: void 0 };
-		BP_CLAIM_ALL_PENDING_KEY = "ao-bp-claim-all";
-		BP_CLAIM_SKIP_ARP_VALUE = "skip-arp";
-		gatheredCache = {};
-		SKELETON_BAR_WIDTHS = [
-			"88%",
-			"72%",
-			"64%",
-			"48%"
-		];
-		ACTIVITY_LABELS = {
-			timeOnSite: "Time on Site",
-			steamQuests: "Steam Quests",
-			watchTwitch: "Watch Twitch",
-			dailyCalendar: "Daily Calendar",
-			discordPoll: "Discord Poll",
-			dailyQuests: "Daily / weekend quests",
-			steamCommunityEvent: "Steam Community Event"
-		};
-		BREAKDOWN_LABELS = {
-			...ACTIVITY_LABELS,
-			dailyQuests: "Daily quests",
-			weekendQuests: "Weekend quests",
-			battlePassClaims: "Battle Pass claims"
-		};
 		defaultSettings = {
 			higherTier: "hide",
 			autoSyncTier: true,
@@ -19834,12 +19932,149 @@
 			"readVisitedPaths",
 			"relayReactedPostIds"
 		];
+		ASCE_CACHE_KEY = "asceCommunityHours";
+		ASCE_HOURS_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/stored_hours.json";
+		ASCE_CONFIG_URL = "https://raw.githubusercontent.com/MarvashMagalli/ASCE/main/configAWA.json";
+		ASCE_CACHE_TTL_MS = 15e5;
+		ASCE_ERROR_TTL_MS = 18e5;
+		ASCE_SAMPLE_MAX = 96;
+		FETCH_TIMEOUT_MS = 8e3;
+		inflightLookup = {};
+		ASCE_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/;
+		SNAPSHOT_KEY = "artifactSnapshot";
+		USER_ARTIFACTS_ROOM_PATH = "/user-artifacts-room";
+		CATEGORY_TO_GROUP = {
+			twitchHive: "hive",
+			twitchNexus: "nexus"
+		};
+		TWITCH_CLIENT_ID = "szzptip0rj2y93u9c4dxw51o5zqi12";
+		TWITCH_SCOPES = ["user:read:follows"];
+		TWITCH_ID_BASE = "https://id.twitch.tv";
+		TWITCH_API_BASE = "https://api.twitch.tv/helix";
+		TWITCH_HIVE_TEAM = "alienwarehive";
+		TWITCH_NEXUS_TEAM = "alienwarenexus";
+		TWITCH_FETCH_TIMEOUT_MS = 12e3;
+		TWITCH_MANUAL_REFRESH_MIN_AGE_MS = 3e5;
+		TWITCH_MANUAL_REFRESH_COOLDOWN_MS = 6e4;
+		HelixHttpError = class extends Error {
+			status;
+			body;
+			constructor(message, status, body) {
+				super(message);
+				this.status = status;
+				this.body = body;
+				this.name = "HelixHttpError";
+			}
+		};
+		AUTH_KEY = "twitchHelixAuth";
+		REFRESH_SKEW_MS = 6e4;
+		FOLLOWS_CACHE_KEY = "twitchFollowedLogins";
+		FOLLOWS_TTL_MS = 12e5;
+		BATCH_SIZE = 100;
+		TITLE_CACHE_KEY = "twitchStreamTitles";
+		TITLE_CACHE_TTL_MS = 9e5;
+		titleCache = {
+			hydrated: false,
+			entries: new Map(),
+			persistTimer: void 0,
+			inFlight: void 0,
+			inFlightKey: ""
+		};
+		QUESTS_PATH = "/quests";
+		TWITCH_HOST$1 = /(^|\.)twitch\.tv$/i;
+		DOUBLE_ARP_GROUPS = new Set([
+			"featured",
+			"hive",
+			"nexus"
+		]);
+		TEAMS_CACHE_KEY = "awaTwitchTeamRosters";
+		manualRefreshGate = {
+			lastAt: 0,
+			timer: void 0
+		};
+		TITLE_ATTR = "data-ao-twitch-title";
+		GAME_ATTR = "data-ao-twitch-game";
+		FOLLOWING_ATTR = "data-ao-twitch-following";
+		AUTH_HOST_ID = "ao-twitch-page-auth";
+		TWITCH_HOST = /(^|\.)twitch\.tv$/i;
+		MISSING_HELIX_RETRY_MS = 3e3;
+		domWriteGate = { quiet: false };
+		missingInfoRetry = { timer: void 0 };
+		OFFICIAL_GIVEAWAYS_PATH = "/ucf/Giveaway";
+		ESI_GIVEAWAY_PATH = "/esi/featured-tile-data/Giveaway";
+		MAX_ESI_PAGES = 10;
+		SHOW_GIVEAWAY_HREF = /\/ucf\/show\/(\d+)\/(?:[\w.-]+\/)*Giveaway\/([\w.-]+)/i;
+		LISTING_PATH = /\/ucf\/Giveaway\/?$/i;
+		IFRAME_WAIT_MS = 15e3;
+		IFRAME_SETTLE_MS = 600;
+		NOTIFY_LOG_KEY = "artifactOptimizerNotifyLog";
+		NOTIFY_ICON = "https://raw.githubusercontent.com/UpDownLeftDie/AWA-Toolkit/main/icon.png";
+		NOTIFY_TITLE = "AWA Toolkit";
+		FIRED_KEEP_MS = 1728e5;
+		ZOMBIE_MS = 864e5;
+		SHOWROOM_PATH = "/user-artifacts-room";
+		VAULT_PATH = "/game-vault";
+		CONTROL_CENTER_PATH$1 = "/control-center";
+		pendingTimers = new Map();
+		notifyRuntime = {
+			syncGeneration: 0,
+			didBindWake: false,
+			shouldForceGiveawayCheck: false
+		};
+		NOTIFY_KINDS = [
+			"swap",
+			"vault",
+			"community",
+			"giveaway"
+		];
+		GIVEAWAY_CHECK_MS = 9e5;
+		SEEN_GIVEAWAY_KEEP = 300;
+		STALE_MS = 216e5;
+		SLOT_LOCK_STALE_MS = 3e5;
+		ARP_LOG_STALE_MS = 216e5;
+		FORCE_REFRESH_COOLDOWN_MS = 5e3;
+		EQUIP_CONFIRM_RETRY_MS = 750;
+		BATTLE_PASS_STALE_MS = 36e5;
+		BATTLE_PASS_PENDING_STALE_MS = 12e4;
+		COMMUNITY_EVENT_PENDING_STALE_MS = STALE_MS;
+		CONTROL_CENTER_PATH = "/control-center";
+		GAME_VAULT_PATH = "/marketplace/game-vault";
+		MARKETPLACE_FRAGMENTS_PATH = "/marketplace/?type=fragment";
+		ARP_LOG_PATH = "/account/arp-log";
+		QUEST_SETUP_PATH = "/steam/questsetup";
+		ARP_LOG_MAX_ROWS = 300;
+		ARP_LOG_DEFAULT_DAYS = 7;
+		ARP_LOG_LIVE_EVENT_DAYS = 14;
+		BP_CLAIM_ALL_PENDING_KEY = "ao-bp-claim-all";
+		BP_CLAIM_SKIP_ARP_VALUE = "skip-arp";
+		gatheredCache = {};
+		SKELETON_BAR_WIDTHS = [
+			"88%",
+			"72%",
+			"64%",
+			"48%"
+		];
+		ACTIVITY_LABELS = {
+			timeOnSite: "Time on Site",
+			steamQuests: "Steam Quests",
+			watchTwitch: "Watch Twitch",
+			dailyCalendar: "Daily Calendar",
+			discordPoll: "Discord Poll",
+			dailyQuests: "Daily / weekend quests",
+			steamCommunityEvent: "Steam Community Event"
+		};
+		BREAKDOWN_LABELS = {
+			...ACTIVITY_LABELS,
+			dailyQuests: "Daily quests",
+			weekendQuests: "Weekend quests",
+			battlePassClaims: "Battle Pass claims"
+		};
 		DEFAULT_INLINE_PANEL_IDS = {
 			equipId: "ao-inline-equip",
 			openId: "ao-inline-open"
 		};
 	}));
-	init_panels_QdxMPJib();
+	init_panels_D96hZtRD();
 	init_client_D04v0D9J();
 	var FILTER_STYLE_ID = "alienware-filter-styles";
 	var FILTER_DIM_CLASS = "awa-filter-dimmed";

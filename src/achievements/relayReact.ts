@@ -59,7 +59,7 @@ export function relayReactFeedPath(page: number): string {
   return `${base}?tag=${RELAY_REACT_TAG}`;
 }
 
-function parseNumericPostId(raw: string | null | undefined): number | undefined {
+function parseNumericPostId(raw: string | undefined): number | undefined {
   if (!raw) {
     return undefined;
   }
@@ -81,9 +81,7 @@ export function scrapeRelayFeedReactionPostIds(document_: Document): number[] {
   for (const button of document_.querySelectorAll(
     'button#pick-emoji[data-post-id], .emoji-picker-container[data-post-id]',
   )) {
-    // getAttribute keeps unit tests (no HTMLElement/dataset) working.
-    // eslint-disable-next-line unicorn/dom-node-dataset -- testable without DOM HTMLElement
-    const parsed = parseNumericPostId(button.getAttribute('data-post-id'));
+    const parsed = parseNumericPostId((button as HTMLElement).dataset.postId);
     if (parsed === undefined || seen.has(parsed)) {
       continue;
     }
@@ -97,8 +95,7 @@ export function scrapeRelayFeedReactionPostIds(document_: Document): number[] {
   for (const link of document_.querySelectorAll(
     'a[data-content-type="RelayPost"][data-content-id]',
   )) {
-    // eslint-disable-next-line unicorn/dom-node-dataset -- testable without DOM HTMLElement
-    const parsed = parseNumericPostId(link.getAttribute('data-content-id'));
+    const parsed = parseNumericPostId((link as HTMLElement).dataset.contentId);
     if (parsed === undefined || seen.has(parsed)) {
       continue;
     }

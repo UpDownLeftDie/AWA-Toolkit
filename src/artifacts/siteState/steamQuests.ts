@@ -1,3 +1,4 @@
+import { MS_PER_HOUR } from '../../core/time';
 import { firstNonEmpty } from '../../pageGlobals';
 import { BASE_ACTIVITY } from '../data';
 import { scrapeSteamAppIdFromDocument } from '../steamApp';
@@ -5,6 +6,11 @@ import { controlLabel, findActivityCard, pageText } from './shared';
 import type { CapStatus, SiteState } from './types';
 
 export type SteamPlayEligibility = 'eligible' | 'ineligible' | 'unknown';
+
+/*
+Paid ineligible quests are rechecked so mid-week purchases can re-enter the plan.
+*/
+export const STEAM_QUEST_ELIGIBILITY_RECHECK_MS = 6 * MS_PER_HOUR;
 
 export interface SteamQuestRow {
   id?: string;
@@ -22,6 +28,10 @@ export interface SteamQuestRow {
   steamAppId?: number;
   isFree?: boolean;
   libraryPending?: boolean;
+  /*
+  Last quest-page eligibility scrape (ISO). Used to TTL-recheck paid ineligible.
+  */
+  eligibilityCheckedAt?: string;
 }
 
 export interface SteamQuestsState {
@@ -220,7 +230,10 @@ function steamQuestRowKey(row: SteamQuestRow): string {
   return row.id ?? row.href ?? row.name.toLowerCase();
 }
 
-function mergeSteamQuestRows(
+/*
+Carry prior eligibility / Steam metadata when Control Center only shows Incomplete.
+*/
+export function mergeSteamQuestRows(
   scraped: SteamQuestRow[],
   previous: SteamQuestRow[] | undefined,
 ): SteamQuestRow[] {
@@ -247,6 +260,9 @@ function mergeSteamQuestRows(
     }
     if (prior.libraryPending === true) {
       merged.libraryPending = true;
+    }
+    if (prior.eligibilityCheckedAt !== undefined) {
+      merged.eligibilityCheckedAt = prior.eligibilityCheckedAt;
     }
     return merged;
   });
@@ -288,17 +304,59 @@ export function scrapedRemainingSteamQuestRewards(
   );
 }
 
-export function requiresSteamQuestEligibilityFetch(state: SiteState): boolean {
-  return (state.steamQuests?.quests ?? []).some((quest) => {
-    return (
-      quest.status === 'incomplete' &&
-      quest.href !== undefined &&
-      quest.href.length > 0 &&
-      !isChooseYourOwnGameQuest(quest) &&
-      (quest.eligibility === 'unknown' ||
-        (quest.eligibility === 'ineligible' && quest.isFree === undefined))
-    );
-  });
+export function isSteamQuestEligibilityCheckStale(
+  quest: SteamQuestRow,
+  nowMs = Date.now(),
+): boolean {
+  if (!quest.eligibilityCheckedAt) {
+    return true;
+  }
+  const at = Date.parse(quest.eligibilityCheckedAt);
+  return (
+    Number.isNaN(at) || nowMs - at >= STEAM_QUEST_ELIGIBILITY_RECHECK_MS
+  );
+}
+
+/**
+Whether this incomplete quest still needs a quest-page eligibility scrape.
+Paid (`isFree: false`) ineligible rows recheck on Force Refresh or when the
+TTL expires — otherwise a mid-week purchase stays stuck out of What to do.
+*/
+export function shouldFetchSteamQuestEligibility(
+  quest: SteamQuestRow,
+  options: { force?: boolean; nowMs?: number } = {},
+): boolean {
+  if (
+    quest.status === 'complete' ||
+    !quest.href ||
+    quest.href.length === 0 ||
+    isChooseYourOwnGameQuest(quest) ||
+    quest.eligibility === 'eligible'
+  ) {
+    return false;
+  }
+  if (quest.eligibility === 'unknown') {
+    return true;
+  }
+  // ineligible
+  if (quest.isFree !== false) {
+    // Undefined free status still needs Store lookup / page scrape; free
+    // titles that somehow stayed ineligible also re-fetch.
+    return true;
+  }
+  return (
+    options.force === true ||
+    isSteamQuestEligibilityCheckStale(quest, options.nowMs)
+  );
+}
+
+export function requiresSteamQuestEligibilityFetch(
+  state: SiteState,
+  options: { force?: boolean; nowMs?: number } = {},
+): boolean {
+  return (state.steamQuests?.quests ?? []).some((quest) =>
+    shouldFetchSteamQuestEligibility(quest, options),
+  );
 }
 
 /**
@@ -338,6 +396,54 @@ export function scrapeSteamPlayEligibilityFromDocument(
   }
   return hasSteamLibrarySyncControl(document_) ||
     hasSteamOwnershipDenialText(document_) ? 'ineligible' : 'unknown';
+}
+
+export function hasSteamPlayEligibilitySignal(document_: Document): boolean {
+  if (
+    document_.querySelector(
+      ".btn-check-owned-games, .btn-start-quest, .alert-steam, a[href^='steam://']",
+    )
+  ) {
+    return true;
+  }
+  const labels = [...document_.querySelectorAll('a, button')].map((element) =>
+    controlLabel(element),
+  );
+  return (
+    labels.some((label) =>
+      /^(Check Game|Visit Steam|Sync Games|Launch Game)$/i.test(label),
+    ) || /completed this quest/i.test(pageText(document_))
+  );
+}
+
+export async function waitForSteamQuestDetailDocument(
+  timeoutMs = 12_000,
+): Promise<void> {
+  if (hasSteamPlayEligibilitySignal(document)) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let isSettled = false;
+    const observer = new MutationObserver(() => {
+      if (hasSteamPlayEligibilitySignal(document)) {
+        finish();
+      }
+    });
+    const timer = setTimeout(finish, timeoutMs);
+    function finish(): void {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    }
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  });
 }
 
 export function applySteamQuestsFromDocument(
@@ -396,6 +502,13 @@ export function applySteamQuestDetailFromDocument(
     eligibility,
     status: isQuestComplete ? 'complete' : current.status,
   };
+  // Unknown means the page has not shown ownership UI yet — do not refresh
+  // the TTL stamp or a mid-week purchase stays stuck for another 6h.
+  if (isQuestComplete || scrapedEligibility !== 'unknown') {
+    updated.eligibilityCheckedAt = new Date().toISOString();
+  } else if (current.eligibilityCheckedAt !== undefined) {
+    updated.eligibilityCheckedAt = current.eligibilityCheckedAt;
+  }
   if (steamAppId !== undefined) {
     updated.steamAppId = steamAppId;
   }

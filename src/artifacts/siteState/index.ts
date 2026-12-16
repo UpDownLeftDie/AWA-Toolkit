@@ -13,7 +13,8 @@ import {
   applyBattlePassStartHintFromDocument,
   battlePassClaimSignature,
   clearBattlePassLiveScrape,
-  isBattlePassDocumentReady,
+  isBattlePassLiveScrapeSettled,
+  markBattlePassPageVisit,
   mergeBattlePassLiveScrape,
   mergeBattlePassScrape,
   scrapeBattlePass,
@@ -38,20 +39,27 @@ import {
   scrapeCommunityEventFromDocument,
   scrapeLiveCommunityEventBanner,
   waitForCommunityEventDocument,
+  adoptLiveCommunityEventBanner,
 } from "./communityEvent";
 import { applyDailyQuestsFromDocument } from "./dailyQuests";
 import {
   applyGameVaultDocument,
+  isGameVaultDocumentReady,
   scrapeUserArpTierFromDocument,
+  waitForGameVaultDocument,
 } from "./gameVault";
 import {
   applyMarketplaceFragmentsDocument,
+  hasMarketplaceFragmentPurchaseAttributes,
   isMarketplaceFragmentsPath,
+  waitForMarketplaceFragmentsDocument,
 } from "./marketplaceFragments";
 import {
   applySteamQuestDetailFromDocument,
   applySteamQuestsFromDocument,
+  hasSteamPlayEligibilitySignal,
   steamQuestsCapFromRows,
+  waitForSteamQuestDetailDocument,
 } from "./steamQuests";
 import type {
   ActivityCapState,
@@ -166,13 +174,10 @@ function applyControlCenterPage(next: SiteState): void {
   if (banner) {
     next.caps.steamCommunityEvent = "available";
     if (next.communityEvent && !next.communityEvent.isLive) {
-      next.communityEvent = {
-        ...next.communityEvent,
-        isLive: true,
-        url: banner.url,
-        ...(banner.title &&
-          next.communityEvent.title === undefined && { title: banner.title }),
-      };
+      next.communityEvent = adoptLiveCommunityEventBanner(
+        next.communityEvent,
+        banner,
+      );
     }
     return;
   }
@@ -192,7 +197,30 @@ function applyCommunityEventPage(next: SiteState): void {
   next.caps.steamCommunityEvent = event.isLive ? "available" : "capped";
 }
 
-export function applyLiveDocumentToSiteState(next: SiteState): void {
+function applyBattlePassLivePage(
+  next: SiteState,
+  path: string,
+  shouldSkipUnsettled: boolean,
+): void {
+  if (!path.includes("/battle-pass")) {
+    return;
+  }
+  if (shouldSkipUnsettled && !isBattlePassLiveScrapeSettled(document)) {
+    // COMPLETE-only shell — keep cached ready counts until CLAIM paints.
+    return;
+  }
+  const battlePass = scrapeBattlePass();
+  if (!battlePass) {
+    return;
+  }
+  next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
+  markBattlePassPageVisit(battlePass.scrapedAt);
+}
+
+export function applyLiveDocumentToSiteState(
+  next: SiteState,
+  options: { skipUnsettledBattlePass?: boolean } = {},
+): void {
   const path = location.pathname;
 
   const userArpTier = scrapeUserArpTierFromDocument(document);
@@ -223,12 +251,7 @@ export function applyLiveDocumentToSiteState(next: SiteState): void {
     applyMarketplaceFragmentsDocument(next, document);
   }
 
-  if (path.includes("/battle-pass")) {
-    const battlePass = scrapeBattlePass();
-    if (battlePass) {
-      next.battlePass = mergeBattlePassScrape(battlePass, next.battlePass);
-    }
-  }
+  applyBattlePassLivePage(next, path, options.skipUnsettledBattlePass === true);
 
   if (path.includes("/arp-log") && isArpLogDocumentReady(document)) {
     // The page defaults to its 10 most recent rows unless the user added
@@ -277,6 +300,21 @@ export async function refreshSiteStateFromPage(): Promise<SiteState> {
   ) {
     await waitForControlCenterDocument();
   }
+  if (/\/steam\/quests\/.+/.test(location.pathname)) {
+    await waitForSteamQuestDetailDocument();
+  }
+  if (
+    location.pathname.includes("/game-vault") ||
+    location.pathname.includes("/marketplace/game-vault")
+  ) {
+    await waitForGameVaultDocument();
+  }
+  if (
+    isMarketplaceFragmentsPath(location.pathname, location.search) &&
+    !location.pathname.includes("/game-vault")
+  ) {
+    await waitForMarketplaceFragmentsDocument();
+  }
 
   const next: SiteState = {
     ...previous,
@@ -293,7 +331,14 @@ hook instead of importing `asce.ts` here (circular with this module).
 */
 function watchLiveSiteStatePage(options: {
   isPage: boolean;
-  datasetFlag: "aoBpWatch" | "aoCcWatch" | "aoArpWatch" | "aoCeWatch";
+  datasetFlag:
+    | "aoBpWatch"
+    | "aoCcWatch"
+    | "aoArpWatch"
+    | "aoCeWatch"
+    | "aoVaultWatch"
+    | "aoMarketWatch"
+    | "aoQuestWatch";
   isReady: (document_: Document) => boolean;
   signature: (document_: Document) => string;
   waitForReady: () => Promise<void>;
@@ -446,9 +491,12 @@ export function watchBattlePassPage(
   watchLiveSiteStatePage({
     isPage: location.pathname.includes("/battle-pass"),
     datasetFlag: "aoBpWatch",
-    isReady: isBattlePassDocumentReady,
+    isReady: isBattlePassLiveScrapeSettled,
     signature: battlePassClaimSignature,
-    waitForReady: waitForBattlePassDocument,
+    waitForReady: async () => {
+      markBattlePassPageVisit();
+      await waitForBattlePassDocument();
+    },
     ...(onPersist && { onPersist }),
     clickSelector: ".bp-popup__claim-btn",
   });
@@ -504,6 +552,75 @@ export function watchCommunityEventPage(
     isReady: isCommunityEventDocumentReady,
     signature: communityEventSignature,
     waitForReady: waitForCommunityEventDocument,
+    ...(onPersist && { onPersist }),
+  });
+}
+
+export function watchGameVaultPage(
+  onPersist?: (state: SiteState) => void | Promise<void>,
+): void {
+  watchLiveSiteStatePage({
+    isPage:
+      location.pathname.includes("/game-vault") ||
+      location.pathname.includes("/marketplace/game-vault"),
+    datasetFlag: "aoVaultWatch",
+    isReady: isGameVaultDocumentReady,
+    signature: (document_) =>
+      [
+        isGameVaultDocumentReady(document_) ? "1" : "0",
+        document_.querySelectorAll("[data-product-price]").length,
+        /already claimed a game this month/i.test(
+          document_.body.textContent,
+        )
+          ? "1"
+          : "0",
+      ].join(":"),
+    waitForReady: waitForGameVaultDocument,
+    ...(onPersist && { onPersist }),
+  });
+}
+
+export function watchMarketplaceFragmentsPage(
+  onPersist?: (state: SiteState) => void | Promise<void>,
+): void {
+  watchLiveSiteStatePage({
+    isPage:
+      isMarketplaceFragmentsPath(location.pathname, location.search) &&
+      !location.pathname.includes("/game-vault"),
+    datasetFlag: "aoMarketWatch",
+    isReady: (document_) =>
+      hasMarketplaceFragmentPurchaseAttributes(document_) ||
+      document_.querySelectorAll("[data-product-price]").length === 0,
+    signature: (document_) =>
+      [...document_.querySelectorAll<HTMLElement>("[data-product-purchased]")]
+        .map(
+          (node) =>
+            `${node.dataset.productId ?? ""}:${node.dataset.productPurchased ?? ""}`,
+        )
+        .join("|"),
+    waitForReady: waitForMarketplaceFragmentsDocument,
+    ...(onPersist && { onPersist }),
+  });
+}
+
+export function watchSteamQuestDetailPage(
+  onPersist?: (state: SiteState) => void | Promise<void>,
+): void {
+  watchLiveSiteStatePage({
+    isPage: /\/steam\/quests\/.+/.test(location.pathname),
+    datasetFlag: "aoQuestWatch",
+    isReady: hasSteamPlayEligibilitySignal,
+    signature: (document_) =>
+      [
+        hasSteamPlayEligibilitySignal(document_) ? "1" : "0",
+        document_.querySelector(".btn-start-quest, a[href^=\"steam://\"]")
+          ? "eligible"
+          : "",
+        /completed this quest/i.test(document_.body.textContent)
+          ? "complete"
+          : "",
+      ].join(":"),
+    waitForReady: waitForSteamQuestDetailDocument,
     ...(onPersist && { onPersist }),
   });
 }
@@ -596,8 +713,14 @@ export {
   remainingSteamQuestRows,
   remainingSteamQuestRewards,
   scrapedRemainingSteamQuestRewards,
+  STEAM_QUEST_ELIGIBILITY_RECHECK_MS,
+  isSteamQuestEligibilityCheckStale,
+  shouldFetchSteamQuestEligibility,
   requiresSteamQuestEligibilityFetch,
+  mergeSteamQuestRows,
   scrapeSteamPlayEligibilityFromDocument,
+  hasSteamPlayEligibilitySignal,
+  waitForSteamQuestDetailDocument,
   applySteamQuestsFromDocument,
   applySteamQuestDetailFromDocument,
 } from "./steamQuests";
@@ -615,6 +738,7 @@ export type {
 export {
   canEarnCommunityEventArp,
   scrapeLiveCommunityEventBanner,
+  adoptLiveCommunityEventBanner,
   isCommunityEventMilestonePending,
   isCommunityEventNonArpMilestone,
   isCommunityEventNonArpMilestonePending,
@@ -686,6 +810,7 @@ export {
   scrapeGameVaultFromDocument,
   isGameVaultMonthlyClaimUsedFromDocument,
   isGameVaultDocumentReady,
+  waitForGameVaultDocument,
   isGameVaultClaimedThisCycle,
   scrapeGameVault,
   scrapeUserArpTierFromDocument,
@@ -706,6 +831,8 @@ export {
   isMarketplaceFragmentsPath,
   hasMarketplaceFragmentPurchaseAttributes,
   hasMarketplaceFragmentPurchaseSignal,
+  isMarketplaceFragmentsDocumentReady,
+  waitForMarketplaceFragmentsDocument,
   applyMarketplaceFragmentsDocument,
 } from "./marketplaceFragments";
 export type { BattlePassReadyClaim, BattlePassState } from "./battlePass";
@@ -730,6 +857,10 @@ export {
   battlePassClaimButtonLabel,
   scrapeBattlePass,
   isBattlePassDocumentReady,
+  isBattlePassLiveScrapeSettled,
+  isBattlePassVisitNewerThanScrape,
+  markBattlePassPageVisit,
+  peekBattlePassPageVisitAt,
   waitForBattlePassDocument,
   waitForBattlePassClaimButtons,
   listBattlePassClaimButtons,

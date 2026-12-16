@@ -141,7 +141,7 @@ function fragmentCardName(item: HTMLElement): string {
   return firstNonEmpty(
     item.dataset.productName?.trim(),
     named?.textContent.trim(),
-    item.getAttribute('title'),
+    item.getAttribute('title') ?? undefined,
     'Marketplace item',
   );
 }
@@ -284,6 +284,45 @@ export function hasMarketplaceFragmentPurchaseAttributes(
     }
   }
   return false;
+}
+
+export function isMarketplaceFragmentsDocumentReady(
+  document_: Document,
+): boolean {
+  const offers = scrapeMarketplaceFragmentsFromDocument(document_);
+  return (
+    offers.length === 0 || hasMarketplaceFragmentPurchaseAttributes(document_)
+  );
+}
+
+export async function waitForMarketplaceFragmentsDocument(
+  timeoutMs = 12_000,
+): Promise<void> {
+  if (hasMarketplaceFragmentPurchaseAttributes(document)) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let isSettled = false;
+    const observer = new MutationObserver(() => {
+      if (hasMarketplaceFragmentPurchaseAttributes(document)) {
+        finish();
+      }
+    });
+    const timer = setTimeout(finish, timeoutMs);
+    function finish(): void {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    }
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  });
 }
 
 /**

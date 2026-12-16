@@ -2,12 +2,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   battlePassClaimButtonLabel,
+  battlePassClaimSignature,
   battlePassControlCenterPath,
   battlePassPathFromDocument,
   battlePassSeasonId,
   discoverBattlePassPath,
   hasBattlePassStartUi,
   isBattlePassDocumentReady,
+  isBattlePassLiveScrapeSettled,
   isPublicBattlePassSeasonPage,
   mergeBattlePassLiveScrape,
   mergeBattlePassScrape,
@@ -648,5 +650,91 @@ describe('scrapeBattlePassFromDocument', () => {
       'Claim non-ARP',
     );
     expect(battlePassClaimButtonLabel(false)).toBe('Claim all');
+  });
+});
+
+describe('battle pass live scrape settle', () => {
+  function arpPopup(options: {
+    id: string;
+    claim?: boolean;
+    claimed?: boolean;
+  }): FakeElement {
+    const children: FakeElement[] = [
+      element('div', 'bp-popup__title', { text: 'ARP Boost' }),
+    ];
+    if (options.claim === true) {
+      children.push(element('button', 'bp-popup__claim-btn', { text: 'CLAIM' }));
+    }
+    if (options.claimed === true) {
+      children.push(element('div', 'bp-popup__claimed', { text: 'COMPLETE' }));
+    }
+    return element('div', 'bp-popup', {
+      attrs: { 'data-milestone-id': options.id },
+      children,
+    });
+  }
+
+  it('treats COMPLETE-only shells as ready but not settled', () => {
+    const document_ = asDocument(
+      element('div', 'bp-landing bp-landing--personal', {
+        children: [arpPopup({ id: '40', claimed: true })],
+      }),
+    );
+    expect(isBattlePassDocumentReady(document_)).toBe(true);
+    expect(isBattlePassLiveScrapeSettled(document_)).toBe(false);
+  });
+
+  it('settles once CLAIM buttons paint and drops ready counts after claim', () => {
+    const ready = asDocument(
+      element('div', 'bp-landing bp-landing--personal', {
+        children: [
+          arpPopup({ id: '40', claim: true }),
+          arpPopup({ id: '41', claim: true }),
+        ],
+      }),
+    );
+    expect(isBattlePassLiveScrapeSettled(ready)).toBe(true);
+    expect(
+      scrapeBattlePassFromDocument(ready, '/control-center/battle-pass/2')
+        ?.readyToClaim,
+    ).toBe(2);
+
+    const afterClaim = asDocument(
+      element('div', 'bp-landing bp-landing--personal', {
+        children: [
+          arpPopup({ id: '40', claimed: true }),
+          arpPopup({ id: '41', claim: true }),
+        ],
+      }),
+    );
+    expect(
+      scrapeBattlePassFromDocument(afterClaim, '/control-center/battle-pass/2')
+        ?.readyToClaim,
+    ).toBe(1);
+    expect(battlePassClaimSignature(ready)).not.toBe(
+      battlePassClaimSignature(afterClaim),
+    );
+  });
+
+  it('changes signature when locked ARP boosts change', () => {
+    const locked = asDocument(
+      element('div', 'bp-landing bp-landing--personal', {
+        children: [
+          arpPopup({ id: '40', claim: true }),
+          arpPopup({ id: '41' }),
+        ],
+      }),
+    );
+    const unlocked = asDocument(
+      element('div', 'bp-landing bp-landing--personal', {
+        children: [
+          arpPopup({ id: '40', claim: true }),
+          arpPopup({ id: '41', claim: true }),
+        ],
+      }),
+    );
+    expect(battlePassClaimSignature(locked)).not.toBe(
+      battlePassClaimSignature(unlocked),
+    );
   });
 });

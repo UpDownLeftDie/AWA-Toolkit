@@ -60,8 +60,8 @@ async function saveTeamsCache(rosters: AwaTwitchTeamRosters): Promise<void> {
   await GM.setValue(TEAMS_CACHE_KEY, JSON.stringify(rosters));
 }
 
-function normalizeLogins(users: HelixTeamUser[] | undefined): string[] {
-  const members = users ?? [];
+function normalizeLogins(users: HelixTeamUser[] = []): string[] {
+  const members = users;
   const logins: string[] = [];
   const seen = new Set<string>();
   for (const user of members) {

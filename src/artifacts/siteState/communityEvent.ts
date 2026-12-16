@@ -113,7 +113,7 @@ export function scrapeLiveCommunityEventBanner(
   }
   const path = firstNonEmpty(
     bannerLink.pathname,
-    bannerLink.getAttribute('href'),
+    bannerLink.getAttribute('href') ?? undefined,
   );
   if (!path.includes('/steam/community-event/')) {
     return undefined;
@@ -124,6 +124,94 @@ export function scrapeLiveCommunityEventBanner(
     result.title = title;
   }
   return result;
+}
+
+/**
+Slug after `/steam/community-event/`, used to tell events apart when a
+cached URL is rewritten to the new live banner.
+*/
+export function communityEventSlug(url: string): string | undefined {
+  try {
+    const path = new URL(url, 'https://na.alienwarearena.com').pathname;
+    const parts = path.split('/').filter(Boolean);
+    const index = parts.indexOf('community-event');
+    return index === -1 ? undefined : parts[index + 1];
+  } catch {
+    return undefined;
+  }
+}
+
+export function isSameCommunityEvent(
+  left: Pick<CommunityEventState, 'url'> | undefined,
+  right: Pick<CommunityEventState, 'url'>,
+): boolean {
+  if (!left) {
+    return false;
+  }
+  const leftSlug = communityEventSlug(left.url);
+  const rightSlug = communityEventSlug(right.url);
+  if (leftSlug !== undefined && rightSlug !== undefined) {
+    return leftSlug === rightSlug;
+  }
+  return left.url === right.url;
+}
+
+/**
+Hours/cap from a previous event must not ride along after a banner URL
+rewrite. Same-event scrape lag can dip a little; a new event drops hard.
+*/
+export function isCommunityEventProgressReset(
+  scraped: Pick<
+    CommunityEventState,
+    'communityHours' | 'communityHoursCap'
+  >,
+  previous: Pick<
+    CommunityEventState,
+    'communityHours' | 'communityHoursCap'
+  >,
+): boolean {
+  if (
+    scraped.communityHoursCap !== undefined &&
+    previous.communityHoursCap !== undefined &&
+    scraped.communityHoursCap !== previous.communityHoursCap
+  ) {
+    return true;
+  }
+  return (
+    scraped.communityHours !== undefined &&
+    previous.communityHours !== undefined &&
+    scraped.communityHours + 1 < previous.communityHours &&
+    scraped.communityHours < previous.communityHours * 0.5
+  );
+}
+
+/**
+Keep prior live progress only when the Control Center banner is still the
+same event. A new slug starts empty so old 90k gates cannot look unlocked.
+*/
+export function adoptLiveCommunityEventBanner(
+  previous: CommunityEventState | undefined,
+  banner: { url: string; title?: string },
+): CommunityEventState {
+  if (previous && isSameCommunityEvent(previous, banner)) {
+    return {
+      ...previous,
+      isLive: true,
+      url: banner.url,
+      ...(banner.title &&
+        previous.title === undefined && { title: banner.title }),
+    };
+  }
+  return {
+    scrapedAt: new Date().toISOString(),
+    url: banner.url,
+    isLive: true,
+    personalHours: 0,
+    milestones: [],
+    pendingArp: 0,
+    awardedArp: 0,
+    ...(banner.title && { title: banner.title }),
+  };
 }
 
 /**
@@ -919,7 +1007,8 @@ function isSparseCommunityEventScrape(
     scraped.isLive &&
     previous?.isLive === true &&
     previous.milestones.length > 0 &&
-    scraped.milestones.length === 0
+    scraped.milestones.length === 0 &&
+    isSameCommunityEvent(previous, scraped)
   );
 }
 
@@ -938,7 +1027,7 @@ function mergeLiveCommunityEventScrape(
 ): CommunityEventState {
   if (!scraped.isLive) {
     return markCommunityEventEnded(
-      previous?.url === scraped.url
+      previous && isSameCommunityEvent(previous, scraped)
         ? { ...previous, ...scraped, isLive: false, pendingArp: 0 }
         : scraped,
     );
@@ -947,10 +1036,8 @@ function mergeLiveCommunityEventScrape(
   const source = options.source ?? 'visit';
   const sameEvent =
     previous &&
-    (previous.url === scraped.url ||
-      (previous.title !== undefined &&
-        scraped.title !== undefined &&
-        previous.title === scraped.title));
+    isSameCommunityEvent(previous, scraped) &&
+    !isCommunityEventProgressReset(scraped, previous);
 
   const hasAsceHistory =
     Boolean(sameEvent) && previous?.communityHoursSource === 'asce';

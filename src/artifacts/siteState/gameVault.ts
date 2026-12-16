@@ -310,7 +310,7 @@ function vaultCardName(item: HTMLElement): string {
     item
       .querySelector(".product-name, .gv-product-name, h3, h4")
       ?.textContent.trim(),
-    item.getAttribute("title"),
+    item.getAttribute("title") ?? undefined,
     "Game Vault item",
   );
 }
@@ -409,6 +409,36 @@ export function isGameVaultDocumentReady(document_: Document): boolean {
       (game) => game.isClaimed === true,
     )
   );
+}
+
+export async function waitForGameVaultDocument(
+  timeoutMs = 12_000,
+): Promise<void> {
+  if (isGameVaultDocumentReady(document)) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let isSettled = false;
+    const observer = new MutationObserver(() => {
+      if (isGameVaultDocumentReady(document)) {
+        finish();
+      }
+    });
+    const timer = setTimeout(finish, timeoutMs);
+    function finish(): void {
+      if (isSettled) {
+        return;
+      }
+      isSettled = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    }
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  });
 }
 
 export function scrapeUserArpTierFromDocument(
